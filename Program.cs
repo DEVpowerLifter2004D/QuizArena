@@ -97,6 +97,9 @@ namespace QuizArena
                 builder.Services.AddScoped<ICategoryService, CategoryService>();
 
 
+                builder.Services.AddScoped<IRoomRepository, RoomRepository>();
+                builder.Services.AddScoped<IRoomService, RoomService>();
+
                 // CORS Configuration
                 builder.Services.AddCors(options =>
                 {

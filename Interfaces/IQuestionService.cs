@@ -1,6 +1,4 @@
-﻿using System.Collections.Generic;
-using System.Threading.Tasks;
-using QuizArena.DTOs;
+﻿using QuizArena.DTOs;
 
 namespace QuizArena.Interfaces
 {
@@ -9,5 +7,8 @@ namespace QuizArena.Interfaces
         Task<QuestionDto> CreateQuestionAsync(QuestionDto questionDto);
         Task<List<QuestionDto>> GetAllQuestionsAsync();
         Task<List<QuestionDto>> GetQuestionsByCategoryAsync(int categoryId);
+        Task<QuestionDto> UpdateQuestionAsync(int questionId, QuestionDto questionDto, int userId); // Đã đúng
+        Task DeleteQuestionAsync(int questionId, int userId);
+        Task<List<QuestionDto>> GetRandomQuestionsAsync(int? categoryId, int? difficulty, int count); // Đã đúng
     }
 }

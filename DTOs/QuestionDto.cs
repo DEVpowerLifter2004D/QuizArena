@@ -4,6 +4,7 @@ namespace QuizArena.DTOs
 {
     public class QuestionDto
     {
+        public int Id { get; set; } // Thêm trường Id
         [Required]
         public int CategoryId { get; set; }
 

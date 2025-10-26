@@ -13,6 +13,8 @@ namespace QuizArena.Mappers
             CreateMap<RegisterDto, User>().ReverseMap();
             CreateMap<Question, QuestionDto>().ReverseMap();
             CreateMap<Category, CategoryDto>().ReverseMap();
+            CreateMap<Room, RoomDto>()
+                            .ReverseMap();
         }
     }
 }

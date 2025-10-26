@@ -27,4 +27,20 @@ namespace QuizArena.Exceptions
         {
         }
     }
+
+
+    public class ValidException : QuizArenaException // Đổi từ validException thành ValidException
+    {
+        public ValidException(string message) : base(message)
+        {
+        }
+    }
+
+    public class UnauthorizedException : QuizArenaException // Thêm mới
+    {
+        public UnauthorizedException(string message) : base(message)
+        {
+        }
+    }
+
 }
