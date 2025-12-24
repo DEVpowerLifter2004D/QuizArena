@@ -11,6 +11,7 @@ using Serilog;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using QuizArena.Hubs;
 
 namespace QuizArena
 {
@@ -99,7 +100,7 @@ namespace QuizArena
 
                 builder.Services.AddScoped<IRoomRepository, RoomRepository>();
                 builder.Services.AddScoped<IRoomService, RoomService>();
-
+                builder.Services.AddSignalR();
 
 
                 builder.Services.AddScoped<IPlayerAnswerRepository, PlayerAnswerRepository>();
@@ -116,6 +117,9 @@ namespace QuizArena
                         });
                 });
 
+
+
+
                 var app = builder.Build();
 
                 // Configure the HTTP request pipeline
@@ -129,7 +133,7 @@ namespace QuizArena
                 app.UseCors("AllowViteFrontend");
                 app.UseAuthentication(); // Thêm nếu dùng JWT
                 app.UseAuthorization();
-
+                app.MapHub<GameHub>("/gamehub");
                 app.MapControllers();
 
                 app.Run();

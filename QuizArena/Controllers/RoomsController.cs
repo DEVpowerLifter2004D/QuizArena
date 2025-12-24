@@ -72,5 +72,35 @@ namespace QuizArena.Controllers
                 return Ok(room);
             });
         }
+
+
+
+        [HttpGet("code/{roomCode}")]
+        public async Task<ActionResult<RoomDto>> GetRoomByCode(string roomCode)
+        {
+            return await HandleActionWithErrorLoggingAsync<RoomDto>(async () =>
+            {
+                var room = await _roomService.GetRoomByCodeAsync(roomCode);
+                return Ok(room);
+            });
+        }
+
+        [HttpPost("{roomId}/leave")]
+        public async Task<ActionResult<RoomDto>> LeaveRoom(int roomId)
+        {
+            var userId = GetCurrentUserId();
+            var room = await _roomService.LeaveRoomAsync(roomId, userId);
+            return Ok(room);
+        }
+
+        [HttpGet("{roomId}/questions")]
+        public async Task<ActionResult<List<QuestionDto>>> GetQuestions(int roomId)
+        {
+            return await HandleActionWithErrorLoggingAsync<List<QuestionDto>>(async () =>
+            {
+                var questions = await _roomService.GetQuestionsForRoomAsync(roomId);
+                return Ok(questions);
+            });
+        }
     }
 }

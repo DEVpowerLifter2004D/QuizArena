@@ -107,7 +107,14 @@ namespace QuizArena.Repositories
                 .CountAsync(q => q.UserId == userId && q.CategoryId == categoryId);
         }
 
+        public async Task<List<Question>> GetRandomQuestionsAsync(int categoryId, int count)
+        {
+            return await _context.Questions
+                .Where(q => q.CategoryId == categoryId)
+                .OrderBy(r => Guid.NewGuid())
+                .Take(count)
+                .ToListAsync();
+        }
 
-      
     }
 }

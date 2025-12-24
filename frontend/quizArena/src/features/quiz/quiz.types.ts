@@ -18,6 +18,7 @@ export interface RoomDto {
 }
 
 export interface CreateRoomRequestDto {
+  title: string;
   categoryId: number;
   quizSetId?: number;
   questionCount: number;

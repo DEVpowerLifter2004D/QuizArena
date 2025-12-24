@@ -27,6 +27,8 @@ namespace QuizArena.Interfaces
         {
             var room = await _context.Rooms
                 .Include(r => r.Host)
+                .Include(p =>p.Players)
+                .ThenInclude(p => p.User)
                 .FirstOrDefaultAsync(r => r.Id == roomId);
             if (room == null)
             {
@@ -35,17 +37,19 @@ namespace QuizArena.Interfaces
             return room;
         }
 
-        public async Task<Room> GetRoomByCodeAsync(string roomCode)
-        {
-            var room = await _context.Rooms
-                .Include(r => r.Host)
-                .FirstOrDefaultAsync(r => r.RoomCode == roomCode);
-            if (room == null)
-            {
-                throw new NotFoundException(roomCode, "Room");
-            }
-            return room;
-        }
+      public async Task<Room> GetRoomByCodeAsync(string roomCode)
+{
+    var room = await _context.Rooms
+        .Include(r => r.Host)
+        .Include(r => r.QuizSet)
+        .Include(r => r.Players).ThenInclude(p => p.User)
+        .FirstOrDefaultAsync(r => r.RoomCode == roomCode);
+
+    if (room == null)
+        throw new NotFoundException(roomCode, "Room");
+
+    return room;
+}
 
         public async Task UpdateRoomAsync(Room room)
         {

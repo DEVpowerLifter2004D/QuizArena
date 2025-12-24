@@ -14,7 +14,19 @@ namespace QuizArena.Mappers
             CreateMap<Question, QuestionDto>().ReverseMap();
             CreateMap<Category, CategoryDto>().ReverseMap();
             CreateMap<Room, RoomDto>()
-                            .ReverseMap();
+     .ForMember(
+         dest => dest.HostUsername,
+         opt => opt.MapFrom(src => src.Host != null ? src.Host.Username : null)
+     )
+     .ForMember(
+         dest => dest.QuizSetTitle,
+         opt => opt.MapFrom(src => src.QuizSet != null ? src.QuizSet.Title : null)
+     )
+     .ForMember(
+         dest => dest.CurrentPlayers,
+         opt => opt.MapFrom(src => src.Players.Count)
+     );
+
         }
     }
 }

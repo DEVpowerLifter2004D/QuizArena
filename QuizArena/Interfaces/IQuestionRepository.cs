@@ -6,6 +6,7 @@ namespace QuizArena.Interfaces
 {
     public interface IQuestionRepository
     {
+        Task<List<Question>> GetRandomQuestionsAsync(int categoryId, int count);
         Task<Question> CreateQuestionAsync(Question question);
         Task<List<Question>> GetAllQuestionsAsync();
         Task<List<Question>> GetQuestionsByCategoryAsync(int categoryId);

@@ -7,8 +7,18 @@ export const quizApi = {
     return res.data;
   },
 
+
+  getRoomByCode: async (roomCode: string): Promise<RoomDto> => {
+    const res = await api.get<RoomDto>(`/Rooms/code/${roomCode}`);
+        console.log(res.data);
+
+    return res.data;
+  },
+
   createRoom: async (dto: CreateRoomRequestDto): Promise<RoomDto> => {
     const res = await api.post<RoomDto>('/Rooms', dto);
+        console.log(res.data);
+
     return res.data;
   },
 

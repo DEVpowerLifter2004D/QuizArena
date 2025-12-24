@@ -10,6 +10,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using QuizArena.Repositories;
+using Microsoft.AspNetCore.SignalR;
+using QuizArena.Hubs;
 namespace QuizArena.Services
 {
     public class RoomService : IRoomService
@@ -19,19 +21,21 @@ namespace QuizArena.Services
         private readonly IPlayerAnswerRepository _playerAnswerRepository;
         private readonly IMapper _mapper;
         private readonly AppDbContext _context;  // THÊM context
-
+        private readonly IHubContext<GameHub> _hubContext;
         public RoomService(
             IRoomRepository roomRepository,
             IQuestionRepository questionRepository,
             IPlayerAnswerRepository playerAnswerRepository,
             IMapper mapper,
-            AppDbContext context)  // THÊM context
+            AppDbContext context,
+            IHubContext<GameHub> hubContext)
         {
             _roomRepository = roomRepository;
             _questionRepository = questionRepository;
             _playerAnswerRepository = playerAnswerRepository;
             _mapper = mapper;
             _context = context;
+            _hubContext = hubContext;
         }
 
         public async Task<RoomDto> CreateRoomAsync(CreateRoomRequestDto dto, int hostId)
@@ -73,8 +77,8 @@ namespace QuizArena.Services
                 Score = 0
             };
             await _roomRepository.AddPlayerToRoomAsync(hostPlayer);
-
-            return _mapper.Map<RoomDto>(createdRoom);
+            var roomWithData = await _roomRepository.GetRoomByIdAsync(createdRoom.Id);
+            return _mapper.Map<RoomDto>(roomWithData);
         }
 
         public async Task<RoomDto> JoinRoomAsync(string roomCode, int playerId)
@@ -98,7 +102,7 @@ namespace QuizArena.Services
                 Score = 0
             };
             await _roomRepository.AddPlayerToRoomAsync(newPlayer);
-
+            await _hubContext.Clients.Group(room.RoomCode).SendAsync("RoomUpdated", _mapper.Map<RoomDto>(room));
             // Update CurrentPlayers count nếu cần
             return _mapper.Map<RoomDto>(room);
         }
@@ -114,7 +118,7 @@ namespace QuizArena.Services
 
             room.Status = "Playing";
             await _roomRepository.UpdateRoomAsync(room);
-
+            await _hubContext.Clients.Group(room.RoomCode).SendAsync("GameStarted");
             return _mapper.Map<RoomDto>(room);
         }
 
@@ -182,6 +186,7 @@ namespace QuizArena.Services
             await _context.SaveChangesAsync();
 
             var room = await _roomRepository.GetRoomByIdAsync(roomId);
+            await _hubContext.Clients.Group(room.RoomCode).SendAsync("RoomUpdated", _mapper.Map<RoomDto>(room));
             return _mapper.Map<RoomDto>(room);
         }
 
@@ -189,6 +194,32 @@ namespace QuizArena.Services
         {
             var rooms = await _roomRepository.GetOpenRoomsAsync();
             return _mapper.Map<List<RoomDto>>(rooms);
+        }
+
+        public async Task<List<QuestionDto>> GetQuestionsForRoomAsync(int roomId)
+        {
+            var room = await _roomRepository.GetRoomByIdAsync(roomId);
+
+            List<Question> questions;
+
+            if (room.QuizSetId.HasValue)
+            {
+                questions = await _context.Questions
+                    .Where(q => q.QuizSetId == room.QuizSetId)
+                    .ToListAsync();
+            }
+            else
+            {
+                questions = await _questionRepository.GetRandomQuestionsAsync(room.CategoryId, room.QuestionCount);
+            }
+
+            return _mapper.Map<List<QuestionDto>>(questions);
+        }
+
+        public async Task<RoomDto> GetRoomByCodeAsync(string roomCode)
+        {
+            var room = await _roomRepository.GetRoomByCodeAsync(roomCode);
+            return _mapper.Map<RoomDto>(room);
         }
     }
 }

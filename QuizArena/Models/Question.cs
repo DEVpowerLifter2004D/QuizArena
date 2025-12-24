@@ -55,5 +55,9 @@ namespace QuizArena.Models
         public bool IsAIGenerated { get; set; } = false;  // <-- THÊM: Flag nếu AI tạo
 
         public bool UseRandomDistractors { get; set; } = true;  // <-- THÊM: Flag random đáp án sai từ pool khác
+
+
+        public int? QuizSetId { get; set; }  // <-- THÊM: nullable vì question có thể thuộc QuizSet hoặc không
+        public QuizSet? QuizSet { get; set; }  // <-- THÊM navigation
     }
 }
