@@ -38,6 +38,33 @@ namespace QuizArena.Services
             _hubContext = hubContext;
         }
 
+
+        public async Task HandlePlayerLeaveAsync(int roomId, int userId)
+        {
+            var room = await _roomRepository.GetRoomByIdAsync(roomId);
+
+            // Đếm lại số người chơi sau khi rời
+            var remainingPlayers = await _roomRepository.GetPlayersInRoomAsync(roomId);
+
+            if (remainingPlayers.Count == 0)
+            {
+                // Không còn ai → đóng phòng
+                await _roomRepository.CloseRoomAsync(roomId);
+            }
+            else if (room.HostId == userId)
+            {
+                // Host rời → chuyển host cho người join sớm nhất
+                var newHost = remainingPlayers
+                    .OrderBy(p => p.Id) // hoặc thêm trường JoinedAt nếu có
+                    .FirstOrDefault();
+
+                if (newHost != null)
+                {
+                    room.HostId = newHost.UserId;
+                    await _roomRepository.UpdateRoomAsync(room);
+                }
+            }
+        }
         public async Task<RoomDto> CreateRoomAsync(CreateRoomRequestDto dto, int hostId)
         {
             // Validate QuizSet hoặc Category tồn tại
@@ -73,7 +100,7 @@ namespace QuizArena.Services
             {
                 RoomId = createdRoom.Id,
                 UserId = hostId,
-                IsReady = false,
+                IsReady = true,
                 Score = 0
             };
             await _roomRepository.AddPlayerToRoomAsync(hostPlayer);
@@ -102,6 +129,8 @@ namespace QuizArena.Services
                 Score = 0
             };
             await _roomRepository.AddPlayerToRoomAsync(newPlayer);
+
+            var updatedRoom = await _roomRepository.GetRoomByIdAsync(room.Id); // hoặc GetRoomByCodeAsync
             await _hubContext.Clients.Group(room.RoomCode).SendAsync("RoomUpdated", _mapper.Map<RoomDto>(room));
             // Update CurrentPlayers count nếu cần
             return _mapper.Map<RoomDto>(room);
@@ -111,14 +140,15 @@ namespace QuizArena.Services
             var room = await _roomRepository.GetRoomByIdAsync(roomId);
             if (room.HostId != userId) throw new UnauthorizedException("Chỉ host mới được bắt đầu.");
             if (room.Status != "Open" && room.Status != "Full") throw new ValidException("Phòng chưa sẵn sàng.");
-
+            var players = await _roomRepository.GetPlayersInRoomAsync(roomId);
+            if (players.Any(p => !p.IsReady))
+                throw new ValidException(" tất cả người chơi Chưa sẵn sàng. Hãy chờ!");
+           
             List<Question> questions = new();
-
-          
-
             room.Status = "Playing";
             await _roomRepository.UpdateRoomAsync(room);
-            await _hubContext.Clients.Group(room.RoomCode).SendAsync("GameStarted");
+            var roomDto = _mapper.Map<RoomDto>(room);
+            await _hubContext.Clients.Group(room.RoomCode).SendAsync("GameStarted", roomDto);
             return _mapper.Map<RoomDto>(room);
         }
 
@@ -138,22 +168,60 @@ namespace QuizArena.Services
         public async Task SubmitAnswerAsync(int roomId, int userId, PlayerAnswerDto answerDto)
         {
             var room = await _roomRepository.GetRoomByIdAsync(roomId);
-            if (room.Status != "Playing") throw new ValidException("Phòng chưa chơi.");
+            if (room.Status != "Playing")
+                throw new ValidException("Phòng chưa bắt đầu chơi hoặc đã kết thúc.");
+
             var playerInRoom = await _roomRepository.GetRoomPlayerAsync(roomId, userId);
-            if (playerInRoom == null) throw new UnauthorizedException("Bạn không trong phòng.");
+            if (playerInRoom == null)
+                throw new UnauthorizedException("Bạn không trong phòng.");
 
             var question = await _questionRepository.GetQuestionByIdAsync(answerDto.QuestionId);
+            if (question == null)
+                throw new NotFoundException(answerDto.QuestionId.ToString(), "Question");
+
+            // Kiểm tra xem người chơi đã trả lời câu này chưa
+            var existingAnswer = await _context.PlayerAnswers
+                .AnyAsync(pa => pa.RoomId == roomId && pa.UserId == userId && pa.QuestionId == answerDto.QuestionId);
+
+            if (existingAnswer)
+                throw new ValidException("Bạn đã trả lời câu hỏi này rồi.");
+
             var answer = new PlayerAnswer
             {
                 RoomId = roomId,
                 UserId = userId,
                 QuestionId = answerDto.QuestionId,
-                ChosenAnswer = answerDto.ChosenAnswer,
-                IsCorrect = answerDto.ChosenAnswer == question.CorrectAnswer,
+                ChosenAnswer = answerDto.ChosenAnswer.ToUpper(),
+                IsCorrect = answerDto.ChosenAnswer.ToUpper() == question.CorrectAnswer.ToUpper(),
                 AnswerTime = DateTime.UtcNow
             };
 
             await _playerAnswerRepository.CreateAnswerAsync(answer);
+
+            var player = await _roomRepository.GetRoomPlayerAsync(roomId, userId);
+            if (player != null)
+            {
+                // TÍNH ĐIỂM MỚI DỰA TRÊN THỜI GIAN
+                int points = 0;
+                if (answer.IsCorrect)
+                {
+                    if (answerDto.SecondsLeft <= 0 || answerDto.SecondsLeft > room.TimePerQuestion)
+                        throw new ValidException("Thời gian còn lại không hợp lệ.");
+
+                    double ratio = (double)answerDto.SecondsLeft / room.TimePerQuestion;
+                    points = (int)(1000 * ratio * ratio);  // Công thức thưởng nhanh
+                }
+                // Sai → points = 0 (không trừ)
+
+                player.Score += points;  // Cộng dồn điểm
+                await _context.SaveChangesAsync();
+            }
+
+            // Gửi leaderboard realtime
+            var updatedRoom = await _roomRepository.GetRoomByIdAsync(roomId);
+            var roomDto = _mapper.Map<RoomDto>(updatedRoom);
+            await _hubContext.Clients.Group(updatedRoom.RoomCode)
+                .SendAsync("LeaderboardUpdated", roomDto);
         }
 
         private int CalculateScore(List<PlayerAnswer> answers)
@@ -170,7 +238,7 @@ namespace QuizArena.Services
         {
             var random = new Random();
             const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-            return new string(Enumerable.Repeat(chars, 6).Select(s => s[random.Next(s.Length)]).ToArray());
+            return new string(Enumerable.Repeat(chars, 8).Select(s => s[random.Next(s.Length)]).ToArray());
         }
 
         // Các phương thức khác giữ nguyên
@@ -179,15 +247,30 @@ namespace QuizArena.Services
 
         public async Task<RoomDto> LeaveRoomAsync(int roomId, int playerId)
         {
+            var room = await _roomRepository.GetRoomByIdAsync(roomId);
+            if (room == null) throw new NotFoundException(roomId.ToString(), "Room");
+
             var player = await _roomRepository.GetRoomPlayerAsync(roomId, playerId);
             if (player == null) throw new ValidException("Bạn không trong phòng.");
 
-            _context.RoomPlayers.Remove(player);
-            await _context.SaveChangesAsync();
+            // Xóa player khỏi phòng
+            await _roomRepository.RemovePlayerFromRoomAsync(roomId, playerId);
 
-            var room = await _roomRepository.GetRoomByIdAsync(roomId);
-            await _hubContext.Clients.Group(room.RoomCode).SendAsync("RoomUpdated", _mapper.Map<RoomDto>(room));
-            return _mapper.Map<RoomDto>(room);
+            // Xử lý logic đóng phòng / chuyển host
+            await HandlePlayerLeaveAsync(roomId, playerId);
+
+            // Load lại room mới nhất để broadcast
+            var updatedRoom = await _roomRepository.GetRoomByIdAsync(roomId);
+
+
+            // Broadcast cập nhật (nếu phòng chưa closed)
+            if (updatedRoom.Status != "Closed")
+            {
+                await _hubContext.Clients.Group(updatedRoom.RoomCode)
+                    .SendAsync("RoomUpdated", _mapper.Map<RoomDto>(updatedRoom));
+            }
+
+            return _mapper.Map<RoomDto>(updatedRoom);
         }
 
         public async Task<List<RoomDto>> GetOpenRoomsAsync()
@@ -221,5 +304,104 @@ namespace QuizArena.Services
             var room = await _roomRepository.GetRoomByCodeAsync(roomCode);
             return _mapper.Map<RoomDto>(room);
         }
+
+
+        public async Task<RoomDto> UpdateRoomSettingsAsync(int roomId, int userId, UpdateRoomSettingsDto dto)
+        {
+            var room = await _roomRepository.GetRoomByIdAsync(roomId);
+
+            // Chỉ host được phép thay đổi
+            if (room.HostId != userId)
+                throw new UnauthorizedException("Chỉ host mới được thay đổi cài đặt phòng.");
+
+            // Phòng phải đang Open (chưa Start)
+            if (room.Status != "Open")
+                throw new ValidException("Không thể thay đổi khi trò chơi đã bắt đầu.");
+
+            // Validate dữ liệu mới
+            if (dto.QuizSetId.HasValue && dto.QuizSetId > 0)
+            {
+                var quizSet = await _context.QuizSets.FindAsync(dto.QuizSetId.Value);
+                if (quizSet == null) throw new NotFoundException(dto.QuizSetId.ToString(), "QuizSet");
+
+                room.QuizSetId = dto.QuizSetId;
+                room.CategoryId = 0; // hoặc giữ nguyên, nhưng ưu tiên QuizSet
+            }
+            else
+            {
+                // Chơi random → cần category hợp lệ
+                if (dto.CategoryId.HasValue && dto.CategoryId > 0)
+                {
+                    await _roomRepository.ValidateCategoryAsync(dto.CategoryId.Value);
+                    room.CategoryId = dto.CategoryId.Value;
+                }
+                room.QuizSetId = null;
+            }
+
+            if (dto.QuestionCount.HasValue)
+                room.QuestionCount = dto.QuestionCount.Value;
+
+            if (dto.TimePerQuestion.HasValue)
+                room.TimePerQuestion = dto.TimePerQuestion.Value;
+
+            await _roomRepository.UpdateRoomAsync(room);
+
+            var updatedRoom = await _roomRepository.GetRoomByIdAsync(roomId);
+
+            // Broadcast thay đổi cho mọi người trong phòng thấy ngay
+            await _hubContext.Clients.Group(room.RoomCode)
+                .SendAsync("RoomUpdated", _mapper.Map<RoomDto>(updatedRoom));
+
+            return _mapper.Map<RoomDto>(updatedRoom);
+        }
+
+
+        public async Task KickPlayerAsync(int roomId, int hostId, int playerId)
+        {
+            var room = await _roomRepository.GetRoomByIdAsync(roomId);
+            if (room.HostId != hostId)
+                throw new UnauthorizedException("Chỉ host mới được kick người chơi.");
+            var player = await _roomRepository.GetRoomPlayerAsync(roomId, playerId);
+            if (playerId == room.HostId)
+                throw new ValidException("Không thể kick chính bạn.");
+            if (player == null)
+                throw new NotFoundException(playerId.ToString(), "Player in Room");
+            await _roomRepository.KickUserFromRoomAsync(roomId, playerId);
+            await _hubContext.Clients.User(playerId.ToString())
+                .SendAsync("KickedFromRoom", room.RoomCode);
+            var updatedRoom = await _roomRepository.GetRoomByIdAsync(roomId);
+            await _hubContext.Clients.Group(room.RoomCode)
+                .SendAsync("RoomUpdated", _mapper.Map<RoomDto>(updatedRoom));
+        }
+
+
+        public async Task<RoomDto> ToggleReadyAsync(int roomId, int userId, bool isReady)
+        {
+            var room = await _roomRepository.GetRoomByIdAsync(roomId);
+
+            // Phòng phải đang Open
+            if (room.Status != "Open")
+                throw new ValidException("Không thể thay đổi trạng thái sẵn sàng khi trò chơi đã bắt đầu.");
+
+            var player = await _roomRepository.GetRoomPlayerAsync(roomId, userId);
+            if (player == null)
+                throw new UnauthorizedException("Bạn không trong phòng này.");
+
+            // Cập nhật trạng thái ready
+            player.IsReady = isReady;
+
+            await _context.SaveChangesAsync(); // Vì RoomPlayer không có repo update riêng
+
+            // Reload room đầy đủ để broadcast
+            var updatedRoom = await _roomRepository.GetRoomByIdAsync(roomId);
+
+            // Broadcast cập nhật realtime
+            await _hubContext.Clients.Group(room.RoomCode)
+                .SendAsync("RoomUpdated", _mapper.Map<RoomDto>(updatedRoom));
+
+            return _mapper.Map<RoomDto>(updatedRoom);
+        }
+
+
     }
 }

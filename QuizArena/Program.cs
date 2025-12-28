@@ -41,27 +41,32 @@ namespace QuizArena
                 builder.Services.AddEndpointsApiExplorer();
                 builder.Services.AddSwaggerGen(c =>
                 {
+                    c.SwaggerDoc("v1", new OpenApiInfo { Title = "QuizArena API", Version = "v1" });
+
                     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
                     {
-                        In = ParameterLocation.Header,
-                        Description = "Please enter JWT with Bearer into field",
                         Name = "Authorization",
-                        Type = SecuritySchemeType.ApiKey
+                        Type = SecuritySchemeType.Http,
+                        Scheme = "Bearer",
+                        BearerFormat = "JWT",
+                        In = ParameterLocation.Header,
+                        Description = "Enter ONLY your token below. Example: abc123..."
                     });
+
                     c.AddSecurityRequirement(new OpenApiSecurityRequirement
-                    {
-                        {
-                            new OpenApiSecurityScheme
-                            {
-                                Reference = new OpenApiReference
-                                {
-                                    Type = ReferenceType.SecurityScheme,
-                                    Id = "Bearer"
-                                }
-                            },
-                            new string[] { }
-                        }
-                    });
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
                 });
                 builder.Services.AddHttpContextAccessor();
                 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -97,9 +102,11 @@ namespace QuizArena
                 builder.Services.AddScoped<IQuestionService, QuestionService>();
                 builder.Services.AddScoped<ICategoryService, CategoryService>();
 
-
+               
                 builder.Services.AddScoped<IRoomRepository, RoomRepository>();
                 builder.Services.AddScoped<IRoomService, RoomService>();
+                builder.Services.AddScoped<IQuizSetRepository, QuizSetRepository>();
+                builder.Services.AddScoped<IQuizSetService, QuizSetService>();
                 builder.Services.AddSignalR();
 
 
@@ -130,6 +137,7 @@ namespace QuizArena
                 }
 
                 app.UseHttpsRedirection();
+                app.UseWebSockets(); // ← Bắt buộc để WebSockets hoạt động
                 app.UseCors("AllowViteFrontend");
                 app.UseAuthentication(); // Thêm nếu dùng JWT
                 app.UseAuthorization();

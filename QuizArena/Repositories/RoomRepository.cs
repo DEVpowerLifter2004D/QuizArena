@@ -16,6 +16,19 @@ namespace QuizArena.Interfaces
             _context = context;
         }
 
+
+        public async Task CloseRoomAsync(int roomid)
+        {
+           var room = await _context.Rooms.FindAsync(roomid);
+            if (room == null) return;
+
+            room.Status = "Closed";
+            await _context.SaveChangesAsync();
+        }
+       
+
+
+
         public async Task<Room> CreateRoomAsync(Room room)
         {
             _context.Rooms.Add(room);
@@ -27,29 +40,27 @@ namespace QuizArena.Interfaces
         {
             var room = await _context.Rooms
                 .Include(r => r.Host)
-                .Include(p =>p.Players)
-                .ThenInclude(p => p.User)
+                .Include(r => r.Players).ThenInclude(p => p.User)
+                .Include(r => r.PlayerAnswers)  // ← THÊM DÒNG NÀY
                 .FirstOrDefaultAsync(r => r.Id == roomId);
-            if (room == null)
-            {
-                throw new NotFoundException(roomId.ToString(), "Room");
-            }
+
+            if (room == null) throw new NotFoundException(roomId.ToString(), "Room");
             return room;
         }
 
-      public async Task<Room> GetRoomByCodeAsync(string roomCode)
-{
-    var room = await _context.Rooms
-        .Include(r => r.Host)
-        .Include(r => r.QuizSet)
-        .Include(r => r.Players).ThenInclude(p => p.User)
-        .FirstOrDefaultAsync(r => r.RoomCode == roomCode);
+        // Tương tự cho GetRoomByCodeAsync
+        public async Task<Room> GetRoomByCodeAsync(string roomCode)
+        {
+            var room = await _context.Rooms
+                .Include(r => r.Host)
+                .Include(r => r.QuizSet)
+                .Include(r => r.Players).ThenInclude(p => p.User)
+                .Include(r => r.PlayerAnswers)  // ← THÊM DÒNG NÀY
+                .FirstOrDefaultAsync(r => r.RoomCode == roomCode);
 
-    if (room == null)
-        throw new NotFoundException(roomCode, "Room");
-
-    return room;
-}
+            if (room == null) throw new NotFoundException(roomCode, "Room");
+            return room;
+        }
 
         public async Task UpdateRoomAsync(Room room)
         {
@@ -123,6 +134,17 @@ namespace QuizArena.Interfaces
             var player = await _context.RoomPlayers
                 .FirstOrDefaultAsync(p => p.RoomId == roomId && p.UserId == userId);
 
+            if (player != null)
+            {
+                _context.RoomPlayers.Remove(player);
+                await _context.SaveChangesAsync();
+            }
+        }
+
+        public async Task KickUserFromRoomAsync(int roomId, int userId)
+        {
+            var player = await _context.RoomPlayers
+                .FirstAsync(p => p.RoomId == roomId && p.UserId == userId);
             if (player != null)
             {
                 _context.RoomPlayers.Remove(player);

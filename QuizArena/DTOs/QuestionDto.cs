@@ -37,5 +37,6 @@ namespace QuizArena.DTOs
         [Required]
         [Range(1, 3)]
         public int Difficulty { get; set; }
+        public int? QuizSetId { get; set; }
     }
 }

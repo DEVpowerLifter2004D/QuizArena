@@ -32,5 +32,8 @@ namespace QuizArena.DTOs
         public int CurrentPlayers { get; set; } = 1;  // THÊM: Số người hiện tại (tính từ RoomPlayers)
 
         public bool IsPublic { get; set; } = true;  // THÊM: Phòng công khai hay private
+
+        public List<PlayerDto> Players { get; set; } // ← THÊM
+
     }
 }

@@ -18,8 +18,12 @@ namespace QuizArena.Interfaces
 
         Task UpdateUserAsync(User user);
 
+        Task CloseRoomAsync(int roomId);
 
         Task<User> GetUserByIdAsync(int userId);
         Task CreateResultAsync(Result result);
+
+        Task KickUserFromRoomAsync(int roomId, int userId);
+
     }
 }

@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace QuizArena.Controllers
 {
-    [Route("api/[controller]")]
+    [Route("[controller]")]
     [ApiController]
     [Authorize]
     public class RoomsController : ApiBaseController
@@ -101,6 +101,43 @@ namespace QuizArena.Controllers
                 var questions = await _roomService.GetQuestionsForRoomAsync(roomId);
                 return Ok(questions);
             });
+        }
+
+
+
+        [HttpPost("{roomId}/answers")]
+        public async Task<IActionResult> SubmitAnswer(int roomId, [FromBody] PlayerAnswerDto answerDto)
+        {
+            var userId = GetCurrentUserId();
+            await _roomService.SubmitAnswerAsync(roomId, userId, answerDto);
+            return Ok(); // 200 OK, không cần trả data
+        }
+
+
+        [HttpPatch("{roomId}/settings")]
+        public async Task<ActionResult<RoomDto>> UpdateRoomSettings(int roomId, [FromBody] UpdateRoomSettingsDto dto)
+        {
+            var userId = GetCurrentUserId();
+            var room = await _roomService.UpdateRoomSettingsAsync(roomId, userId, dto);
+            return Ok(room);
+        }
+
+
+        [HttpPost("{roomId}/kick/{playerId}")]
+        public async Task<IActionResult> KickPlayer(int roomId, int playerId)
+        {
+            var hostId = GetCurrentUserId();
+            await _roomService.KickPlayerAsync(roomId, hostId, playerId);
+            return Ok();
+        }
+
+
+        [HttpPost("{roomId}/ready")]
+        public async Task<ActionResult<RoomDto>> ToggleReady(int roomId, [FromBody] ToggleReadyDto dto)
+        {
+            var userId = GetCurrentUserId();
+            var room = await _roomService.ToggleReadyAsync(roomId, userId, dto.IsReady);
+            return Ok(room);
         }
     }
 }

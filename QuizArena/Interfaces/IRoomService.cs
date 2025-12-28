@@ -11,4 +11,10 @@ public interface IRoomService
     Task<List<QuestionDto>> GetQuestionsForRoomAsync(int roomId);  // <-- THÊM DÒNG NÀY
     Task<List<RoomDto>> GetOpenRoomsAsync();
     Task SubmitAnswerAsync(int roomId, int userId, PlayerAnswerDto answerDto);
+
+    Task HandlePlayerLeaveAsync(int roomId, int userId);
+    Task<RoomDto> UpdateRoomSettingsAsync(int roomId, int userId, UpdateRoomSettingsDto dto);
+
+    Task KickPlayerAsync(int roomId, int hostId, int playerId);
+    Task<RoomDto> ToggleReadyAsync(int roomId, int userId, bool isReady);
 }

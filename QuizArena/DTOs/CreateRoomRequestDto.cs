@@ -20,7 +20,7 @@ namespace QuizArena.DTOs
         public int TimePerQuestion { get; set; } = 30;
 
         [Required]
-        [Range(2, 100)]
+        [Range(1, 100)]
         public int MaxPlayers { get; set; } = 50;
 
         public bool IsPublic { get; set; } = true;
