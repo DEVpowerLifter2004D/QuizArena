@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5034', // Thay bằng URL backend của bạn
+  baseURL: import.meta.env.VITE_API_URL || 'https://localhost:7219', // Thay bằng URL backend của bạn
   headers: {
     'Content-Type': 'application/json',
   },

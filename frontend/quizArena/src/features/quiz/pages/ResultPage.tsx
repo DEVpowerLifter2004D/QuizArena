@@ -1,220 +1,186 @@
 // src/features/quiz/pages/ResultPage.tsx
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { roomApi } from '../../room/room.api';
+import type { RoomDto } from '../../room/room.types';
+import styles from '../../../styles/result.module.scss';
+import { Trophy, Medal, Award, Home, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../auth/auth.context';
-import styles from '../../../styles/ResultPage.module.scss';
 
-interface PlayerResult {
-  userId: number;
-  username: string;
-  score: number;
-  correctAnswers: number;
-  totalQuestions: number;
-  rank: number;
-}
-
-export default function ResultPage() {
-  const { roomId } = useParams<{ roomId: string }>();
-  const { user } = useAuth();
+const ResultPage: React.FC = () => {
+  const { roomCode } = useParams<{ roomCode: string }>();
   const navigate = useNavigate();
-
+  const { user } = useAuth();
+  
+  const [room, setRoom] = useState<RoomDto | null>(null);
   const [loading, setLoading] = useState(true);
-  const [myResult, setMyResult] = useState<PlayerResult | null>(null);
-  const [leaderboard, setLeaderboard] = useState<PlayerResult[]>([]);
+  const [isResetting, setIsResetting] = useState(false);
 
   useEffect(() => {
+    if (!roomCode) {
+      navigate('/lobby');
+      return;
+    }
     loadResults();
-  }, [roomId]);
+  }, [roomCode]);
 
   const loadResults = async () => {
     try {
-      // Mock data - replace with API call
-      const mockMyResult: PlayerResult = {
-        userId: user?.id || 1,
-        username: user?.username || 'You',
-        score: 850,
-        correctAnswers: 8,
-        totalQuestions: 10,
-        rank: 1
-      };
-
-      const mockLeaderboard: PlayerResult[] = [
-        mockMyResult,
-        {
-          userId: 2,
-          username: 'Player2',
-          score: 720,
-          correctAnswers: 7,
-          totalQuestions: 10,
-          rank: 2
-        },
-        {
-          userId: 3,
-          username: 'Player3',
-          score: 650,
-          correctAnswers: 6,
-          totalQuestions: 10,
-          rank: 3
-        }
-      ];
-
-      setMyResult(mockMyResult);
-      setLeaderboard(mockLeaderboard);
-      setLoading(false);
-    } catch (err) {
-      console.error(err);
+      const data = await roomApi.getRoomByCode(roomCode!);
+      console.log('✅ Results loaded:', data);
+      setRoom(data);
+    } catch (error: any) {
+      console.error('❌ Failed to load results:', error);
+      alert('Failed to load results');
+      navigate('/lobby');
+    } finally {
       setLoading(false);
     }
   };
 
-  const getRankEmoji = (rank: number) => {
-    switch (rank) {
-      case 1: return '🥇';
-      case 2: return '🥈';
-      case 3: return '🥉';
-      default: return '🏅';
-    }
-  };
+  // 🔥 HÀM XỬ LÝ PLAY AGAIN
+  const handlePlayAgain = async () => {
+    if (!room) return;
 
-  const getPerformanceMessage = () => {
-    if (!myResult) return '';
+    const isHost = user?.id === room.hostId;
     
-    const accuracy = (myResult.correctAnswers / myResult.totalQuestions) * 100;
-    
-    if (accuracy >= 90) return 'Xuất sắc! Bạn là thiên tài! 🌟';
-    if (accuracy >= 70) return 'Tuyệt vời! Bạn rất giỏi! 🎉';
-    if (accuracy >= 50) return 'Tốt lắm! Tiếp tục phát huy! 💪';
-    return 'Cố gắng lên! Lần sau sẽ tốt hơn! 🚀';
+    if (!isHost) {
+      // 🔥 NON-HOST CHỈ NAVIGATE VỀ PHÒNG CHỜ HOST RESET
+      console.log('👤 Non-host navigating back to waiting room');
+      navigate(`/room/${roomCode}`);
+      return;
+    }
+
+    // 🔥 HOST GỌI API RESET TRƯỚC KHI NAVIGATE
+    try {
+      setIsResetting(true);
+      console.log('🔄 Host resetting room...');
+      
+      await roomApi.resetRoom(room.id);
+      
+      console.log('✅ Room reset successfully');
+      navigate(`/room/${roomCode}`);
+    } catch (error: any) {
+      console.error('❌ Reset failed:', error);
+      alert(error.response?.data?.message || 'Failed to reset room');
+    } finally {
+      setIsResetting(false);
+    }
   };
 
   if (loading) {
     return (
-      <div className={styles.loadingContainer}>
-        <div className={styles.spinner}></div>
-        <p>Đang tính toán kết quả...</p>
+      <div className={styles.loading}>
+        <div className={styles.spinner} />
+        <p>Loading results...</p>
       </div>
     );
   }
 
-  if (!myResult) {
-    return (
-      <div className={styles.errorContainer}>
-        <p>Không tìm thấy kết quả</p>
-        <button onClick={() => navigate('/lobby')}>Quay lại Lobby</button>
-      </div>
-    );
-  }
+  if (!room) return null;
 
-  const accuracy = (myResult.correctAnswers / myResult.totalQuestions) * 100;
+  const sortedPlayers = [...room.players].sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime();
+  });
+
+  const getRankIcon = (index: number) => {
+    switch (index) {
+      case 0:
+        return <Trophy size={32} className={styles.gold} />;
+      case 1:
+        return <Medal size={32} className={styles.silver} />;
+      case 2:
+        return <Award size={32} className={styles.bronze} />;
+      default:
+        return <span className={styles.rankNumber}>#{index + 1}</span>;
+    }
+  };
 
   return (
-    <div className={styles.resultContainer}>
-      <div className={styles.resultCard}>
+    <div className={styles.resultPage}>
+      <div className={styles.container}>
         {/* Header */}
         <div className={styles.header}>
-          <div className={styles.rankBadge}>
-            <div className={styles.rankEmoji}>{getRankEmoji(myResult.rank)}</div>
-            <div className={styles.rankText}>#{myResult.rank}</div>
-          </div>
-          <h1 className={styles.title}>Kết quả trận đấu</h1>
-          <p className={styles.message}>{getPerformanceMessage()}</p>
+          <h1 className={styles.title}>GAME RESULTS</h1>
+          <p className={styles.subtitle}>{room.title}</p>
+          <div className={styles.roomCode}>Room: {room.roomCode}</div>
         </div>
 
-        {/* My Score Section */}
-        <div className={styles.myScoreSection}>
-          <div className={styles.scoreCard}>
-            <div className={styles.scoreLabel}>Điểm của bạn</div>
-            <div className={styles.scoreValue}>{myResult.score}</div>
-          </div>
-
-          <div className={styles.statsGrid}>
-            <div className={styles.statItem}>
-              <div className={styles.statIcon}>✅</div>
-              <div className={styles.statValue}>{myResult.correctAnswers}/{myResult.totalQuestions}</div>
-              <div className={styles.statLabel}>Câu đúng</div>
+        {/* Winner Spotlight */}
+        {sortedPlayers.length > 0 && (
+          <div className={styles.winnerSpotlight}>
+            <Trophy size={48} className={styles.winnerIcon} />
+            <h2 className={styles.winnerTitle}>Winner!</h2>
+            <div className={styles.winnerAvatar}>
+              {sortedPlayers[0].user.username.charAt(0).toUpperCase()}
             </div>
-            <div className={styles.statItem}>
-              <div className={styles.statIcon}>📊</div>
-              <div className={styles.statValue}>{accuracy.toFixed(1)}%</div>
-              <div className={styles.statLabel}>Độ chính xác</div>
-            </div>
-            <div className={styles.statItem}>
-              <div className={styles.statIcon}>⚡</div>
-              <div className={styles.statValue}>{Math.floor(myResult.score / myResult.correctAnswers)}</div>
-              <div className={styles.statLabel}>Điểm TB/câu</div>
+            <h3 className={styles.winnerName}>{sortedPlayers[0].user.username}</h3>
+            <div className={styles.winnerScore}>{sortedPlayers[0].score} points</div>
+            <div className={styles.winnerStats}>
+              <span>
+                {sortedPlayers[0].correctAnswers || 0}/{sortedPlayers[0].totalAnswers || 0} correct
+              </span>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Leaderboard */}
-        <div className={styles.leaderboardSection}>
-          <h2 className={styles.leaderboardTitle}>🏆 Bảng xếp hạng</h2>
-          <div className={styles.leaderboardList}>
-            {leaderboard.map((player, index) => (
+        <div className={styles.leaderboard}>
+          <h3 className={styles.leaderboardTitle}>Final Rankings</h3>
+          <div className={styles.playersList}>
+            {sortedPlayers.map((player, index) => (
               <div 
-                key={player.userId}
-                className={`${styles.leaderboardItem} ${
-                  player.userId === user?.id ? styles.isMe : ''
-                }`}
+                key={player.userId} 
+                className={`${styles.playerCard} ${index === 0 ? styles.first : ''}`}
               >
-                <div className={styles.playerRank}>
-                  <span className={styles.rankEmoji}>{getRankEmoji(player.rank)}</span>
-                  <span className={styles.rankNumber}>#{player.rank}</span>
+                <div className={styles.rankIcon}>
+                  {getRankIcon(index)}
                 </div>
                 
-                <div className={styles.playerInfo}>
-                  <div className={styles.playerName}>
-                    {player.username}
-                    {player.userId === user?.id && (
-                      <span className={styles.youBadge}>Bạn</span>
-                    )}
-                  </div>
+                <div className={styles.playerAvatar}>
+                  {player.user.username.charAt(0).toUpperCase()}
+                </div>
+                
+                <div className={styles.playerDetails}>
+                  <div className={styles.playerName}>{player.user.username}</div>
                   <div className={styles.playerStats}>
-                    {player.correctAnswers}/{player.totalQuestions} câu đúng
+                    {player.correctAnswers || 0}/{player.totalAnswers || 0} correct
                   </div>
                 </div>
-
+                
                 <div className={styles.playerScore}>
-                  {player.score}
-                  <span className={styles.scoreLabel}>điểm</span>
+                  <div className={styles.scoreNumber}>{player.score}</div>
+                  <div className={styles.scoreLabel}>points</div>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className={styles.actionButtons}>
+        {/* Actions */}
+        <div className={styles.actions}>
+          {/* 🔥 NÚT PLAY AGAIN GỌI handlePlayAgain */}
           <button 
-            onClick={() => navigate('/lobby')}
             className={styles.btnSecondary}
+            onClick={handlePlayAgain}
+            disabled={isResetting}
           >
-            🏠 Về Lobby
+            <RotateCcw size={20} />
+            <span>{isResetting ? 'Resetting...' : 'Play Again'}</span>
           </button>
+          
           <button 
-            onClick={() => navigate('/create-room?solo=true')}
             className={styles.btnPrimary}
+            onClick={() => navigate('/lobby')}
           >
-            🔄 Chơi lại
+            <Home size={20} />
+            <span>Back to Lobby</span>
           </button>
-        </div>
-
-        {/* Share Section */}
-        <div className={styles.shareSection}>
-          <p className={styles.shareText}>Chia sẻ kết quả của bạn!</p>
-          <div className={styles.shareButtons}>
-            <button className={styles.shareBtn}>
-              📱 Facebook
-            </button>
-            <button className={styles.shareBtn}>
-              🐦 Twitter
-            </button>
-            <button className={styles.shareBtn}>
-              📋 Copy Link
-            </button>
-          </div>
         </div>
       </div>
     </div>
   );
-}
+};
+
+export default ResultPage;

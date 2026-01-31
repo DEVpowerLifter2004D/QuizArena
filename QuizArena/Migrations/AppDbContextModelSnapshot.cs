@@ -296,6 +296,10 @@ namespace QuizArena.Migrations
                     b.Property<int>("TimePerQuestion")
                         .HasColumnType("int");
 
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int?>("UserId")
                         .HasColumnType("int");
 
@@ -433,7 +437,7 @@ namespace QuizArena.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("QuizArena.Models.QuizSet", null)
+                    b.HasOne("QuizArena.Models.QuizSet", "QuizSet")
                         .WithMany("Questions")
                         .HasForeignKey("QuizSetId");
 
@@ -444,6 +448,8 @@ namespace QuizArena.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+
+                    b.Navigation("QuizSet");
 
                     b.Navigation("User");
                 });

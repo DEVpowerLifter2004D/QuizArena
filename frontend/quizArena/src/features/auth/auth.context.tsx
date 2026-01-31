@@ -34,12 +34,15 @@ useEffect(() => {
   setIsLoading(false);
 }, []);
 
-  const login = (userData: User, newToken: string) => {
-    setUser(userData);
-    setToken(newToken);
-    localStorage.setItem('token', newToken);
+// Trong auth.context.tsx, sửa hàm login
+const login = (userData: User | null, newToken: string) => {
+  setUser(userData);
+  setToken(newToken);
+  localStorage.setItem('token', newToken);
+  if (userData) {
     localStorage.setItem('user', JSON.stringify(userData));
-  };
+  }
+};
 
   const logout = () => {
     setUser(null);

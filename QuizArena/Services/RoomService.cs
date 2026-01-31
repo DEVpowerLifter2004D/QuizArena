@@ -80,6 +80,7 @@ namespace QuizArena.Services
 
             var room = new Room
             {
+                Title = dto.Title,
                 RoomCode = GenerateRoomCode(),
                 HostId = hostId,
                 QuizSetId = dto.QuizSetId,
@@ -108,6 +109,8 @@ namespace QuizArena.Services
             return _mapper.Map<RoomDto>(roomWithData);
         }
 
+        // Trong RoomService.cs - SỬA HÀM JoinRoomAsync
+
         public async Task<RoomDto> JoinRoomAsync(string roomCode, int playerId)
         {
             var room = await _roomRepository.GetRoomByCodeAsync(roomCode);
@@ -126,45 +129,49 @@ namespace QuizArena.Services
                 RoomId = room.Id,
                 UserId = playerId,
                 IsReady = false,
-                Score = 0
+                Score = 0,
+                JoinedAt = DateTime.UtcNow  // THÊM NẾU THIẾU
             };
             await _roomRepository.AddPlayerToRoomAsync(newPlayer);
 
-            var updatedRoom = await _roomRepository.GetRoomByIdAsync(room.Id); // hoặc GetRoomByCodeAsync
-            await _hubContext.Clients.Group(room.RoomCode).SendAsync("RoomUpdated", _mapper.Map<RoomDto>(room));
-            // Update CurrentPlayers count nếu cần
-            return _mapper.Map<RoomDto>(room);
+            // 🔥 QUAN TRỌNG: Load lại room ĐẦY ĐỦ players
+            var updatedRoom = await _roomRepository.GetRoomByIdAsync(room.Id);
+
+            // 🔥 Broadcast RoomDto (không phải Room entity)
+            var roomDto = _mapper.Map<RoomDto>(updatedRoom);
+            await _hubContext.Clients.Group(room.RoomCode).SendAsync("RoomUpdated", roomDto);
+
+            return roomDto;
         }
+        // RoomService.cs - StartGameAsync
         public async Task<RoomDto> StartGameAsync(int roomId, int userId)
         {
             var room = await _roomRepository.GetRoomByIdAsync(roomId);
-            if (room.HostId != userId) throw new UnauthorizedException("Chỉ host mới được bắt đầu.");
-            if (room.Status != "Open" && room.Status != "Full") throw new ValidException("Phòng chưa sẵn sàng.");
+
+            if (room.HostId != userId)
+                throw new UnauthorizedException("Chỉ host mới được bắt đầu.");
+
+            // 🔥 CHO PHÉP START KHI "Open" hoặc "Finished" (sau khi reset)
+            if (room.Status != "Open" && room.Status != "Finished")
+                throw new ValidException("Phòng chưa sẵn sàng hoặc đang chơi.");
+
             var players = await _roomRepository.GetPlayersInRoomAsync(roomId);
             if (players.Any(p => !p.IsReady))
-                throw new ValidException(" tất cả người chơi Chưa sẵn sàng. Hãy chờ!");
-           
-            List<Question> questions = new();
+                throw new ValidException("Tất cả người chơi chưa sẵn sàng.");
+
             room.Status = "Playing";
             await _roomRepository.UpdateRoomAsync(room);
+
             var roomDto = _mapper.Map<RoomDto>(room);
             await _hubContext.Clients.Group(room.RoomCode).SendAsync("GameStarted", roomDto);
-            return _mapper.Map<RoomDto>(room);
+
+            return roomDto;
         }
 
-        public async Task<RoomDto> EndRoomAsync(int roomId, int userId)
-        {
-            var room = await _roomRepository.GetRoomByIdAsync(roomId);
-            if (room.HostId != userId) throw new UnauthorizedException("Chỉ host mới được.");
-            if (room.Status != "Playing") throw new ValidException("Phòng chưa chơi.");
 
-            room.Status = "Finished";
-            await _roomRepository.UpdateRoomAsync(room);
+        // THÊM/SỬA TRONG RoomService.cs
 
-            // TODO: Tính điểm từ Players (làm sau)
-            return _mapper.Map<RoomDto>(room);
-        }
-
+        // 🔥 SỬA HÀM SubmitAnswerAsync - THÊM LOGIC AUTO FINISH
         public async Task SubmitAnswerAsync(int roomId, int userId, PlayerAnswerDto answerDto)
         {
             var room = await _roomRepository.GetRoomByIdAsync(roomId);
@@ -201,7 +208,6 @@ namespace QuizArena.Services
             var player = await _roomRepository.GetRoomPlayerAsync(roomId, userId);
             if (player != null)
             {
-                // TÍNH ĐIỂM MỚI DỰA TRÊN THỜI GIAN
                 int points = 0;
                 if (answer.IsCorrect)
                 {
@@ -209,30 +215,137 @@ namespace QuizArena.Services
                         throw new ValidException("Thời gian còn lại không hợp lệ.");
 
                     double ratio = (double)answerDto.SecondsLeft / room.TimePerQuestion;
-                    points = (int)(1000 * ratio * ratio);  // Công thức thưởng nhanh
+                    points = (int)(1000 * ratio * ratio);
                 }
-                // Sai → points = 0 (không trừ)
 
-                player.Score += points;  // Cộng dồn điểm
+                player.Score += points;
                 await _context.SaveChangesAsync();
             }
+
+            // 🔥 KIỂM TRA XEM TẤT CẢ PLAYERS ĐÃ TRẢ LỜI HẾT CHƯA
+            var totalAnswersNeeded = room.QuestionCount * room.Players.Count;
+            var totalAnswersSubmitted = await _context.PlayerAnswers
+                .Where(pa => pa.RoomId == roomId)
+                .CountAsync();
+
+            Console.WriteLine($"📊 Answers: {totalAnswersSubmitted}/{totalAnswersNeeded}");
 
             // Gửi leaderboard realtime
             var updatedRoom = await _roomRepository.GetRoomByIdAsync(roomId);
             var roomDto = _mapper.Map<RoomDto>(updatedRoom);
             await _hubContext.Clients.Group(updatedRoom.RoomCode)
                 .SendAsync("LeaderboardUpdated", roomDto);
+
+            // 🔥 NẾU TẤT CẢ ĐÃ TRẢ LỜI → TỰ ĐỘNG FINISH GAME
+            if (totalAnswersSubmitted >= totalAnswersNeeded)
+            {
+                Console.WriteLine("🏁 All players finished - auto finishing game...");
+                await AutoFinishGameAsync(roomId);
+            }
         }
 
-        private int CalculateScore(List<PlayerAnswer> answers)
+        // 🔥 HÀM TỰ ĐỘNG FINISH (không cần check host)
+        private async Task AutoFinishGameAsync(int roomId)
         {
-            if (!answers.Any()) return 0;
-            int correct = answers.Count(a => a.IsCorrect);
-            // Tính tổng thời gian từ lúc bắt đầu (giả sử room có StartTime, hoặc dùng AnswerTime đầu)
-            var firstAnswerTime = answers.Min(a => a.AnswerTime);
-            int totalSeconds = (int)(answers.Max(a => a.AnswerTime) - firstAnswerTime).TotalSeconds;
-            return correct * 100 - totalSeconds;
+            var room = await _roomRepository.GetRoomByIdAsync(roomId);
+
+            if (room.Status != "Playing")
+            {
+                Console.WriteLine($"⚠️ Room {roomId} already finished");
+                return; // Đã finish rồi
+            }
+
+            room.Status = "Finished";
+            await _roomRepository.UpdateRoomAsync(room);
+
+            var players = await _roomRepository.GetPlayersInRoomAsync(roomId);
+
+            var rankedPlayers = players
+                .OrderByDescending(p => p.Score)
+                .ThenBy(p => p.JoinedAt)
+                .Select((p, index) => new { Player = p, Rank = index + 1 })
+                .ToList();
+
+            foreach (var rp in rankedPlayers)
+            {
+                var result = new Result
+                {
+                    RoomId = roomId,
+                    UserId = rp.Player.UserId,
+                    TotalScore = rp.Player.Score,
+                    FinishTime = DateTime.UtcNow,
+                    IsWinner = rp.Rank == 1
+                };
+                await _context.Results.AddAsync(result);
+
+                var user = await _context.Users.FindAsync(rp.Player.UserId);
+                if (user != null)
+                {
+                    user.ScoreTotal += rp.Player.Score;
+                    user.MatchesPlayed += 1;
+                    if (rp.Rank == 1) user.Wins += 1;
+                }
+            }
+
+            await _context.SaveChangesAsync();
+
+            var finalRoom = await _roomRepository.GetRoomByIdAsync(roomId);
+            await _hubContext.Clients.Group(room.RoomCode)
+                .SendAsync("GameFinished", _mapper.Map<RoomDto>(finalRoom));
+
+            Console.WriteLine($"✅ Game {roomId} auto-finished successfully");
         }
+
+        // 🔥 THÊM HÀM RESET ROOM
+        // RoomService.cs - ResetRoomAsync
+        // RoomService.cs
+        public async Task<RoomDto> ResetRoomAsync(int roomId, int userId)
+        {
+            var room = await _roomRepository.GetRoomByIdAsync(roomId);
+
+            if (room.HostId != userId)
+                throw new UnauthorizedException("Chỉ host mới được reset phòng.");
+
+            if (room.Status != "Finished")
+                throw new ValidException("Chỉ có thể reset phòng đã kết thúc.");
+
+            // 🔥 RESET ROOM STATE
+            room.Status = "Open";
+
+            // 🔥 RESET PLAYERS
+            var players = await _roomRepository.GetPlayersInRoomAsync(roomId);
+            foreach (var player in players)
+            {
+                player.Score = 0;
+                player.IsReady = (player.UserId == room.HostId);
+            }
+
+            // 🔥 XÓA ANSWERS CŨ
+            var oldAnswers = await _context.PlayerAnswers
+                .Where(pa => pa.RoomId == roomId)
+                .ToListAsync();
+            _context.PlayerAnswers.RemoveRange(oldAnswers);
+
+            await _roomRepository.UpdateRoomAsync(room);
+            await _context.SaveChangesAsync();
+
+            var resetRoom = await _roomRepository.GetRoomByIdAsync(roomId);
+
+            // 🔥 BROADCAST EVENT "RoomReset" (KHÔNG PHẢI "RoomUpdated")
+            await _hubContext.Clients.Group(room.RoomCode)
+                .SendAsync("RoomReset", _mapper.Map<RoomDto>(resetRoom));
+
+            return _mapper.Map<RoomDto>(resetRoom);
+        }
+        //private int CalculateScore(List<PlayerAnswer> answers)
+        //{
+        //    if (!answers.Any()) return 0;
+        //    int correct = answers.Count(a => a.IsCorrect);
+        //    // Tính tổng thời gian từ lúc bắt đầu (giả sử room có StartTime, hoặc dùng AnswerTime đầu)
+        //    var firstAnswerTime = answers.Min(a => a.AnswerTime);
+        //    int totalSeconds = (int)(answers.Max(a => a.AnswerTime) - firstAnswerTime).TotalSeconds;
+        //    return correct * 100 - totalSeconds;
+        //}
 
         private string GenerateRoomCode()
         {
@@ -403,5 +516,64 @@ namespace QuizArena.Services
         }
 
 
+
+        public async Task FinishGameAsync(int roomId, int hostId)
+        {
+            var room = await _roomRepository.GetRoomByIdAsync(roomId);
+            if (room.HostId != hostId) throw new UnauthorizedException("Chỉ host mới kết thúc.");
+            if (room.Status != "Playing") throw new ValidException("Game chưa bắt đầu hoặc đã kết thúc.");
+
+            room.Status = "Finished";
+            await _roomRepository.UpdateRoomAsync(room);
+
+            var players = await _roomRepository.GetPlayersInRoomAsync(roomId);
+
+            var rankedPlayers = players
+                .OrderByDescending(p => p.Score)
+                .ThenBy(p => p.JoinedAt) 
+                .Select((p, index) => new { Player = p, Rank = index + 1 })
+                .ToList();
+
+            foreach (var rp in rankedPlayers)
+            {
+                var result = new Result
+                {
+                    RoomId = roomId,
+                    UserId = rp.Player.UserId,
+                    TotalScore = rp.Player.Score,
+                    FinishTime = DateTime.UtcNow,
+                    IsWinner = rp.Rank == 1
+                };
+                await _context.Results.AddAsync(result);
+
+                var user = await _context.Users.FindAsync(rp.Player.UserId);
+                if (user != null)
+                {
+                    user.ScoreTotal += rp.Player.Score;
+                    user.MatchesPlayed += 1;
+                    if (rp.Rank == 1) user.Wins += 1;
+                }
+            }
+
+            await _context.SaveChangesAsync();
+
+            var finalRoom = await _roomRepository.GetRoomByIdAsync(roomId);
+            await _hubContext.Clients.Group(room.RoomCode)
+                .SendAsync("GameFinished", _mapper.Map<RoomDto>(finalRoom));
+        }
+
+
+        public async Task<RoomDto> EndRoomAsync(int roomId, int userId)
+        {
+            var room = await _roomRepository.GetRoomByIdAsync(roomId);
+            if (room.HostId != userId) throw new UnauthorizedException("Chỉ host mới được.");
+            if (room.Status != "Playing") throw new ValidException("Phòng chưa chơi.");
+
+            room.Status = "Finished";
+            await _roomRepository.UpdateRoomAsync(room);
+
+            // TODO: Tính điểm từ Players (làm sau)
+            return _mapper.Map<RoomDto>(room);
+        }
     }
 }

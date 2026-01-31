@@ -1,0 +1,158 @@
+// src/features/lobby/components/RoomCard.module.scss
+$primary-pink: #FF2E63;
+$primary-cyan: #00D9FF;
+$card-bg: #12161f;
+$text-primary: #ffffff;
+$text-secondary: #8892a6;
+$accent-green: #39FF14;
+$transition-smooth: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+
+.roomCard {
+  background: $card-bg;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 24px;
+  transition: $transition-smooth;
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: linear-gradient(90deg, $primary-pink, $primary-cyan);
+    opacity: 0;
+    transition: $transition-smooth;
+  }
+
+  &:hover {
+    border-color: rgba(255, 46, 99, 0.3);
+    transform: translateY(-4px);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
+
+    &::before {
+      opacity: 1;
+    }
+  }
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  gap: 12px;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 700;
+  color: $text-primary;
+  margin: 0;
+  flex: 1;
+}
+
+.code {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 46, 99, 0.1);
+  border: 1px solid rgba(255, 46, 99, 0.3);
+  color: $primary-pink;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.info {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.infoItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: $text-secondary;
+  font-size: 13px;
+
+  svg {
+    opacity: 0.5;
+  }
+}
+
+.quizSet {
+  background: rgba(0, 217, 255, 0.1);
+  border: 1px solid rgba(0, 217, 255, 0.2);
+  color: $primary-cyan;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.questions {
+  color: $text-secondary;
+  font-size: 13px;
+}
+
+.status {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+
+  &.open {
+    background: rgba(57, 255, 20, 0.1);
+    color: $accent-green;
+  }
+
+  &.playing {
+    background: rgba(255, 193, 7, 0.1);
+    color: #FFC107;
+  }
+
+  &.finished {
+    background: rgba(255, 255, 255, 0.1);
+    color: $text-secondary;
+  }
+}
+
+.joinBtn {
+  width: 100%;
+  background: transparent;
+  border: 2px solid $primary-pink;
+  color: $primary-pink;
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: $transition-smooth;
+
+  &:hover:not(:disabled) {
+    background: $primary-pink;
+    color: #0a0e15;
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}

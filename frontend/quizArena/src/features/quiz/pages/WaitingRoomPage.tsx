@@ -1,259 +1,259 @@
-// src/features/quiz/pages/WaitingRoomPage.tsx
-import { useState, useEffect } from 'react';
+// src/features/room/pages/WaitingRoomPage.tsx
+import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { quizApi } from '../quiz.api';
-import type { RoomDto } from '../quiz.types';
+import { roomApi } from '../../room/room.api';
+import type { RoomDto } from '../../room/room.types';
+import  { useGameHub } from '../../useGameHub/useGameHub.ts';
 import { useAuth } from '../../auth/auth.context';
-import styles from '../../../styles/WaitingRoom.module.scss';
-import connection, { startSignalRConnection } from '../../../services/signalr';
-export default function WaitingRoomPage() {
+import  PlayerList from '../../../features/room/components/PlayerList.tsx';
+import ChatBox from '../../../features/room/components/ChatBox.tsx';
+import styles from '../../../styles/room.module.scss';
+import RoomSettings from '../../../features/room/components/RoomSettings.tsx';
+import { Crown, Users, Clock, Hash, Settings, LogOut, Play } from 'lucide-react';
+const WaitingRoomPage: React.FC = () => {
   const { roomCode } = useParams<{ roomCode: string }>();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
   
   const [room, setRoom] = useState<RoomDto | null>(null);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [showSettings, setShowSettings] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
-useEffect(() => {
-  startSignalRConnection();
 
-  const loadInitialRoom = async () => {
+  // SignalR connection
+  const { sendMessage } = useGameHub(roomCode, {
+    onRoomUpdated: (updatedRoom) => {
+      console.log('🔄 Room updated:', updatedRoom);
+      setRoom(updatedRoom);
+    },
+    onGameStarted: (gameRoom) => {
+      console.log('🎮 Game started:', gameRoom);
+      navigate(`/game/${roomCode}`);
+    },
+    // 🔥 THÊM EVENT LẮ.NG NGHE RESET
+    onRoomReset: (resetRoom) => {
+      console.log('🔄 Room reset received:', resetRoom);
+      setRoom(resetRoom);
+    },
+    onKickedFromRoom: () => {
+      alert('You have been kicked from the room');
+      navigate('/lobby');
+    },
+    onNewMessage: (msg) => {
+      setMessages((prev) => [...prev, msg]);
+    },
+  });
+
+  useEffect(() => {
+    if (!roomCode) {
+      navigate('/lobby');
+      return;
+    }
+    loadRoom();
+  }, [roomCode]);
+
+  const loadRoom = async () => {
     try {
-      const data = await quizApi.getRoomByCode(roomCode!);
+      const data = await roomApi.getRoomByCode(roomCode!);
       setRoom(data);
-      setLoading(false);
-    } catch (err) {
-      setError('Không tìm thấy phòng');
+    } catch (error: any) {
+      console.error('Failed to load room:', error);
+      alert(error.response?.data?.message || 'Room not found');
+      navigate('/lobby');
+    } finally {
       setLoading(false);
     }
   };
 
-  loadInitialRoom();
-
-  // SignalR events
-  connection.on('RoomUpdated', (updatedRoom: RoomDto) => {
-    setRoom(updatedRoom);
-  });
-connection.on('GameStarted', (updatedRoom: RoomDto) => {
-  navigate(`/game/${updatedRoom.id}`);
-});
-  // Join group
-  connection.invoke('JoinRoom', roomCode);
-
-  return () => {
-    connection.invoke('LeaveRoom', roomCode);
-    connection.off('RoomUpdated');
-    connection.off('GameStarted');
-  };
-}, [roomCode, navigate]);
-
-  const loadRoom = async () => {
+  const handleReady = async () => {
+    if (!room || !user) return;
+    
     try {
-      // Fetch room by joining (or create a separate getRoomByCode API)
-      // For now, we'll need to get room ID first
-      // You might want to add GET /Rooms/code/{roomCode} to your API
-      
-      // Temporary: Try to join to get room data
-      const data = await quizApi.joinRoom(roomCode!);
-      setRoom(data);
-      setLoading(false);
-      
-      // Check if game started
-      if (data.status === 'InProgress') {
-        navigate(`/game/${data.id}`);
-      }
-    } catch (err: any) {
-      console.error('Load room error:', err);
-      setError(err.response?.data?.message || 'Không thể tải thông tin phòng');
-      setLoading(false);
+      const myPlayer = room.players.find(p => p.userId === user.id);
+      await roomApi.toggleReady(room.id, !myPlayer?.isReady);
+    } catch (error: any) {
+      alert(error.response?.data?.message || 'Failed to toggle ready');
     }
   };
 
   const handleStart = async () => {
-  if (!room) return;
-  
-  try {
-    const updatedRoom = await quizApi.startGame(room.id);
-    // SignalR sẽ tự nhận GameStarted từ backend → navigate tự động
-    // Không cần navigate ở đây nữa
-  } catch (err: any) {
-    alert(err.response?.data?.message || 'Chỉ host mới được bắt đầu game');
-  }
-};
-  const handleCopyCode = () => {
-    if (room) {
-      navigator.clipboard.writeText(room.roomCode);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+    if (!room) return;
+    
+    try {
+      await roomApi.startGame(room.id);
+      console.log('Game started successfully', { roomId: room.id });
+    } catch (error: any) {
+      alert(error.response?.data?.message || 'Cannot start game. Make sure all players are ready.');
     }
   };
 
-  const handleLeaveRoom = () => {
-    navigate('/lobby');
+  const handleLeave = async () => {
+    if (!room) return;
+    
+    const confirmed = window.confirm('Are you sure you want to leave this room?');
+    if (!confirmed) return;
+
+    try {
+      await roomApi.leaveRoom(room.id);
+      navigate('/lobby');
+    } catch (error) {
+      console.error('Failed to leave room:', error);
+    }
+  };
+
+  const handleKickPlayer = async (playerId: number) => {
+    if (!room) return;
+    
+    try {
+      await roomApi.kickPlayer(room.id, playerId);
+    } catch (error: any) {
+      alert(error.response?.data?.message || 'Failed to kick player');
+    }
+  };
+
+  const handleUpdateSettings = async (settings: any) => {
+    if (!room) return;
+    
+    try {
+      await roomApi.updateRoomSettings(room.id, settings);
+      setShowSettings(false);
+    } catch (error: any) {
+      alert(error.response?.data?.message || 'Failed to update settings');
+    }
   };
 
   if (loading) {
     return (
-      <div className={styles.loadingContainer}>
+      <div className={styles.loading}>
         <div className={styles.spinner}></div>
-        <p>Đang tải phòng...</p>
+        <p>Loading room...</p>
       </div>
     );
   }
 
-  if (error || !room) {
+  if (authLoading || !user?.id) {
     return (
-      <div className={styles.errorContainer}>
-        <div className={styles.errorIcon}>❌</div>
-        <h2>Lỗi</h2>
-        <p>{error || `Không tìm thấy phòng ${roomCode}`}</p>
-        <button onClick={() => navigate('/lobby')} className={styles.btnBack}>
-          Quay lại Lobby
-        </button>
+      <div className={styles.loading}>
+        <div className={styles.spinner}></div>
+        <p>Đang xác thực người dùng...</p>
       </div>
     );
   }
 
-  const isHost = user?.id === room.hostId;
+  const currentUserId = Number(user.id);
+  if (!room) {
+    return null;
+  }
+
+  const isHost = Number(user?.id) === Number(room.hostId);
+  const myPlayer = room.players.find(p => Number(p.userId) === Number(user?.id));
+  const isReady = myPlayer?.isReady || false;
+  const allReady = room.players.length > 0 && room.players.every(p => p.isReady);
 
   return (
-    <div className={styles.waitingContainer}>
-      <div className={styles.waitingCard}>
-        {/* Header */}
-        <div className={styles.header}>
-          <h1 className={styles.title}>Phòng chờ</h1>
-          <div className={styles.roomCodeSection}>
-            <div className={styles.roomCodeLabel}>Mã phòng:</div>
-            <div className={styles.roomCode}>{room.roomCode}</div>
-            <button 
-              className={styles.btnCopy}
-              onClick={handleCopyCode}
-            >
-              {copied ? '✓ Đã copy' : '📋 Copy'}
-            </button>
-          </div>
-        </div>
-
-        {/* Room Info */}
+    <div className={styles.waitingRoom}>
+      {/* Header */}
+      <div className={styles.roomHeader}>
         <div className={styles.roomInfo}>
-          <div className={styles.infoCard}>
-            <div className={styles.infoIcon}>🎯</div>
-            <div className={styles.infoContent}>
-              <div className={styles.infoLabel}>Chế độ</div>
-              <div className={styles.infoValue}>
-                {room.isSoloMode ? 'Solo' : 'Multiplayer'}
-              </div>
+          <h1 className={styles.roomTitle}>{room.title}</h1>
+          <div className={styles.roomMeta}>
+            <div className={styles.metaItem}>
+              <Hash size={16} />
+              <span className={styles.roomCode}>{room.roomCode}</span>
+            </div>
+            <div className={styles.metaItem}>
+              <Crown size={16} />
+              <span>{room.hostUsername}</span>
+            </div>
+            <div className={styles.metaItem}>
+              <Users size={16} />
+              <span>{room.currentPlayers}/{room.maxPlayers}</span>
+            </div>
+            <div className={styles.metaItem}>
+              <Clock size={16} />
+              <span>{room.timePerQuestion}s per question</span>
             </div>
           </div>
-
-          <div className={styles.infoCard}>
-            <div className={styles.infoIcon}>📚</div>
-            <div className={styles.infoContent}>
-              <div className={styles.infoLabel}>Danh mục</div>
-              <div className={styles.infoValue}>
-                {room.quizSetTitle || 'Random'}
-              </div>
-            </div>
-          </div>
-
-          <div className={styles.infoCard}>
-            <div className={styles.infoIcon}>❓</div>
-            <div className={styles.infoContent}>
-              <div className={styles.infoLabel}>Số câu hỏi</div>
-              <div className={styles.infoValue}>{room.questionCount}</div>
-            </div>
-          </div>
-
-          <div className={styles.infoCard}>
-            <div className={styles.infoIcon}>⏱️</div>
-            <div className={styles.infoContent}>
-              <div className={styles.infoLabel}>Thời gian/câu</div>
-              <div className={styles.infoValue}>{room.timePerQuestion}s</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Players Section */}
-        <div className={styles.playersSection}>
-          <div className={styles.playersHeader}>
-            <h3>Người chơi</h3>
-            <div className={styles.playersCount}>
-              <span className={styles.current}>{room.currentPlayers}</span>
-              <span className={styles.separator}>/</span>
-              <span className={styles.max}>{room.maxPlayers}</span>
-            </div>
-          </div>
-
-          <div className={styles.playersList}>
-            <div className={styles.playerCard}>
-              <div className={styles.playerAvatar}>👑</div>
-              <div className={styles.playerInfo}>
-                <div className={styles.playerName}>{room.hostUsername}</div>
-                <div className={styles.playerRole}>Host</div>
-              </div>
-            </div>
-            
-            {/* Mock other players - replace with real data when available */}
-            {Array.from({ length: room.currentPlayers - 1 }).map((_, i) => (
-              <div key={i} className={styles.playerCard}>
-                <div className={styles.playerAvatar}>👤</div>
-                <div className={styles.playerInfo}>
-                  <div className={styles.playerName}>Player {i + 1}</div>
-                  <div className={styles.playerRole}>Người chơi</div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {room.currentPlayers < room.maxPlayers && (
-            <div className={styles.waitingMessage}>
-              <div className={styles.waitingIcon}>⏳</div>
-              <p>Đang chờ thêm người chơi...</p>
+          {room.quizSetTitle && (
+            <div className={styles.quizSetBadge}>
+              📚 {room.quizSetTitle}
             </div>
           )}
         </div>
 
-        {/* Status & Actions */}
-        <div className={styles.statusSection}>
-          {isHost ? (
-            <>
-              <div className={styles.hostMessage}>
-                <span className={styles.hostIcon}>👑</span>
-                Bạn là chủ phòng. Nhấn "Bắt đầu" khi sẵn sàng!
-              </div>
-              <div className={styles.actionButtons}>
-                <button 
-                  onClick={handleLeaveRoom}
-                  className={styles.btnLeave}
-                >
-                  ❌ Đóng phòng
-                </button>
-                <button 
-                  onClick={handleStart}
-                  className={styles.btnStart}
-                  disabled={room.currentPlayers < 1}
-                >
-                  🚀 Bắt đầu game
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className={styles.waitingForHost}>
-                <div className={styles.pulseAnimation}></div>
-                <p>Đang chờ host bắt đầu game...</p>
-              </div>
-              <button 
-                onClick={handleLeaveRoom}
-                className={styles.btnLeave}
-              >
-                ❌ Rời phòng
-              </button>
-            </>
+        <div className={styles.roomActions}>
+          {isHost && (
+            <button className={styles.btnSettings} onClick={() => setShowSettings(true)}>
+              <Settings size={18} />
+              <span>Settings</span>
+            </button>
           )}
+          <button className={styles.btnLeave} onClick={handleLeave}>
+            <LogOut size={18} />
+            <span>Leave</span>
+          </button>
         </div>
       </div>
+
+      {/* Main Content */}
+      <div className={styles.roomContent}>
+        <div className={styles.playersSection}>
+          <PlayerList 
+            players={room.players}
+            hostId={room.hostId}
+            currentUserId={currentUserId}
+            onKick={isHost ? handleKickPlayer : undefined}
+          />
+        </div>
+
+        <div className={styles.chatSection}>
+          <ChatBox 
+            messages={messages}
+            onSendMessage={sendMessage}
+            roomCode={roomCode!}
+          />
+        </div>
+      </div>
+
+      <div className={styles.roomControls}>
+        <button 
+          className={`${styles.btnReady} ${isReady ? styles.ready : ''}`}
+          onClick={handleReady}
+        >
+          {isReady ? '✓ READY' : 'NOT READY'}
+        </button>
+
+        {isHost && (
+          <button 
+            className={styles.btnStart}
+            onClick={handleStart}
+            disabled={!allReady}
+            style={{ marginTop: '12px' }}
+          >
+            <Play size={20} />
+            <span>{allReady ? 'START GAME' : 'WAITING...'}</span>
+          </button>
+        )}
+
+        {!allReady && (
+          <p className={styles.waitingText}>
+            {isHost 
+              ? 'All players must be ready to start'
+              : 'Click READY when prepared'
+            }
+          </p>
+        )}
+      </div>
+
+      {showSettings && (
+        <RoomSettings
+          room={room}
+          onClose={() => setShowSettings(false)}
+          onUpdate={handleUpdateSettings}
+        />
+      )}
     </div>
   );
-}
+};
+
+export default WaitingRoomPage;

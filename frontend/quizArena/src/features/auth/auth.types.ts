@@ -1,4 +1,4 @@
-// User từ backend trả về sau login/register
+// User từ backend trả về (dùng cho cả login và profile)
 export interface User {
   id: number;
   username: string;
@@ -32,13 +32,14 @@ export interface ResetPasswordDto {
   confirmNewPassword: string;
 }
 
-// Response từ login
+// Response từ login/register thông thường
 export interface LoginResponse {
   user: User;
   token: string;
 }
 
+// Response chung (nếu backend trả message)
 export interface ApiResponse<T = any> {
   message?: string;
-  // Có thể thêm error nếu backend trả
+  data?: T;
 }

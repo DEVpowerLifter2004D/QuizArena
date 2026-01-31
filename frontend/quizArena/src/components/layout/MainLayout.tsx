@@ -1,4 +1,4 @@
-// src/components/layout/MainLayout.tsx
+import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/auth.context';
 import styles from '../../styles/MainLayout.module.scss';
@@ -16,45 +16,42 @@ export default function MainLayout({ children }: MainLayoutProps) {
     navigate('/');
   };
 
+  const handleLogin = () => {
+    navigate('/login');
+  };
+
+  const handleSignUp = () => {
+    navigate('/register');
+  };
+
   return (
     <div className={styles.mainLayout}>
-      {/* Header */}
-      <header className={styles.header}>
-        <div className={styles.headerContent}>
-          <Link to="/" className={styles.logo}>
-            Quiz<span className={styles.logoHighlight}>Arena</span>
-          </Link>
-
-          <nav className={styles.nav}>
+      {/* Header/Navigation */}
+      <nav className={styles.navbar}>
+        <div className={styles.navContainer}>
+          <div className={styles.navLeft}>
+            <Link to="/" className={styles.logo}>
+              <span className={styles.logoText}>QUIZ</span>
+              <span className={styles.logoAccent}>ARENA</span>
+            </Link>
+          </div>
+          <div className={styles.navRight}>
+            <Link to="/leaderboard" className={styles.navLink}>Leaderboard</Link>
             {user ? (
               <>
-                <Link to="/lobby" className={styles.navLink}>
-                  Phòng chơi
-                </Link>
-                <Link to="/leaderboard" className={styles.navLink}>
-                  Bảng xếp hạng
-                </Link>
-                <div className={styles.userMenu}>
-                  <span className={styles.username}>{user.username}</span>
-                  <span className={styles.userScore}>{user.scoreTotal} điểm</span>
-                  <button onClick={handleLogout} className={styles.logoutBtn}>
-                    Đăng xuất
-                  </button>
-                </div>
+                <Link to="/profile" className={styles.navLink}>{user.username}</Link>
+                <span className={styles.userScore}>{user.scoreTotal}pts</span>
+                <button className={styles.btnSignup} onClick={handleLogout}>Logout</button>
               </>
             ) : (
               <>
-                <Link to="/login" className={styles.navLink}>
-                  Đăng nhập
-                </Link>
-                <Link to="/register" className={styles.btnRegister}>
-                  Đăng ký
-                </Link>
+                <button className={styles.navLinkBtn} onClick={handleLogin}>Login</button>
+                <button className={styles.btnSignup} onClick={handleSignUp}>Sign Up</button>
               </>
             )}
-          </nav>
+          </div>
         </div>
-      </header>
+      </nav>
 
       {/* Main Content */}
       <main className={styles.mainContent}>
@@ -63,26 +60,39 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
       {/* Footer */}
       <footer className={styles.footer}>
-        <div className={styles.footerContent}>
-          <div className={styles.footerSection}>
-            <h3>QuizArena</h3>
-            <p>Nền tảng quiz trực tuyến hàng đầu Việt Nam</p>
+        <div className={styles.footerContainer}>
+          <div className={styles.footerBrand}>
+            <div className={styles.footerLogo}>
+              <span className={styles.logoText}>QUIZ</span>
+              <span className={styles.logoAccent}>ARENA</span>
+            </div>
+            <p className={styles.footerTagline}>Survive. Compete. Conquer.</p>
           </div>
-          <div className={styles.footerSection}>
-            <h4>Về chúng tôi</h4>
-            <Link to="/about">Giới thiệu</Link>
-            <Link to="/contact">Liên hệ</Link>
-            <Link to="/terms">Điều khoản</Link>
-          </div>
-          <div className={styles.footerSection}>
-            <h4>Hỗ trợ</h4>
-            <Link to="/faq">FAQ</Link>
-            <Link to="/help">Trợ giúp</Link>
-            <Link to="/feedback">Góp ý</Link>
+
+          <div className={styles.footerLinks}>
+            <div className={styles.footerCol}>
+              <h4>Platform</h4>
+              <Link to="/features">Features</Link>
+              <Link to="/leaderboard">Leaderboard</Link>
+              <Link to="/tournaments">Tournaments</Link>
+            </div>
+            <div className={styles.footerCol}>
+              <h4>Resources</h4>
+              <Link to="/documentation">Documentation</Link>
+              <Link to="/community">Community</Link>
+              <Link to="/support">Support</Link>
+            </div>
+            <div className={styles.footerCol}>
+              <h4>Legal</h4>
+              <Link to="/privacy">Privacy</Link>
+              <Link to="/terms">Terms</Link>
+              <Link to="/guidelines">Guidelines</Link>
+            </div>
           </div>
         </div>
+
         <div className={styles.footerBottom}>
-          <p>&copy; 2025 QuizArena. All rights reserved.</p>
+          <p>&copy; 2025 Quiz Arena. All rights reserved.</p>
         </div>
       </footer>
     </div>

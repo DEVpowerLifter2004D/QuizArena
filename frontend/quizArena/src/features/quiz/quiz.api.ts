@@ -1,3 +1,4 @@
+// src/features/quiz/quiz.api.ts
 import api from '../../services/http';
 import type { RoomDto, CreateRoomRequestDto } from './quiz.types';
 
@@ -7,18 +8,13 @@ export const quizApi = {
     return res.data;
   },
 
-
   getRoomByCode: async (roomCode: string): Promise<RoomDto> => {
     const res = await api.get<RoomDto>(`/Rooms/code/${roomCode}`);
-        console.log(res.data);
-
     return res.data;
   },
 
   createRoom: async (dto: CreateRoomRequestDto): Promise<RoomDto> => {
     const res = await api.post<RoomDto>('/Rooms', dto);
-        console.log(res.data);
-
     return res.data;
   },
 
@@ -34,6 +30,16 @@ export const quizApi = {
 
   startGame: async (roomId: number): Promise<RoomDto> => {
     const res = await api.post<RoomDto>(`/Rooms/${roomId}/start`);
+    return res.data;
+  },
+
+  leaveRoom: async (roomId: number): Promise<RoomDto> => {
+    const res = await api.post<RoomDto>(`/Rooms/${roomId}/leave`);
+    return res.data;
+  },
+
+  getQuestions: async (roomId: number): Promise<any[]> => {  // QuestionDto
+    const res = await api.get<any[]>(`/Rooms/${roomId}/questions`);
     return res.data;
   },
 

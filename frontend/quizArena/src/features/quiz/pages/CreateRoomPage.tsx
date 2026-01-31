@@ -44,25 +44,31 @@ const [form, setForm] = useState<CreateRoomRequestDto>({
 };
 
 // Update title trong form mỗi khi category thay đổi hoặc submit
+// ❌ LỖI: useEffect phụ thuộc vào form.categoryId nhưng lại set form
 useEffect(() => {
   const defaultTitle = customTitle.trim() || generateDefaultTitle();
   setForm(prev => ({ ...prev, title: defaultTitle }));
-}, [form.categoryId, customTitle, isSolo]);
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-    
-    try {
-      const room = await quizApi.createRoom(form);
-      navigate(`/room/${room.roomCode}`);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Tạo phòng thất bại');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+}, [form.categoryId, customTitle, isSolo]); // ← Tạo infinite loop
+
+// ✅ SỬA: Tách logic ra ngoài, chỉ update khi submit
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setLoading(true);
+  setError('');
+  
+  // Tính title ngay trước khi submit
+  const finalTitle = customTitle.trim() || generateDefaultTitle();
+  const submitData = { ...form, title: finalTitle };
+  
+  try {
+    const room = await quizApi.createRoom(submitData);
+    navigate(`/room/${room.roomCode}`); // ← Dùng roomCode thay vì id
+  } catch (err: any) {
+    setError(err.response?.data?.message || 'Tạo phòng thất bại');
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className={styles.createRoomContainer}>

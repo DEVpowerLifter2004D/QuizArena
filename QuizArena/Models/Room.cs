@@ -8,6 +8,7 @@ namespace QuizArena.Models
         [Key]
         public int Id { get; set; }
 
+        public string Title { get; set; } = string.Empty; // ← THÊM DÒNG NÀY (tên phòng do host đặt)
         [Required]
         [MaxLength(10)]
         public string RoomCode { get; set; } = string.Empty;  // Giữ nguyên

@@ -1,244 +1,277 @@
 // src/features/quiz/pages/GamePage.tsx
-import { useState, useEffect } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { quizApi } from '../quiz.api';
-import { useAuth } from '../../auth/auth.context';
-import styles from '../../../styles/GamePage.module.scss';
+import { roomApi } from '../../room/room.api';
+import type { RoomDto, QuestionDto } from '../../room/room.types';
+import { useGameHub } from '../../useGameHub/useGameHub';
+import styles from '../../../styles/game.module.scss';
+import { Clock, Users, Award } from 'lucide-react';
 
-interface Question {
-  id: number;
-  questionText: string;
-  options: string[];
-  correctAnswer: string;
-}
-
-export default function GamePage() {
-  const { roomId } = useParams<{ roomId: string }>();
-  const { user } = useAuth();
+const GamePage: React.FC = () => {
+  const { roomCode } = useParams<{ roomCode: string }>();
   const navigate = useNavigate();
-
-  const [currentQuestion, setCurrentQuestion] = useState(0);
+  
+  const [room, setRoom] = useState<RoomDto | null>(null);
+  const [questions, setQuestions] = useState<QuestionDto[]>([]);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [timeLeft, setTimeLeft] = useState(30);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
-  const [score, setScore] = useState(0);
-  const [isAnswered, setIsAnswered] = useState(false);
+  const [hasAnswered, setHasAnswered] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [isWaitingForOthers, setIsWaitingForOthers] = useState(false); // 🔥 NEW STATE
 
-  // Mock questions - replace with API data
-  const [questions] = useState<Question[]>([
-    {
-      id: 1,
-      questionText: 'Thủ đô của Việt Nam là gì?',
-      options: ['Hà Nội', 'Hồ Chí Minh', 'Đà Nẵng', 'Huế'],
-      correctAnswer: 'Hà Nội'
+  // 🔥 SignalR connection
+  const {} = useGameHub(roomCode, {
+    onRoomUpdated: (updatedRoom) => {
+      console.log('🔄 Room updated in GamePage:', updatedRoom);
+      setRoom(updatedRoom);
     },
-    {
-      id: 2,
-      questionText: 'Năm Việt Nam thống nhất là?',
-      options: ['1945', '1954', '1975', '1986'],
-      correctAnswer: '1975'
+    onLeaderboardUpdated: (updatedRoom) => {
+      console.log('📊 Leaderboard updated in GamePage:', updatedRoom);
+      setRoom(updatedRoom);
     },
-    // Add more questions...
-  ]);
+    onGameFinished: () => {
+      // 🔥 CHỈ NAVIGATE KHI NHẬN EVENT NÀY
+      console.log('🏁 Game finished - navigating to results');
+      setTimeout(() => {
+        navigate(`/result/${roomCode}`);
+      }, 1500);
+    },
+  });
 
   useEffect(() => {
-    // Load game data
-    loadGame();
-  }, [roomId]);
-
-  useEffect(() => {
-    if (timeLeft > 0 && !isAnswered) {
-      const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
-      return () => clearTimeout(timer);
-    } else if (timeLeft === 0 && !isAnswered) {
-      handleTimeout();
+    if (!roomCode) {
+      navigate('/lobby');
+      return;
     }
-  }, [timeLeft, isAnswered]);
+    loadGameData();
+  }, [roomCode]);
 
-  const loadGame = async () => {
+  // Timer
+  useEffect(() => {
+    if (loading || hasAnswered || isWaitingForOthers) return;
+
+    const timer = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          handleTimeUp();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [loading, hasAnswered, isWaitingForOthers, currentQuestionIndex]);
+
+  const loadGameData = async () => {
     try {
-      // Load game data from API
-      // const room = await quizApi.getRoom(Number(roomId));
-      setLoading(false);
-    } catch (err) {
-      console.error(err);
+      const roomData = await roomApi.getRoomByCode(roomCode!);
+      setRoom(roomData);
+
+      const questionsData = await roomApi.getQuestions(roomData.id);
+      setQuestions(questionsData);
+      setTimeLeft(roomData.timePerQuestion);
+    } catch (error: any) {
+      console.error('Failed to load game:', error);
+      alert('Failed to load game');
+      navigate('/lobby');
+    } finally {
       setLoading(false);
     }
   };
+
+  const handleTimeUp = useCallback(() => {
+    if (hasAnswered) return;
+    setHasAnswered(true);
+    
+    setTimeout(() => {
+      nextQuestion();
+    }, 1000);
+  }, [hasAnswered]);
 
   const handleAnswerSelect = async (answer: string) => {
-    if (isAnswered) return;
+    if (hasAnswered) return;
 
     setSelectedAnswer(answer);
-    setIsAnswered(true);
+    setHasAnswered(true);
 
-    // Submit answer to API
     try {
-      await quizApi.submitAnswer(Number(roomId), {
-        questionId: questions[currentQuestion].id,
-        chosenAnswer: answer
-      });
-
-      // Calculate score
-      if (answer === questions[currentQuestion].correctAnswer) {
-        const points = Math.floor((timeLeft / 30) * 100);
-        setScore(score + points);
+      if (room) {
+        await roomApi.submitAnswer(room.id, {
+          questionId: questions[currentQuestionIndex].id,
+          chosenAnswer: answer,
+          secondsLeft: timeLeft,
+        });
+        
+        console.log('✅ Answer submitted, waiting for leaderboard update...');
       }
-
-      // Move to next question after 2 seconds
-      setTimeout(() => {
-        if (currentQuestion < questions.length - 1) {
-          setCurrentQuestion(currentQuestion + 1);
-          setTimeLeft(30);
-          setSelectedAnswer(null);
-          setIsAnswered(false);
-        } else {
-          // Game finished
-          navigate(`/result/${roomId}`);
-        }
-      }, 2000);
-    } catch (err) {
-      console.error('Submit answer error:', err);
+    } catch (error) {
+      console.error('Failed to submit answer:', error);
     }
+
+    setTimeout(() => {
+      nextQuestion();
+    }, 2000);
   };
 
-  const handleTimeout = () => {
-    setIsAnswered(true);
-    setTimeout(() => {
-      if (currentQuestion < questions.length - 1) {
-        setCurrentQuestion(currentQuestion + 1);
-        setTimeLeft(30);
-        setSelectedAnswer(null);
-        setIsAnswered(false);
-      } else {
-        navigate(`/result/${roomId}`);
-      }
-    }, 2000);
+  const nextQuestion = () => {
+    if (currentQuestionIndex < questions.length - 1) {
+      setCurrentQuestionIndex((prev) => prev + 1);
+      setSelectedAnswer(null);
+      setHasAnswered(false);
+      setTimeLeft(room?.timePerQuestion || 30);
+    } else {
+      // 🔥 USER ĐÃ TRẢ LỜI HẾT → CHỜ BACKEND FINISH GAME
+      setIsWaitingForOthers(true);
+      console.log('⏳ All questions answered - waiting for other players...');
+    }
   };
 
   if (loading) {
     return (
-      <div className={styles.loadingContainer}>
-        <div className={styles.spinner}></div>
-        <p>Đang tải câu hỏi...</p>
+      <div className={styles.loading}>
+        <div className={styles.spinner} />
+        <p>Loading game...</p>
       </div>
     );
   }
 
-  const question = questions[currentQuestion];
-  const progress = ((currentQuestion + 1) / questions.length) * 100;
-  const timePercent = (timeLeft / 30) * 100;
+  if (!room || questions.length === 0) {
+    return (
+      <div className={styles.loading}>
+        <p>No questions available</p>
+      </div>
+    );
+  }
+
+  // 🔥 HIỂN THỊ MÀN CHỜ KHI ĐÃ TRẢ LỜI HẾT
+  if (isWaitingForOthers) {
+    return (
+      <div className={styles.loading}>
+        <Award size={64} className={styles.trophy} />
+        <h2>You've finished!</h2>
+        <p>Waiting for other players to complete...</p>
+        <div className={styles.spinner} style={{ marginTop: '20px' }} />
+      </div>
+    );
+  }
+
+  const currentQuestion = questions[currentQuestionIndex];
+  const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
 
   return (
-    <div className={styles.gameContainer}>
-      <div className={styles.gameCard}>
-        {/* Header */}
-        <div className={styles.header}>
-          <div className={styles.progressSection}>
-            <div className={styles.questionCounter}>
-              Câu {currentQuestion + 1}/{questions.length}
-            </div>
-            <div className={styles.progressBar}>
-              <div 
-                className={styles.progressFill}
-                style={{ width: `${progress}%` }}
-              ></div>
-            </div>
+    <div className={styles.gamePage}>
+      {/* Header */}
+      <div className={styles.gameHeader}>
+        <div className={styles.gameInfo}>
+          <div className={styles.infoItem}>
+            <Users size={18} />
+            <span>{room.currentPlayers} Players</span>
           </div>
-
-          <div className={styles.scoreSection}>
-            <div className={styles.scoreLabel}>Điểm</div>
-            <div className={styles.scoreValue}>{score}</div>
+          <div className={styles.infoItem}>
+            <span className={styles.roomCode}>{room.roomCode}</span>
           </div>
         </div>
 
-        {/* Timer */}
-        <div className={styles.timerSection}>
-          <div className={styles.timerCircle}>
-            <svg className={styles.timerSvg} viewBox="0 0 100 100">
-              <circle
-                className={styles.timerBg}
-                cx="50"
-                cy="50"
-                r="45"
-              />
-              <circle
-                className={styles.timerProgress}
-                cx="50"
-                cy="50"
-                r="45"
-                style={{
-                  strokeDashoffset: 283 - (283 * timePercent) / 100
-                }}
-              />
-            </svg>
-            <div className={styles.timerText}>
-              {timeLeft}
-            </div>
-          </div>
+        <div className={styles.progressBar}>
+          <div 
+            className={styles.progressFill} 
+            style={{ width: `${progress}%` }}
+          />
         </div>
 
-        {/* Question */}
-        <div className={styles.questionSection}>
-          <h2 className={styles.questionText}>{question.questionText}</h2>
+        <div className={styles.questionCounter}>
+          Question {currentQuestionIndex + 1} of {questions.length}
         </div>
+      </div>
 
-        {/* Answers */}
-        <div className={styles.answersGrid}>
-          {question.options.map((option, index) => {
-            let answerClass = styles.answerCard;
-            
-            if (isAnswered) {
-              if (option === question.correctAnswer) {
-                answerClass += ` ${styles.correct}`;
-              } else if (option === selectedAnswer) {
-                answerClass += ` ${styles.incorrect}`;
-              } else {
-                answerClass += ` ${styles.disabled}`;
-              }
-            } else if (selectedAnswer === option) {
-              answerClass += ` ${styles.selected}`;
+      {/* Timer Circle */}
+      <div className={styles.timerWrapper}>
+        <div className={`${styles.timerCircle} ${timeLeft <= 5 ? styles.urgent : ''}`}>
+          <Clock size={32} />
+          <div className={styles.timeNumber}>{timeLeft}</div>
+        </div>
+      </div>
+
+      {/* Question */}
+      <div className={styles.questionSection}>
+        <h1 className={styles.questionText}>{currentQuestion.questionText}</h1>
+      </div>
+
+      {/* Answers */}
+      <div className={styles.answersGrid}>
+        {['A', 'B', 'C', 'D'].map((option) => {
+          const optionKey = `option${option}` as keyof QuestionDto;
+          const answerText = currentQuestion[optionKey] as string;
+          
+          const isSelected = selectedAnswer === option;
+          const isCorrectAnswer = option === currentQuestion.correctAnswer;
+          
+          let answerClass = styles.answerCard;
+          if (hasAnswered) {
+            if (isCorrectAnswer) {
+              answerClass += ` ${styles.correct}`;
+            } else if (isSelected && !isCorrectAnswer) {
+              answerClass += ` ${styles.wrong}`;
+            } else {
+              answerClass += ` ${styles.disabled}`;
             }
+          }
 
-            return (
-              <button
-                key={index}
-                className={answerClass}
-                onClick={() => handleAnswerSelect(option)}
-                disabled={isAnswered}
-              >
-                <div className={styles.answerLetter}>
-                  {String.fromCharCode(65 + index)}
-                </div>
-                <div className={styles.answerText}>{option}</div>
-                {isAnswered && option === question.correctAnswer && (
-                  <div className={styles.answerIcon}>✓</div>
-                )}
-                {isAnswered && option === selectedAnswer && option !== question.correctAnswer && (
-                  <div className={styles.answerIcon}>✗</div>
-                )}
-              </button>
-            );
-          })}
+          return (
+            <button
+              key={option}
+              className={answerClass}
+              onClick={() => handleAnswerSelect(option)}
+              disabled={hasAnswered}
+            >
+              <div className={styles.answerLabel}>{option}</div>
+              <div className={styles.answerText}>{answerText}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Feedback */}
+      {hasAnswered && (
+        <div className={`${styles.feedback} ${selectedAnswer === currentQuestion.correctAnswer ? styles.correct : styles.wrong}`}>
+          {selectedAnswer === currentQuestion.correctAnswer ? (
+            <>
+              <span className={styles.feedbackEmoji}>🎉</span>
+              <span className={styles.feedbackText}>Correct!</span>
+            </>
+          ) : (
+            <>
+              <span className={styles.feedbackEmoji}>❌</span>
+              <span className={styles.feedbackText}>Wrong! Correct answer: {currentQuestion.correctAnswer}</span>
+            </>
+          )}
         </div>
+      )}
 
-        {/* Result Message */}
-        {isAnswered && (
-          <div className={styles.resultMessage}>
-            {selectedAnswer === question.correctAnswer ? (
-              <div className={styles.correctMessage}>
-                <span className={styles.resultIcon}>🎉</span>
-                <span>Chính xác! +{Math.floor((timeLeft / 30) * 100)} điểm</span>
+      {/* Players Sidebar */}
+      <div className={styles.playersSidebar}>
+        <h3>LEADERBOARD</h3>
+        <div className={styles.playersList}>
+          {room.players
+            .sort((a, b) => b.score - a.score)
+            .map((player, index) => (
+              <div key={player.userId} className={styles.playerItem}>
+                <div className={styles.playerRank}>#{index + 1}</div>
+                <div className={styles.playerAvatar}>
+                  {player.user.username.charAt(0).toUpperCase()}
+                </div>
+                <div className={styles.playerInfo}>
+                  <div className={styles.playerName}>{player.user.username}</div>
+                  <div className={styles.playerScore}>{player.score} pts</div>
+                </div>
               </div>
-            ) : (
-              <div className={styles.incorrectMessage}>
-                <span className={styles.resultIcon}>😔</span>
-                <span>Sai rồi! Đáp án đúng là: {question.correctAnswer}</span>
-              </div>
-            )}
-          </div>
-        )}
+            ))}
+        </div>
       </div>
     </div>
   );
-}
+};
+
+export default GamePage;

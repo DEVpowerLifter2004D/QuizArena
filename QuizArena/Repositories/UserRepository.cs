@@ -16,17 +16,17 @@ namespace QuizArena.Repositories
 
         public async Task<User> GetByIdAsync(int id)
         {
-            return await _context.Users.FindAsync(id) ?? throw new Exception("User not found");
+            return await _context.Users.FindAsync(id);
         }
 
         public async Task<User> GetByEmailAsync(string email)
         {
-            return await _context.Users.FirstOrDefaultAsync(u => u.Email == email) ?? throw new Exception("User not found");
+            return await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
         }
 
         public async Task<User> GetByUsernameAsync(string username)
         {
-            return await _context.Users.FirstOrDefaultAsync(u => u.Username == username) ?? throw new Exception("User not found");
+            return await _context.Users.FirstOrDefaultAsync(u => u.Username == username);
         }
 
         public async Task AddAsync(User user)
@@ -62,6 +62,46 @@ namespace QuizArena.Repositories
         {
             _context.PasswordResetTokens.Update(token);
             await _context.SaveChangesAsync();
+        }
+
+
+        public async Task<string> GetUsernameByIdAsync(int userId)
+        {
+            var user = await _context.Users
+                .Where(u => u.Id == userId)
+                .Select(u => u.Username)
+                .FirstOrDefaultAsync();
+
+            return user ?? "Unknown";
+        }
+
+        public Task<IQueryable<Result>> GetGameHistoryQueryAsync(int userId)
+        {
+            return Task.FromResult(
+                _context.Results
+                    .Where(r => r.UserId == userId)
+                    .Include(r => r.Room)
+                        .ThenInclude(room => room.QuizSet)  // ← THÊM DÒNG NÀY
+                    .Include(r => r.Room)
+                        .ThenInclude(room => room.Players)  // ← THÊM ĐỂ FIX totalPlayers
+                        .Include(r => r.Room)
+                        .ThenInclude(r => r.Results)
+                    .OrderByDescending(r => r.FinishTime)
+                    .AsQueryable()
+            );
+        }
+
+
+        public async Task<int> GetHigherScoreCountAsync(int userScoreTotal)
+        {
+            return await _context.Users
+                .CountAsync(u => u.ScoreTotal > userScoreTotal);
+        }
+
+        public async Task<int> GetSameScoreHigherRankCountAsync(int userScoreTotal, int userId)
+        {
+            return await _context.Users
+                .CountAsync(u => u.ScoreTotal == userScoreTotal && u.Id < userId);
         }
     }
 }

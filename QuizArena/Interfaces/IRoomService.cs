@@ -2,6 +2,7 @@
 
 public interface IRoomService
 {
+    Task FinishGameAsync(int roomId, int hostId);
     Task<RoomDto> CreateRoomAsync(CreateRoomRequestDto dto, int hostId);
     Task<RoomDto> JoinRoomAsync(string roomCode, int playerId);
     Task<RoomDto> LeaveRoomAsync(int roomId, int playerId);
@@ -17,4 +18,8 @@ public interface IRoomService
 
     Task KickPlayerAsync(int roomId, int hostId, int playerId);
     Task<RoomDto> ToggleReadyAsync(int roomId, int userId, bool isReady);
+
+
+    Task<RoomDto> ResetRoomAsync(int roomId, int userId);
+
 }

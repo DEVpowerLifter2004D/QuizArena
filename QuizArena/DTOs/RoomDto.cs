@@ -5,6 +5,7 @@ namespace QuizArena.DTOs
     public class RoomDto
     {
         public int Id { get; set; }
+        public string Title { get; set; } = string.Empty; 
 
         public string RoomCode { get; set; } = string.Empty;
 

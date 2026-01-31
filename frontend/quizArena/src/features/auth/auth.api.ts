@@ -6,6 +6,7 @@ import type {
   ForgotPasswordDto,
   ResetPasswordDto,
   ApiResponse,
+  User
 } from './auth.types';
 
 export const authApi = {
@@ -14,7 +15,7 @@ export const authApi = {
         console.log(response.data);
 
     return response.data;
-  },
+  },                                              
 
   login: async (data: LoginDto) => {
     const response = await api.post<LoginResponse>('/User/login', data);
@@ -33,5 +34,10 @@ export const authApi = {
     return response.data;
   },
 
-  // Không cần API validate token vì backend đã redirect
+
+// Thêm vào cuối authApi
+getProfile: async (): Promise<User> => {
+  const response = await api.get<User>('/User/me/profile');
+  return response.data;
+},
 };

@@ -15,5 +15,12 @@ namespace QuizArena.Interfaces
 
 
         Task<bool> ValidateResetTokenAsync(string token);
+
+
+        Task<UserProfileDto> GetUserProfileAsync(int userId);
+        Task<List<GameHistoryDto>> GetGameHistoryAsync(int userId, int page, int size);
+
+
+
     }
 }

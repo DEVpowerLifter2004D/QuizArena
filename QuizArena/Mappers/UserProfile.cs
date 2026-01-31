@@ -1,13 +1,13 @@
-﻿using AutoMapper;
-using Microsoft.AspNetCore.Mvc;
-using QuizArena.Models;
- using QuizArena.Dtos;
+﻿// Mappers/UserProfile.cs
+using AutoMapper;
+using QuizArena.Dtos;
 using QuizArena.DTOs;
+using QuizArena.Models;
+
 namespace QuizArena.Mappers
 {
     public class UserProfile : Profile
     {
-
         public UserProfile()
         {
             CreateMap<User, UserDto>();
@@ -15,32 +15,46 @@ namespace QuizArena.Mappers
             CreateMap<Question, QuestionDto>().ReverseMap();
             CreateMap<Category, CategoryDto>().ReverseMap();
 
+            // 🔥 MAPPING CHO ROOM
             CreateMap<Room, RoomDto>()
                 .ForMember(dest => dest.HostUsername,
-                    opt => opt.MapFrom(src => src.Host != null ? src.Host.Username : null))
+                    opt => opt.MapFrom(src => src.Host != null ? src.Host.Username : "Unknown"))
                 .ForMember(dest => dest.QuizSetTitle,
                     opt => opt.MapFrom(src => src.QuizSet != null ? src.QuizSet.Title : null))
                 .ForMember(dest => dest.CurrentPlayers,
                     opt => opt.MapFrom(src => src.Players != null ? src.Players.Count : 0))
                 .ForMember(dest => dest.Players,
-                    opt => opt.MapFrom(src => src.Players.Select(p => new PlayerDto
-                    {
-                        UserId = p.UserId,
-                        Username = p.User != null ? p.User.Username : "Unknown",
-                        Score = p.Score,
-                        IsReady = p.IsReady,
-                        CorrectAnswers = src.PlayerAnswers.Count(pa => pa.UserId == p.UserId && pa.IsCorrect),
-                        TotalAnswers = src.PlayerAnswers.Count(pa => pa.UserId == p.UserId)
-                    })));
+                    opt => opt.MapFrom(src => src.Players)); // ← AutoMapper sẽ dùng RoomPlayer → PlayerDto mapping
 
+            // 🔥 MAPPING CHO PLAYER (QUAN TRỌNG)
+            CreateMap<RoomPlayer, PlayerDto>()
+      .ForMember(dest => dest.UserId, opt => opt.MapFrom(src => src.UserId))
+      .ForMember(dest => dest.User, opt => opt.MapFrom(src => new UserBasicDto
+      {
+          Id = src.User.Id,
+          Username = src.User.Username
+      }))
+      .ForMember(dest => dest.Score, opt => opt.MapFrom(src => src.Score))
+      .ForMember(dest => dest.IsReady, opt => opt.MapFrom(src => src.IsReady))
+      .ForMember(dest => dest.JoinedAt, opt => opt.MapFrom(src => src.JoinedAt))
 
+      // 🔥 TÍNH ĐÚNG SỐ CÂU ĐÚNG / TỔNG CÂU ĐÃ TRẢ LỜI
+      .ForMember(dest => dest.CorrectAnswers, opt => opt.MapFrom(src =>
+          src.Room != null && src.Room.PlayerAnswers != null
+              ? src.Room.PlayerAnswers
+                  .Count(pa => pa.UserId == src.UserId && pa.IsCorrect)
+              : 0))
+      .ForMember(dest => dest.TotalAnswers, opt => opt.MapFrom(src =>
+          src.Room != null && src.Room.PlayerAnswers != null
+              ? src.Room.PlayerAnswers
+                  .Count(pa => pa.UserId == src.UserId)
+              : 0));
 
-
+            // QuizSet mappings
             CreateMap<QuizSet, QuizSetDto>()
-                .ForMember(dest => dest.CreatorId, opt => opt.MapFrom(src => src.CreatorId))
-    .ForMember(dest => dest.CreatorUsername, opt => opt.MapFrom(src => src.Creator.Username))
-    .ForMember(dest => dest.CategoryName, opt => opt.MapFrom(src => src.Category != null ? src.Category.Name : null))
-    .ForMember(dest => dest.QuestionCount, opt => opt.MapFrom(src => src.Questions.Count));
+                .ForMember(dest => dest.CreatorUsername, opt => opt.MapFrom(src => src.Creator.Username))
+                .ForMember(dest => dest.CategoryName, opt => opt.MapFrom(src => src.Category != null ? src.Category.Name : null))
+                .ForMember(dest => dest.QuestionCount, opt => opt.MapFrom(src => src.Questions.Count));
 
             CreateMap<QuizSet, QuizSetDetailDto>()
                 .ForMember(dest => dest.CreatorUsername, opt => opt.MapFrom(src => src.Creator.Username))
@@ -49,8 +63,24 @@ namespace QuizArena.Mappers
 
             CreateMap<CreateQuizSetDto, QuizSet>();
 
-
+            // Result mapping
+            CreateMap<Result, GameHistoryDto>()
+                .ForMember(dest => dest.RoomTitle, opt => opt.MapFrom(src =>
+                    src.Room != null ? src.Room.Title ?? "Unknown Room" : "Unknown Room"))
+                .ForMember(dest => dest.QuizSetTitle, opt => opt.MapFrom(src =>
+                    src.Room != null && src.Room.QuizSet != null ? src.Room.QuizSet.Title : "Random Category"))
+                .ForMember(dest => dest.TotalPlayers, opt => opt.MapFrom(src =>
+                    src.Room != null && src.Room.Players != null ? src.Room.Players.Count : 0))
+                .ForMember(dest => dest.PlayedAt, opt => opt.MapFrom(src => src.FinishTime))
+                .ForMember(dest => dest.IsWin, opt => opt.MapFrom(src => src.IsWinner))
+                .ForMember(dest => dest.MyScore, opt => opt.MapFrom(src =>
+                    src.Room != null && src.Room.Players != null
+                        ? src.Room.Players.Where(p => p.UserId == src.UserId).Select(p => p.Score).FirstOrDefault()
+                        : 0))
+                .ForMember(dest => dest.MyRank, opt => opt.MapFrom(src =>
+                    src.Room != null && src.Room.Players != null && src.Room.Players.Any()
+                        ? src.Room.Players.OrderByDescending(p => p.Score).ThenBy(p => p.JoinedAt).ToList().FindIndex(p => p.UserId == src.UserId) + 1
+                        : 1));
         }
     }
-    }
-
+}

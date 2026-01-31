@@ -11,6 +11,24 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
 
+  
+type AuthProvider = 'google' | 'facebook';
+
+const handleLogin = (provider: AuthProvider) => {
+    // Định nghĩa các đường dẫn base (tùy chỉnh cổng port của bạn cho đúng)
+    const authUrls = {
+        google: "https://localhost:7219/api/auth/google",
+        facebook: "http://localhost:5034/api/auth/facebook"
+    };
+
+    // Chuyển hướng dựa trên provider được truyền vào
+    if (authUrls[provider]) {
+        window.location.href = authUrls[provider];
+    } else {
+        console.error("Dịch vụ đăng nhập không tồn tại!");
+    }
+};
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -78,7 +96,22 @@ export default function LoginPage() {
             <p>
               <Link to="/forgot-password" className={styles.link}>Quên mật khẩu?</Link>
             </p>
+
+
+ <button
+  onClick={() => handleLogin('google')}
+  >
+  Login with Google
+</button>
+
+  <button onClick={() => handleLogin('facebook')}>
+    Login with Facebook
+  </button>
           </div>
+
+
+
+          
         </div>
       </div>
     </div>

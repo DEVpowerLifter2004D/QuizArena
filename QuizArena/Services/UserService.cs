@@ -9,6 +9,7 @@ using QuizArena.DTOs;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 
 namespace QuizArena.Services
 {
@@ -142,5 +143,39 @@ namespace QuizArena.Services
             return true;
         }
 
+        public async Task<UserProfileDto> GetUserProfileAsync(int userId)
+        {
+            var user = await _userRepository.GetByIdAsync(userId);
+            if (user == null)
+                throw new Exception("User not found"); // hoặc custom exception
+
+            // Tính rank realtime
+            var higherScoreCount = await _userRepository.GetHigherScoreCountAsync(user.ScoreTotal);
+            var sameScoreHigherRankCount = await _userRepository.GetSameScoreHigherRankCountAsync(user.ScoreTotal, user.Id);
+            var rank = higherScoreCount + sameScoreHigherRankCount + 1;
+
+            return new UserProfileDto
+            {
+                Id = user.Id,                  // ← THÊM DÒNG NÀY (quan trọng nhất!)
+                Username = user.Username,
+                Email = user.Email,            // ← Sửa thành Email (chữ E hoa) để khớp property
+                ScoreTotal = user.ScoreTotal,
+                MatchesPlayed = user.MatchesPlayed,
+                Wins = user.Wins,
+                Rank = rank
+            };
+        }
+
+        public async Task<List<GameHistoryDto>> GetGameHistoryAsync(int userId, int page, int size)
+        {
+            var query = await _userRepository.GetGameHistoryQueryAsync(userId);
+
+            var results = await query
+                .Skip((page - 1) * size)
+                .Take(size)
+                .ToListAsync();
+
+            return _mapper.Map<List<GameHistoryDto>>(results);
+        }
     }
 }

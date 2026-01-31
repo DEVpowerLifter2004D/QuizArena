@@ -21,7 +21,7 @@ namespace QuizArena.Models
         public DateTime FinishTime { get; set; } = DateTime.UtcNow;
 
         [Required]
-        public bool IsWinner { get; set; }
+        public bool IsWinner { get; set; }  
 
         // Navigation properties
         [JsonIgnore]

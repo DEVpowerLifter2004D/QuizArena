@@ -13,5 +13,10 @@ namespace QuizArena.Interfaces
         Task AddResetTokenAsync(PasswordResetToken token);
         Task<PasswordResetToken> GetResetTokenAsync(string token);
         Task UpdateResetTokenAsync(PasswordResetToken token);
+        Task<IQueryable<Result>> GetGameHistoryQueryAsync(int userId);
+
+
+        Task<int> GetHigherScoreCountAsync(int userScoreTotal);
+        Task<int> GetSameScoreHigherRankCountAsync(int userScoreTotal, int userId);
     }
 }

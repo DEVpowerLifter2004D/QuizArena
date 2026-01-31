@@ -1,17 +1,22 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using FluentValidation.AspNetCore;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Primitives;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using QuizArena.Data;
+using QuizArena.Hubs;
 using QuizArena.Interfaces;
+using QuizArena.Mappers;
 using QuizArena.Repositories;
 using QuizArena.Services;
-using QuizArena.Mappers;
-using QuizArena.Data;
-using FluentValidation.AspNetCore;
 using Serilog;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
 using System.Text;
-using QuizArena.Hubs;
+using System.Text.Json; // ← THÊM DÒNG NÀY (để dùng JsonNamingPolicy)
 
 namespace QuizArena
 {
@@ -22,27 +27,29 @@ namespace QuizArena
             try
             {
                 var builder = WebApplication.CreateBuilder(args);
-
                 // Configure Serilog
                 Log.Logger = new LoggerConfiguration()
                     .MinimumLevel.Information()
                     .WriteTo.Console()
                     .WriteTo.File("logs/log-{Date}.txt", rollingInterval: RollingInterval.Day)
                     .CreateLogger();
-
                 builder.Host.UseSerilog();
-
                 // Add services to the container
-                builder.Services.AddControllers().AddFluentValidation(config =>
-                {
-                    config.RegisterValidatorsFromAssemblyContaining<Program>();
-                });
-
+                builder.Services.AddControllers()
+                    .AddFluentValidation(config =>
+                    {
+                        config.RegisterValidatorsFromAssemblyContaining<Program>();
+                    })
+                    .AddJsonOptions(options => // ← THÊM PHẦN NÀY (camelCase global)
+                    {
+                        options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+                        options.JsonSerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
+                        options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
+                    });
                 builder.Services.AddEndpointsApiExplorer();
                 builder.Services.AddSwaggerGen(c =>
                 {
                     c.SwaggerDoc("v1", new OpenApiInfo { Title = "QuizArena API", Version = "v1" });
-
                     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
                     {
                         Name = "Authorization",
@@ -52,64 +59,111 @@ namespace QuizArena
                         In = ParameterLocation.Header,
                         Description = "Enter ONLY your token below. Example: abc123..."
                     });
-
                     c.AddSecurityRequirement(new OpenApiSecurityRequirement
-    {
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
-            },
-            Array.Empty<string>()
-        }
-    });
+                    {
+                        {
+                            new OpenApiSecurityScheme
+                            {
+                                Reference = new OpenApiReference
+                                {
+                                    Type = ReferenceType.SecurityScheme,
+                                    Id = "Bearer"
+                                }
+                            },
+                            Array.Empty<string>()
+                        }
+                    });
                 });
                 builder.Services.AddHttpContextAccessor();
                 builder.Services.AddDbContext<AppDbContext>(options =>
                     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-                // Configure JWT Authentication
-                builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-                    .AddJwtBearer(options =>
+                // Fix oauth state missing/invalid - BẮT BUỘC PHẢI CÓ
+                builder.Services.AddDataProtection()
+                    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(AppContext.BaseDirectory, "keys")))
+                    .SetApplicationName("QuizArena")
+                    .SetDefaultKeyLifetime(TimeSpan.FromDays(90)); // optional, nhưng tốt
+                builder.Services.AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme; // 🔥 QUAN TRỌNG
+                    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddCookie(options =>
+                {
+                    options.Cookie.Name = "QuizArena.AuthCookie";
+                    options.Cookie.HttpOnly = true;
+                    options.Cookie.SecurePolicy = CookieSecurePolicy.Always; // 🔥 BẮT BUỘC
+                    options.Cookie.SameSite = SameSiteMode.None; // 🔥 BẮT BUỘC
+                    options.ExpireTimeSpan = TimeSpan.FromDays(7);
+                })
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = new TokenValidationParameters
                     {
-                        options.TokenValidationParameters = new TokenValidationParameters
-                        {
-                            ValidateIssuer = true,
-                            ValidateAudience = true,
-                            ValidateLifetime = true,
-                            ValidateIssuerSigningKey = true,
-                            ValidIssuer = builder.Configuration["Jwt:Issuer"],
-                            ValidAudience = builder.Configuration["Jwt:Audience"],
-                            IssuerSigningKey = new SymmetricSecurityKey(
-                                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
-                        };
-                    });
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = builder.Configuration["Jwt:Issuer"],
+                        ValidAudience = builder.Configuration["Jwt:Audience"],
+                        IssuerSigningKey = new SymmetricSecurityKey(
+                            Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+                    };
+                })
+                .AddGoogle(options =>
+                {
+                    options.ClientId = builder.Configuration["Authentication:Google:ClientId"]!;
+                    options.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]!;
+                    options.CallbackPath = "/signin-google"; // ✅ CHUẨN
+                })
+                .AddFacebook(options =>
+                {
+                    options.AppId = builder.Configuration["Authentication:Facebook:AppId"]!;
+                    options.AppSecret = builder.Configuration["Authentication:Facebook:AppSecret"]!;
+                    options.CallbackPath = "/api/auth/facebook/callback";
+                });
+                builder.Services.AddScoped<UserRepository>(); // ← THÊM DÒNG NÀY
                 builder.Services.AddScoped<IUserRepository, UserRepository>();
                 builder.Services.AddScoped<IUserService, UserService>();
                 builder.Services.AddAutoMapper(typeof(UserProfile));
                 builder.Services.AddScoped<IEmailService, EmailService>();
-
-
                 // Register repositories
                 builder.Services.AddScoped<IQuestionRepository, QuestionRepository>();
                 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
-
                 // Register services
                 builder.Services.AddScoped<IQuestionService, QuestionService>();
                 builder.Services.AddScoped<ICategoryService, CategoryService>();
 
-               
                 builder.Services.AddScoped<IRoomRepository, RoomRepository>();
                 builder.Services.AddScoped<IRoomService, RoomService>();
                 builder.Services.AddScoped<IQuizSetRepository, QuizSetRepository>();
                 builder.Services.AddScoped<IQuizSetService, QuizSetService>();
                 builder.Services.AddSignalR();
-
-
+                builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+                {
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnMessageReceived = context =>
+                        {
+                            var accessToken = context.Request.Query["access_token"];
+                            var path = context.HttpContext.Request.Path;
+                            if (!StringValues.IsNullOrEmpty(accessToken) &&
+                                path.StartsWithSegments("/gamehub"))
+                            {
+                                string token = accessToken; // tự động chuyển thành string (giá trị đầu tiên)
+                                context.Token = token;
+                                // Log an toàn
+                                if (token?.Length > 20)
+                                    Console.WriteLine($"✅ JWT Token received for SignalR: {token.Substring(0, 20)}...");
+                                else if (!string.IsNullOrEmpty(token))
+                                    Console.WriteLine($"✅ JWT Token received for SignalR: {token}");
+                                else
+                                    Console.WriteLine("✅ JWT Token received for SignalR: (empty)");
+                            }
+                            return Task.CompletedTask;
+                        }
+                    };
+                });
                 builder.Services.AddScoped<IPlayerAnswerRepository, PlayerAnswerRepository>();
                 // CORS Configuration
                 builder.Services.AddCors(options =>
@@ -117,33 +171,34 @@ namespace QuizArena
                     options.AddPolicy(name: "AllowViteFrontend",
                         policy =>
                         {
-                            policy.WithOrigins("http://localhost:5173")  // <-- Port frontend thật của Vite
-                                  .AllowAnyHeader()
+                            policy.WithOrigins("http://localhost:5173", "https://localhost:5173")
+                                   .AllowAnyHeader()
                                   .AllowAnyMethod()
                                   .AllowCredentials(); // Bắt buộc nếu dùng JWT Bearer token trong header
                         });
                 });
-
-
-
-
                 var app = builder.Build();
-
                 // Configure the HTTP request pipeline
                 if (app.Environment.IsDevelopment())
                 {
                     app.UseSwagger();
                     app.UseSwaggerUI();
                 }
-
-                app.UseHttpsRedirection();
+                if (!app.Environment.IsDevelopment())
+                {
+                    app.UseHttpsRedirection();
+                }
                 app.UseWebSockets(); // ← Bắt buộc để WebSockets hoạt động
                 app.UseCors("AllowViteFrontend");
+                app.UseCookiePolicy(new CookiePolicyOptions
+                {
+                    MinimumSameSitePolicy = SameSiteMode.None,
+                    Secure = CookieSecurePolicy.Always
+                });
                 app.UseAuthentication(); // Thêm nếu dùng JWT
                 app.UseAuthorization();
                 app.MapHub<GameHub>("/gamehub");
                 app.MapControllers();
-
                 app.Run();
             }
             catch (Exception ex)

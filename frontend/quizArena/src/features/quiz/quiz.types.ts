@@ -15,6 +15,8 @@ export interface RoomDto {
   maxPlayers: number;
   currentPlayers: number;
   isPublic: boolean;
+    players?: { userId: number; username: string; score: number }[];
+
 }
 
 export interface CreateRoomRequestDto {
@@ -26,4 +28,24 @@ export interface CreateRoomRequestDto {
   maxPlayers: number;
   isPublic: boolean;
   isSoloMode: boolean;
+}
+
+export interface QuestionDto {
+  id: number;
+  questionText: string;
+  optionA: string;
+  optionB: string;
+  optionC: string;
+  optionD: string;
+  correctAnswer: string; // "A", "B", "C", "D"
+}
+
+
+export interface PlayerResult {
+  userId: number;
+  username: string;
+  score: number;
+  correctAnswers: number;
+  totalQuestions: number;
+  rank: number;
 }
