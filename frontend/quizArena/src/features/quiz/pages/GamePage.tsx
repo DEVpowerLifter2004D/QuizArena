@@ -18,9 +18,8 @@ const GamePage: React.FC = () => {
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [hasAnswered, setHasAnswered] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [isWaitingForOthers, setIsWaitingForOthers] = useState(false); // 🔥 NEW STATE
+  const [isWaitingForOthers, setIsWaitingForOthers] = useState(false);
 
-  // 🔥 SignalR connection
   const {} = useGameHub(roomCode, {
     onRoomUpdated: (updatedRoom) => {
       console.log('🔄 Room updated in GamePage:', updatedRoom);
@@ -31,7 +30,6 @@ const GamePage: React.FC = () => {
       setRoom(updatedRoom);
     },
     onGameFinished: () => {
-      // 🔥 CHỈ NAVIGATE KHI NHẬN EVENT NÀY
       console.log('🏁 Game finished - navigating to results');
       setTimeout(() => {
         navigate(`/result/${roomCode}`);
@@ -47,7 +45,6 @@ const GamePage: React.FC = () => {
     loadGameData();
   }, [roomCode]);
 
-  // Timer
   useEffect(() => {
     if (loading || hasAnswered || isWaitingForOthers) return;
 
@@ -90,6 +87,7 @@ const GamePage: React.FC = () => {
     }, 1000);
   }, [hasAnswered]);
 
+  // 🔥 FIX: DI CHUYỂN VÀO TRONG handleAnswerSelect
   const handleAnswerSelect = async (answer: string) => {
     if (hasAnswered) return;
 
@@ -98,13 +96,19 @@ const GamePage: React.FC = () => {
 
     try {
       if (room) {
+        // 🔥 LẤY CURRENTQUESTION Ở ĐÂY
+        const currentQuestion = questions[currentQuestionIndex];
+        
+        // 🔥 LẤY TEXT CỦA ĐÁP ÁN ĐÃ CHỌN
+        const chosenAnswerText = currentQuestion[`option${answer}` as keyof QuestionDto] as string;
+        
         await roomApi.submitAnswer(room.id, {
-          questionId: questions[currentQuestionIndex].id,
-          chosenAnswer: answer,
+          questionId: currentQuestion.id,
+          chosenAnswer: chosenAnswerText, // GỬI TEXT: "Trần", "H2O"...
           secondsLeft: timeLeft,
         });
         
-        console.log('✅ Answer submitted, waiting for leaderboard update...');
+        console.log('✅ Answer submitted:', chosenAnswerText);
       }
     } catch (error) {
       console.error('Failed to submit answer:', error);
@@ -122,7 +126,6 @@ const GamePage: React.FC = () => {
       setHasAnswered(false);
       setTimeLeft(room?.timePerQuestion || 30);
     } else {
-      // 🔥 USER ĐÃ TRẢ LỜI HẾT → CHỜ BACKEND FINISH GAME
       setIsWaitingForOthers(true);
       console.log('⏳ All questions answered - waiting for other players...');
     }
@@ -145,7 +148,6 @@ const GamePage: React.FC = () => {
     );
   }
 
-  // 🔥 HIỂN THỊ MÀN CHỜ KHI ĐÃ TRẢ LỜI HẾT
   if (isWaitingForOthers) {
     return (
       <div className={styles.loading}>
@@ -159,6 +161,21 @@ const GamePage: React.FC = () => {
 
   const currentQuestion = questions[currentQuestionIndex];
   const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
+
+  // 🔥 HÀM TÌM LETTER TƯƠNG ỨNG VỚI CORRECTANSWER TEXT
+  const getCorrectAnswerLetter = (): string => {
+    const correctText = currentQuestion.correctAnswer.trim();
+    
+    if (currentQuestion.optionA.trim() === correctText) return 'A';
+    if (currentQuestion.optionB.trim() === correctText) return 'B';
+    if (currentQuestion.optionC.trim() === correctText) return 'C';
+    if (currentQuestion.optionD.trim() === correctText) return 'D';
+    
+    console.warn('⚠️ Could not find matching option for:', correctText);
+    return 'A';
+  };
+
+  const correctAnswerLetter = getCorrectAnswerLetter();
 
   return (
     <div className={styles.gamePage}>
@@ -206,7 +223,7 @@ const GamePage: React.FC = () => {
           const answerText = currentQuestion[optionKey] as string;
           
           const isSelected = selectedAnswer === option;
-          const isCorrectAnswer = option === currentQuestion.correctAnswer;
+          const isCorrectAnswer = option === correctAnswerLetter; // 🔥 SO SÁNH VỚI LETTER
           
           let answerClass = styles.answerCard;
           if (hasAnswered) {
@@ -235,8 +252,8 @@ const GamePage: React.FC = () => {
 
       {/* Feedback */}
       {hasAnswered && (
-        <div className={`${styles.feedback} ${selectedAnswer === currentQuestion.correctAnswer ? styles.correct : styles.wrong}`}>
-          {selectedAnswer === currentQuestion.correctAnswer ? (
+        <div className={`${styles.feedback} ${selectedAnswer === correctAnswerLetter ? styles.correct : styles.wrong}`}>
+          {selectedAnswer === correctAnswerLetter ? (
             <>
               <span className={styles.feedbackEmoji}>🎉</span>
               <span className={styles.feedbackText}>Correct!</span>
@@ -244,7 +261,9 @@ const GamePage: React.FC = () => {
           ) : (
             <>
               <span className={styles.feedbackEmoji}>❌</span>
-              <span className={styles.feedbackText}>Wrong! Correct answer: {currentQuestion.correctAnswer}</span>
+              <span className={styles.feedbackText}>
+                Wrong! Correct answer: {correctAnswerLetter} - {currentQuestion.correctAnswer}
+              </span>
             </>
           )}
         </div>

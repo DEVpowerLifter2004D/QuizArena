@@ -68,12 +68,20 @@ namespace QuizArena.Repositories
 
         public async Task DeleteQuizSetAsync(int id)
         {
-            var quizSet = await GetQuizSetByIdAsync(id);
-            if (quizSet != null)
-            {
-                _context.QuizSets.Remove(quizSet);
-                await _context.SaveChangesAsync();
-            }
+            var quizSet = await _context.QuizSets
+                .Include(qs => qs.Questions)
+                .FirstOrDefaultAsync(qs => qs.Id == id);
+
+            if (quizSet == null) return;
+
+            // 1. Xóa câu hỏi trước
+            _context.Questions.RemoveRange(quizSet.Questions);
+
+            // 2. Xóa quiz set
+            _context.QuizSets.Remove(quizSet);
+
+            await _context.SaveChangesAsync();
         }
+
     }
 }

@@ -3,3 +3,7 @@ node_modules/
 bin/
 obj/
 .env
+appsettings.json
+appsettings.*.json
+.vs/
+.DS_Store

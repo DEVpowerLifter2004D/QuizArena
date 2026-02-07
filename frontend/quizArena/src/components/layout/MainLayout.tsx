@@ -1,3 +1,5 @@
+
+
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/auth.context';
@@ -35,18 +37,55 @@ export default function MainLayout({ children }: MainLayoutProps) {
               <span className={styles.logoAccent}>ARENA</span>
             </Link>
           </div>
+          
           <div className={styles.navRight}>
-            <Link to="/leaderboard" className={styles.navLink}>Leaderboard</Link>
+            {/* ✅ THÊM NAVIGATION LINKS CHO QUIZ SETS */}
+            
+            {/* Link Thư Viện - Public cho tất cả mọi người */}
+            <Link to="/public-quiz-sets" className={styles.navLink}>
+              📚 Thư Viện
+            </Link>
+            
+            {/* Link Bộ Quiz Của Tôi - Chỉ hiện khi đã login */}
+            {user && (
+              <Link to="/my-quiz-sets" className={styles.navLink}>
+                📝 Bộ Quiz Của Tôi
+              </Link>
+            )}
+            
+            {/* Link Lobby - Existing */}
+            {user && (
+              <Link to="/lobby" className={styles.navLink}>
+                🎮 Phòng Chơi
+              </Link>
+            )}
+            
+            {/* Leaderboard - Existing */}
+            <Link to="/leaderboard" className={styles.navLink}>
+              🏆 Leaderboard
+            </Link>
+            
+            {/* User Menu */}
             {user ? (
               <>
-                <Link to="/profile" className={styles.navLink}>{user.username}</Link>
-                <span className={styles.userScore}>{user.scoreTotal}pts</span>
-                <button className={styles.btnSignup} onClick={handleLogout}>Logout</button>
+                <Link to="/profile" className={styles.navLink}>
+                  {user.username}
+                </Link>
+                <span className={styles.userScore}>
+                  {user.scoreTotal}pts
+                </span>
+                <button className={styles.btnSignup} onClick={handleLogout}>
+                  Logout
+                </button>
               </>
             ) : (
               <>
-                <button className={styles.navLinkBtn} onClick={handleLogin}>Login</button>
-                <button className={styles.btnSignup} onClick={handleSignUp}>Sign Up</button>
+                <button className={styles.navLinkBtn} onClick={handleLogin}>
+                  Login
+                </button>
+                <button className={styles.btnSignup} onClick={handleSignUp}>
+                  Sign Up
+                </button>
               </>
             )}
           </div>
@@ -73,8 +112,23 @@ export default function MainLayout({ children }: MainLayoutProps) {
             <div className={styles.footerCol}>
               <h4>Platform</h4>
               <Link to="/features">Features</Link>
+              <Link to="/public-quiz-sets">Thư Viện Quiz</Link>
+              <Link to="/lobby">Phòng Chơi</Link>
               <Link to="/leaderboard">Leaderboard</Link>
-              <Link to="/tournaments">Tournaments</Link>
+            </div>
+            <div className={styles.footerCol}>
+              <h4>Tạo Nội Dung</h4>
+              {user ? (
+                <>
+                  <Link to="/my-quiz-sets">Bộ Quiz Của Tôi</Link>
+                  <Link to="/my-quiz-sets">Tạo Bộ Quiz Mới</Link>
+                </>
+              ) : (
+                <>
+                  <Link to="/login">Đăng nhập để tạo quiz</Link>
+                  <Link to="/register">Đăng ký miễn phí</Link>
+                </>
+              )}
             </div>
             <div className={styles.footerCol}>
               <h4>Resources</h4>

@@ -13,6 +13,11 @@ import GamePage from '../features/quiz/pages/GamePage';
 import ResultPage from '../features/quiz/pages/ResultPage';
 import AuthCallbackPage from '../features/auth/pages/AuthCallbackPage.tsx';
 
+// ✅ THÊM IMPORTS CHO QUIZ SETS
+import MyQuizSetsPage from '../features/quiz/pages/MyQuizSetsPage';
+import PublicQuizSetsPage from '../features/quiz/pages/Publicquizsetspage.tsx';
+import QuizSetDetailPage from '../features/quiz/pages/Quizsetdetailpage.tsx';
+
 export const router = createBrowserRouter([
   // Public routes
   {
@@ -54,6 +59,20 @@ export const router = createBrowserRouter([
   {
     path: '/room/:roomCode',
     element: <MainLayout><WaitingRoomPage /></MainLayout>,
+  },
+  
+  // ✅ QUIZ SETS ROUTES - THÊM MỚI
+  {
+    path: '/my-quiz-sets',
+    element: <MainLayout><MyQuizSetsPage /></MainLayout>,
+  },
+  {
+    path: '/public-quiz-sets',
+    element: <MainLayout><PublicQuizSetsPage /></MainLayout>,
+  },
+  {
+    path: '/quiz-sets/:id',
+    element: <MainLayout><QuizSetDetailPage /></MainLayout>,
   },
   
   // 🔥 Game routes - DÙNG roomCode (không phải roomId)
