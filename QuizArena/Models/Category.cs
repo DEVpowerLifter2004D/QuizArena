@@ -3,6 +3,10 @@ using System.Text.Json.Serialization;
 
 namespace QuizArena.Models
 {
+    /// <summary>
+    /// Chủ đề/danh mục — chỉ dùng cho Quick Play Mode (admin tạo sẵn).
+    /// Custom Mode (user tự tạo QuizSet) KHÔNG cần gắn Category.
+    /// </summary>
     public class Category
     {
         [Key]
@@ -12,8 +16,21 @@ namespace QuizArena.Models
         [MaxLength(50)]
         public string Name { get; set; } = string.Empty;
 
-        // Navigation property
+        [MaxLength(200)]
+        public string? Description { get; set; }
+
+        /// <summary>URL icon hiển thị trên UI (emoji hoặc image).</summary>
+        [MaxLength(500)]
+        public string? IconUrl { get; set; }
+
+        /// <summary>Admin có thể ẩn category mà không cần xóa.</summary>
+        public bool IsActive { get; set; } = true;
+
+        // Navigation
         [JsonIgnore]
-        public List<Question> Questions { get; set; } = new List<Question>();
+        public List<QuizSet> QuizSets { get; set; } = new();
+
+        [JsonIgnore]
+        public List<Question> Questions { get; set; } = new();
     }
 }

@@ -3,61 +3,62 @@ using System.Text.Json.Serialization;
 
 namespace QuizArena.Models
 {
+    // Cau hoi - khong luu option truc tiep, thay bang QuestionOption rieng.
+    // Ho tro: 2/3/4/5 dap an, multiple correct answers, True/False...
+    // CorrectAnswer da chuyen sang QuestionOption.IsCorrect
     public class Question
     {
         [Key]
         public int Id { get; set; }
 
         [Required]
-        public int CategoryId { get; set; }
+        public int CreatorId { get; set; }
+        [JsonIgnore]
+        public User Creator { get; set; } = null!;
+
+        // NULL = Custom Mode (khong phan loai)
+        // Co ID = Quick Play (thuoc category he thong)
+        public int? CategoryId { get; set; }
+        [JsonIgnore]
+        public Category? Category { get; set; }
+
+        // NULL = pool chung cua category
+        // Co ID = thuoc bo de cu the
+        public int? QuizSetId { get; set; }
+        [JsonIgnore]
+        public QuizSet? QuizSet { get; set; }
 
         [Required]
-        public int UserId { get; set; } // Thêm trường này
-
-        [Required]
-        [MaxLength(500)]
+        [MaxLength(1000)]
         public string QuestionText { get; set; } = string.Empty;
 
-        [Required]
-        [MaxLength(100)]
-        public string OptionA { get; set; } = string.Empty;
+        // URL anh minh hoa (optional)
+        [MaxLength(500)]
+        public string? ImageUrl { get; set; }
 
-        [Required]
-        [MaxLength(100)]
-        public string OptionB { get; set; } = string.Empty;
+        // Giai thich dap an dung - quan trong nhat cho muc tieu "hoc tu sai lam"
+        [MaxLength(2000)]
+        public string? ExplanationText { get; set; }
 
-        [Required]
-        [MaxLength(100)]
-        public string OptionC { get; set; } = string.Empty;
-
-        [Required]
-        [MaxLength(100)]
-        public string OptionD { get; set; } = string.Empty;
-
-        [Required]
-        [MaxLength(100)]
-        public string CorrectAnswer { get; set; } = string.Empty;
-
+        // 1 = De, 2 = Trung binh, 3 = Kho
         [Required]
         [Range(1, 3)]
-        public int Difficulty { get; set; }
+        public int Difficulty { get; set; } = 1;
 
-        [JsonIgnore]
-        public Category Category { get; set; } = null!;
+        // "MultipleChoice" | "TrueFalse" | "MultipleCorrect" (mo rong sau)
+        [Required]
+        [MaxLength(30)]
+        public string QuestionType { get; set; } = "MultipleChoice";
 
-        [JsonIgnore]
-        public User User { get; set; } = null!; // Navigation property
+        // false = user tao, cho admin duyet
+        // true  = da duyet / admin tu tao
+        public bool IsApproved { get; set; } = true;
 
-        [JsonIgnore]
-        public List<PlayerAnswer> PlayerAnswers { get; set; } = new List<PlayerAnswer>();
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-
-        public bool IsAIGenerated { get; set; } = false;  // <-- THÊM: Flag nếu AI tạo
-
-        public bool UseRandomDistractors { get; set; } = true;  // <-- THÊM: Flag random đáp án sai từ pool khác
-
-
-        public int? QuizSetId { get; set; }  // <-- THÊM: nullable vì question có thể thuộc QuizSet hoặc không
-        public QuizSet? QuizSet { get; set; }  // <-- THÊM navigation
+        // Navigation
+        public List<QuestionOption> Options { get; set; } = new();
+        [JsonIgnore] public List<PlayerAnswer> PlayerAnswers { get; set; } = new();
+        [JsonIgnore] public List<BookmarkedQuestion> BookmarkedByUsers { get; set; } = new();
     }
 }

@@ -2,11 +2,13 @@
 {
     public class UserProfileDto
     {
-        public int Id { get; set; }          // ← Đảm bảo có property Id
-
+        public int Id { get; set; }
         public string Username { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
 
-        public string Email { get; set; } = string.Empty;   // ← Sửa thành Email (hoa E) để chuẩn C# convention
+        // ✅ THÊM 2 DÒNG NÀY
+        public string? AvatarUrl { get; set; }           // ← THÊM
+        public DateTime CreatedAt { get; set; }          // ← THÊM
 
         public int ScoreTotal { get; set; }
         public int MatchesPlayed { get; set; }

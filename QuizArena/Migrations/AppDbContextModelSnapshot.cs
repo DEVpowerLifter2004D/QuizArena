@@ -22,7 +22,7 @@ namespace QuizArena.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("PlayerAnswer", b =>
+            modelBuilder.Entity("QuizArena.Models.BookmarkedQuestion", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -30,20 +30,10 @@ namespace QuizArena.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("AnswerTime")
+                    b.Property<DateTime>("BookmarkedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("ChosenAnswer")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<bool>("IsCorrect")
-                        .HasColumnType("bit");
-
                     b.Property<int>("QuestionId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("RoomId")
                         .HasColumnType("int");
 
                     b.Property<int>("UserId")
@@ -53,11 +43,9 @@ namespace QuizArena.Migrations
 
                     b.HasIndex("QuestionId");
 
-                    b.HasIndex("RoomId");
-
                     b.HasIndex("UserId");
 
-                    b.ToTable("PlayerAnswers");
+                    b.ToTable("BookmarkedQuestion");
                 });
 
             modelBuilder.Entity("QuizArena.Models.Category", b =>
@@ -67,6 +55,17 @@ namespace QuizArena.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("IconUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -109,6 +108,48 @@ namespace QuizArena.Migrations
                     b.ToTable("PasswordResetTokens");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.PlayerAnswer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AnsweredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ChosenOptionKey")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RoomId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TimeSpent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("RoomId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PlayerAnswers");
+                });
+
             modelBuilder.Entity("QuizArena.Models.Question", b =>
                 {
                     b.Property<int>("Id")
@@ -117,63 +158,89 @@ namespace QuizArena.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("CategoryId")
+                    b.Property<int?>("CategoryId")
                         .HasColumnType("int");
 
-                    b.Property<string>("CorrectAnswer")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatorId")
+                        .HasColumnType("int");
 
                     b.Property<int>("Difficulty")
                         .HasColumnType("int");
 
-                    b.Property<bool>("IsAIGenerated")
-                        .HasColumnType("bit");
+                    b.Property<string>("ExplanationText")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
-                    b.Property<string>("OptionA")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("OptionB")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("OptionC")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("OptionD")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("QuestionText")
-                        .IsRequired()
+                    b.Property<string>("ImageUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<int?>("QuizSetId")
-                        .HasColumnType("int");
-
-                    b.Property<bool>("UseRandomDistractors")
+                    b.Property<bool>("IsApproved")
                         .HasColumnType("bit");
 
-                    b.Property<int>("UserId")
+                    b.Property<string>("QuestionText")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("QuestionType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("QuizSetId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
 
+                    b.HasIndex("CreatorId");
+
                     b.HasIndex("QuizSetId");
 
-                    b.HasIndex("UserId");
-
                     b.ToTable("Questions");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.QuestionOption", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.ToTable("QuestionOption");
                 });
 
             modelBuilder.Entity("QuizArena.Models.QuizSet", b =>
@@ -194,10 +261,12 @@ namespace QuizArena.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
-                    b.Property<bool>("IsAIGenerated")
-                        .HasColumnType("bit");
+                    b.Property<string>("DifficultyLabel")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<bool>("IsPublic")
                         .HasColumnType("bit");
@@ -206,6 +275,9 @@ namespace QuizArena.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("TotalQuestions")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -224,11 +296,14 @@ namespace QuizArena.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("FinishTime")
-                        .HasColumnType("datetime2");
+                    b.Property<float>("AccuracyRate")
+                        .HasColumnType("real");
 
-                    b.Property<bool>("IsWinner")
-                        .HasColumnType("bit");
+                    b.Property<int>("FinalRank")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<int>("RoomId")
                         .HasColumnType("int");
@@ -256,22 +331,24 @@ namespace QuizArena.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("BotId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("CategoryId")
-                        .HasColumnType("int");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("CurrentQuestionIndex")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GameMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("HostId")
                         .HasColumnType("int");
 
                     b.Property<bool>("IsPublic")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("IsSoloMode")
                         .HasColumnType("bit");
 
                     b.Property<int>("MaxPlayers")
@@ -280,13 +357,19 @@ namespace QuizArena.Migrations
                     b.Property<int>("QuestionCount")
                         .HasColumnType("int");
 
-                    b.Property<int?>("QuizSetId")
+                    b.Property<int>("QuizSetId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("QuizSetId1")
                         .HasColumnType("int");
 
                     b.Property<string>("RoomCode")
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -298,10 +381,8 @@ namespace QuizArena.Migrations
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int?>("UserId")
-                        .HasColumnType("int");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
 
@@ -309,10 +390,10 @@ namespace QuizArena.Migrations
 
                     b.HasIndex("QuizSetId");
 
+                    b.HasIndex("QuizSetId1");
+
                     b.HasIndex("RoomCode")
                         .IsUnique();
-
-                    b.HasIndex("UserId");
 
                     b.ToTable("Rooms");
                 });
@@ -357,10 +438,20 @@ namespace QuizArena.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AvatarUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsBanned")
+                        .HasColumnType("bit");
 
                     b.Property<int>("MatchesPlayed")
                         .HasColumnType("int");
@@ -369,11 +460,10 @@ namespace QuizArena.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("Rank")
-                        .HasColumnType("int");
-
-                    b.Property<int>("ScoreTotal")
-                        .HasColumnType("int");
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("Username")
                         .IsRequired()
@@ -391,7 +481,37 @@ namespace QuizArena.Migrations
                     b.ToTable("Users");
                 });
 
-            modelBuilder.Entity("PlayerAnswer", b =>
+            modelBuilder.Entity("QuizArena.Models.BookmarkedQuestion", b =>
+                {
+                    b.HasOne("QuizArena.Models.Question", "Question")
+                        .WithMany("BookmarkedByUsers")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.User", "User")
+                        .WithMany("BookmarkedQuestions")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.PasswordResetToken", b =>
+                {
+                    b.HasOne("QuizArena.Models.User", "User")
+                        .WithMany("PasswordResetTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.PlayerAnswer", b =>
                 {
                     b.HasOne("QuizArena.Models.Question", "Question")
                         .WithMany("PlayerAnswers")
@@ -418,50 +538,50 @@ namespace QuizArena.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("QuizArena.Models.PasswordResetToken", b =>
-                {
-                    b.HasOne("QuizArena.Models.User", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("QuizArena.Models.Question", b =>
                 {
                     b.HasOne("QuizArena.Models.Category", "Category")
                         .WithMany("Questions")
                         .HasForeignKey("CategoryId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("QuizArena.Models.User", "Creator")
+                        .WithMany("CreatedQuestions")
+                        .HasForeignKey("CreatorId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("QuizArena.Models.QuizSet", "QuizSet")
                         .WithMany("Questions")
-                        .HasForeignKey("QuizSetId");
-
-                    b.HasOne("QuizArena.Models.User", "User")
-                        .WithMany("Questions")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .HasForeignKey("QuizSetId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Category");
 
-                    b.Navigation("QuizSet");
+                    b.Navigation("Creator");
 
-                    b.Navigation("User");
+                    b.Navigation("QuizSet");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.QuestionOption", b =>
+                {
+                    b.HasOne("QuizArena.Models.Question", "Question")
+                        .WithMany("Options")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Question");
                 });
 
             modelBuilder.Entity("QuizArena.Models.QuizSet", b =>
                 {
                     b.HasOne("QuizArena.Models.Category", "Category")
-                        .WithMany()
+                        .WithMany("QuizSets")
                         .HasForeignKey("CategoryId");
 
                     b.HasOne("QuizArena.Models.User", "Creator")
-                        .WithMany()
+                        .WithMany("CreatedQuizSets")
                         .HasForeignKey("CreatorId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -501,11 +621,12 @@ namespace QuizArena.Migrations
                     b.HasOne("QuizArena.Models.QuizSet", "QuizSet")
                         .WithMany()
                         .HasForeignKey("QuizSetId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
-                    b.HasOne("QuizArena.Models.User", null)
-                        .WithMany("JoinedRooms")
-                        .HasForeignKey("UserId");
+                    b.HasOne("QuizArena.Models.QuizSet", null)
+                        .WithMany("Rooms")
+                        .HasForeignKey("QuizSetId1");
 
                     b.Navigation("Host");
 
@@ -521,7 +642,7 @@ namespace QuizArena.Migrations
                         .IsRequired();
 
                     b.HasOne("QuizArena.Models.User", "User")
-                        .WithMany()
+                        .WithMany("RoomPlayers")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -534,16 +655,24 @@ namespace QuizArena.Migrations
             modelBuilder.Entity("QuizArena.Models.Category", b =>
                 {
                     b.Navigation("Questions");
+
+                    b.Navigation("QuizSets");
                 });
 
             modelBuilder.Entity("QuizArena.Models.Question", b =>
                 {
+                    b.Navigation("BookmarkedByUsers");
+
+                    b.Navigation("Options");
+
                     b.Navigation("PlayerAnswers");
                 });
 
             modelBuilder.Entity("QuizArena.Models.QuizSet", b =>
                 {
                     b.Navigation("Questions");
+
+                    b.Navigation("Rooms");
                 });
 
             modelBuilder.Entity("QuizArena.Models.Room", b =>
@@ -557,15 +686,21 @@ namespace QuizArena.Migrations
 
             modelBuilder.Entity("QuizArena.Models.User", b =>
                 {
+                    b.Navigation("BookmarkedQuestions");
+
+                    b.Navigation("CreatedQuestions");
+
+                    b.Navigation("CreatedQuizSets");
+
                     b.Navigation("HostedRooms");
 
-                    b.Navigation("JoinedRooms");
+                    b.Navigation("PasswordResetTokens");
 
                     b.Navigation("PlayerAnswers");
 
-                    b.Navigation("Questions");
-
                     b.Navigation("Results");
+
+                    b.Navigation("RoomPlayers");
                 });
 #pragma warning restore 612, 618
         }

@@ -7,11 +7,15 @@ import styles from '../../../styles/QuizSetForm.module.scss';
 interface QuestionFormProps {
   onSubmit: (data: QuestionDto) => Promise<void>;
   isLoading?: boolean;
+  categoryId?: number; // ✅ THÊM PROP ĐỂ NHẬN CATEGORY TỪ QUIZSET
+  categoryName?: string; // ✅ THÊM TÊN CATEGORY ĐỂ HIỂN THỊ
 }
 
 export const QuestionForm: React.FC<QuestionFormProps> = ({
   onSubmit,
   isLoading = false,
+  categoryId, // ✅ NHẬN CATEGORY TỪ PARENT
+  categoryName,
 }) => {
   const {
     register,
@@ -27,19 +31,14 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
       optionD: '',
       correctAnswer: 'A',
       difficulty: 1,
-      categoryId: 1,
+      categoryId: categoryId || 1, // ✅ SỬ DỤNG CATEGORY TỪ QUIZSET
     },
   });
 
-  // 🔥 WRAPPER ĐỂ CHUẨN HÓA DỮ LIỆU TRƯỚC KHI SUBMIT
   const handleFormSubmit = async (data: QuestionDto) => {
-    // Lấy letter được chọn (A, B, C, D)
     const selectedLetter = data.correctAnswer;
-    
-    // Lấy text tương ứng với letter đó
     const correctAnswerText = data[`option${selectedLetter}` as keyof QuestionDto] as string;
     
-    // 🔥 TẠO PAYLOAD VỚI CORRECTANSWER LÀ TEXT
     const payload: QuestionDto = {
       ...data,
       questionText: data.questionText.trim(),
@@ -47,7 +46,8 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
       optionB: data.optionB.trim(),
       optionC: data.optionC?.trim() || '',
       optionD: data.optionD?.trim() || '',
-      correctAnswer: correctAnswerText.trim(), // 🔥 GỬI TEXT THAY VÌ LETTER
+      correctAnswer: correctAnswerText.trim(),
+      categoryId: categoryId || data.categoryId, // ✅ ƯU TIÊN CATEGORY TỪ QUIZSET
     };
     
     console.log('📤 Submitting question with correctAnswer:', payload.correctAnswer);
@@ -171,21 +171,25 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
         )}
       </div>
 
-      {/* Category */}
-      <div className={styles.formGroup}>
-        <label htmlFor="categoryId">Danh Mục</label>
-        <select
-          id="categoryId"
-          {...register('categoryId', { valueAsNumber: true })}
-          disabled={isLoading}
-        >
-          <option value={1}>Lịch Sử</option>
-          <option value={2}>Khoa Học</option>
-          <option value={3}>Địa Lý</option>
-          <option value={4}>Giải Trí</option>
-          <option value={5}>Thể Thao</option>
-        </select>
-      </div>
+      {/* ✅ HIỂN THỊ CATEGORY (DISABLED - KHÔNG CHO CHỈNH SỬA) */}
+      {categoryId && categoryName && (
+        <div className={styles.formGroup}>
+          <label>Danh Mục</label>
+          <input
+            type="text"
+            value={`📁 ${categoryName}`}
+            disabled
+            style={{ 
+              backgroundColor: '#f5f5f5', 
+              cursor: 'not-allowed',
+              fontWeight: 500 
+            }}
+          />
+          <p className={styles.helperText}>
+            Danh mục được kế thừa từ bộ quiz
+          </p>
+        </div>
+      )}
 
       {/* Difficulty */}
       <div className={styles.formGroup}>

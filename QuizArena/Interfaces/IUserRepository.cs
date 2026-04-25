@@ -16,7 +16,7 @@ namespace QuizArena.Interfaces
         Task<IQueryable<Result>> GetGameHistoryQueryAsync(int userId);
 
 
-        Task<int> GetHigherScoreCountAsync(int userScoreTotal);
-        Task<int> GetSameScoreHigherRankCountAsync(int userScoreTotal, int userId);
+        //Task<int> GetHigherScoreCountAsync(int userScoreTotal);
+        //Task<int> GetSameScoreHigherRankCountAsync(int userScoreTotal, int userId);
     }
 }

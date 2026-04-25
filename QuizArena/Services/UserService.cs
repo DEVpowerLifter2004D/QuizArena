@@ -1,15 +1,13 @@
-﻿using QuizArena.Interfaces;
-using QuizArena.Dtos;
-using AutoMapper;
-  
-using
-    QuizArena.Models;
+﻿using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using QuizArena.Dtos;
 using QuizArena.DTOs;
+using QuizArena.Interfaces;
+using QuizArena.Models;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using Microsoft.EntityFrameworkCore;
 
 namespace QuizArena.Services
 {
@@ -20,7 +18,8 @@ namespace QuizArena.Services
         private readonly IConfiguration _configuration;
         private readonly IEmailService _emailService;
 
-        public UserService(IUserRepository userRepository, IMapper mapper, IConfiguration configuration, IEmailService emailService)
+        public UserService(IUserRepository userRepository, IMapper mapper,
+            IConfiguration configuration, IEmailService emailService)
         {
             _userRepository = userRepository;
             _mapper = mapper;
@@ -28,86 +27,105 @@ namespace QuizArena.Services
             _emailService = emailService;
         }
 
-        public async Task<UserDto> RegisterAsync(RegisterDto registerDto)
+        public async Task<UserDto> RegisterAsync(RegisterDto dto)
         {
-            if (await _userRepository.ExistsByEmailAsync(registerDto.Email))
-            {
+            if (await _userRepository.ExistsByEmailAsync(dto.Email))
                 throw new Exception("Email already in use");
-            }
 
-            var user = _mapper.Map<User>(registerDto);
-            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(registerDto.Password);
+            var user = _mapper.Map<User>(dto);
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
+            // Role mac dinh la "User", khong can set rieng
             await _userRepository.AddAsync(user);
             return _mapper.Map<UserDto>(user);
         }
 
         public async Task<UserDto> GetByEmailAsync(string email)
-        {
-            var user = await _userRepository.GetByEmailAsync(email);
-            return _mapper.Map<UserDto>(user);
-        }
+            => _mapper.Map<UserDto>(await _userRepository.GetByEmailAsync(email));
 
-        public async Task<(UserDto User, string Token)> LoginAsync(LoginDto loginDto)
+        public async Task<(UserDto User, string Token)> LoginAsync(LoginDto dto)
         {
-            var user = await _userRepository.GetByUsernameAsync(loginDto.Username);
-            if (user == null || !BCrypt.Net.BCrypt.Verify(loginDto.Password, user.PasswordHash))
-            {
+            var user = await _userRepository.GetByUsernameAsync(dto.Username);
+            if (user == null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
                 throw new Exception("Invalid username or password");
-            }
 
-            var token = GenerateJwtToken(user);
-            return (_mapper.Map<UserDto>(user), token);
+            if (user.IsBanned)
+                throw new Exception("Tai khoan bi khoa. Lien he admin de biet them chi tiet.");
+
+            return (_mapper.Map<UserDto>(user), GenerateJwtToken(user));
         }
 
-        public async Task ForgotPasswordAsync(ForgotPasswordDto forgotPasswordDto)
+        public async Task ForgotPasswordAsync(ForgotPasswordDto dto)
         {
-            var user = await _userRepository.GetByEmailAsync(forgotPasswordDto.Email);
-            if (user == null)
-            {
-                throw new Exception("User not found");
-            }
+            var user = await _userRepository.GetByEmailAsync(dto.Email)
+                ?? throw new Exception("User not found");
 
             var token = Guid.NewGuid().ToString();
-            var resetToken = new PasswordResetToken
+            await _userRepository.AddResetTokenAsync(new PasswordResetToken
             {
                 UserId = user.Id,
                 Token = token,
                 ExpiryDate = DateTime.UtcNow.AddHours(1),
                 IsUsed = false
-            };
-
-            await _userRepository.AddResetTokenAsync(resetToken);
+            });
 
             var frontendUrl = _configuration["FrontendUrl"] ?? "http://localhost:3000";
             var resetLink = $"{frontendUrl}/reset-password?token={token}";
-            var emailBody = $"<h2>Reset Your Password</h2><p>Click <a href=\"{resetLink}\">here</a> to reset your password. This link expires in 1 hour.</p>";
-            await _emailService.SendEmailAsync(user.Email, "Quiz Arena Password Reset", emailBody);
+            await _emailService.SendEmailAsync(user.Email, "Quiz Arena Password Reset",
+                $"<h2>Reset Your Password</h2><p>Click <a href=\"{resetLink}\">here</a> to reset. Link expires in 1 hour.</p>");
         }
 
-        public async Task ResetPasswordAsync(ResetPasswordDto resetPasswordDto)
+        public async Task ResetPasswordAsync(ResetPasswordDto dto)
         {
-            var resetToken = await _userRepository.GetResetTokenAsync(resetPasswordDto.Token);
+            var resetToken = await _userRepository.GetResetTokenAsync(dto.Token);
             if (resetToken == null || resetToken.IsUsed || resetToken.ExpiryDate < DateTime.UtcNow)
-            {
                 throw new Exception("Invalid or expired reset token");
-            }
 
-            var user = await _userRepository.GetByIdAsync(resetToken.UserId);
-            if (user == null)
-            {
-                throw new Exception("User not found");
-            }
+            var user = await _userRepository.GetByIdAsync(resetToken.UserId)
+                ?? throw new Exception("User not found");
 
-            if (resetPasswordDto.NewPassword != resetPasswordDto.ConfirmNewPassword)
-            {
-                throw new Exception("New password and confirm password do not match");
-            }
+            if (dto.NewPassword != dto.ConfirmNewPassword)
+                throw new Exception("Passwords do not match");
 
-            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(resetPasswordDto.NewPassword);
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
             resetToken.IsUsed = true;
 
             await _userRepository.UpdateAsync(user);
             await _userRepository.UpdateResetTokenAsync(resetToken);
+        }
+
+        public async Task<bool> ValidateResetTokenAsync(string token)
+        {
+            var resetToken = await _userRepository.GetResetTokenAsync(token);
+            return resetToken != null && !resetToken.IsUsed && resetToken.ExpiryDate >= DateTime.UtcNow;
+        }
+
+        public async Task<UserProfileDto> GetUserProfileAsync(int userId)
+        {
+            var user = await _userRepository.GetByIdAsync(userId)
+                ?? throw new Exception("User not found");
+
+            // Bo ScoreTotal - model moi khong co
+            // Rank tinh theo MatchesPlayed/Wins neu can, hoac bo han neu khong co leaderboard
+            return new UserProfileDto
+            {
+                Id = user.Id,
+                Username = user.Username,
+                Email = user.Email,
+                MatchesPlayed = user.MatchesPlayed,
+                Wins = user.Wins,
+                AvatarUrl = user.AvatarUrl,
+                CreatedAt = user.CreatedAt
+            };
+        }
+
+        public async Task<List<GameHistoryDto>> GetGameHistoryAsync(int userId, int page, int size)
+        {
+            var query = await _userRepository.GetGameHistoryQueryAsync(userId);
+            var results = await query
+                .Skip((page - 1) * size)
+                .Take(size)
+                .ToListAsync();
+            return _mapper.Map<List<GameHistoryDto>>(results);
         }
 
         private string GenerateJwtToken(User user)
@@ -116,66 +134,20 @@ namespace QuizArena.Services
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Name, user.Username),
-                new Claim(ClaimTypes.Email, user.Email)
+                new Claim(ClaimTypes.Email, user.Email),
+                new Claim(ClaimTypes.Role, user.Role)  // them Role vao JWT
             };
 
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]));
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
             var token = new JwtSecurityToken(
                 issuer: _configuration["Jwt:Issuer"],
                 audience: _configuration["Jwt:Audience"],
                 claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(double.Parse(_configuration["Jwt:ExpiryMinutes"])),
+                expires: DateTime.UtcNow.AddMinutes(double.Parse(_configuration["Jwt:ExpiryMinutes"]!)),
                 signingCredentials: creds);
 
             return new JwtSecurityTokenHandler().WriteToken(token);
-        }
-
-
-        public async Task<bool> ValidateResetTokenAsync(string token)
-        {
-            var resetToken = await _userRepository.GetResetTokenAsync(token);
-            if (resetToken == null || resetToken.IsUsed || resetToken.ExpiryDate < DateTime.UtcNow)
-            {
-                return false;
-            }
-            return true;
-        }
-
-        public async Task<UserProfileDto> GetUserProfileAsync(int userId)
-        {
-            var user = await _userRepository.GetByIdAsync(userId);
-            if (user == null)
-                throw new Exception("User not found"); // hoặc custom exception
-
-            // Tính rank realtime
-            var higherScoreCount = await _userRepository.GetHigherScoreCountAsync(user.ScoreTotal);
-            var sameScoreHigherRankCount = await _userRepository.GetSameScoreHigherRankCountAsync(user.ScoreTotal, user.Id);
-            var rank = higherScoreCount + sameScoreHigherRankCount + 1;
-
-            return new UserProfileDto
-            {
-                Id = user.Id,                  // ← THÊM DÒNG NÀY (quan trọng nhất!)
-                Username = user.Username,
-                Email = user.Email,            // ← Sửa thành Email (chữ E hoa) để khớp property
-                ScoreTotal = user.ScoreTotal,
-                MatchesPlayed = user.MatchesPlayed,
-                Wins = user.Wins,
-                Rank = rank
-            };
-        }
-
-        public async Task<List<GameHistoryDto>> GetGameHistoryAsync(int userId, int page, int size)
-        {
-            var query = await _userRepository.GetGameHistoryQueryAsync(userId);
-
-            var results = await query
-                .Skip((page - 1) * size)
-                .Take(size)
-                .ToListAsync();
-
-            return _mapper.Map<List<GameHistoryDto>>(results);
         }
     }
 }

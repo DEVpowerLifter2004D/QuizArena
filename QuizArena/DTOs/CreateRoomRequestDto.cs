@@ -5,11 +5,13 @@ namespace QuizArena.DTOs
     public class CreateRoomRequestDto
     {
         [Required]
-        public string Title { get; set; } = string.Empty;  // Tên phòng hoặc dùng QuizSet title
+        public string Title { get; set; } = string.Empty;
 
-        public int? QuizSetId { get; set; }  // Nếu dùng QuizSet có sẵn
+        [Required]  // ✅ BẮT BUỘC phải có QuizSetId
+        public int QuizSetId { get; set; }  // ← SỬA: Bỏ nullable
 
-        public int CategoryId { get; set; }  // Nếu random từ category
+        // ❌ XÓA CategoryId - Không dùng nữa
+        // public int CategoryId { get; set; }
 
         [Required]
         [Range(5, 50)]
@@ -25,7 +27,11 @@ namespace QuizArena.DTOs
 
         public bool IsPublic { get; set; } = true;
 
-        public bool IsSoloMode { get; set; } = false;
+        // ✅ THÊM GameMode
+        [MaxLength(20)]
+        public string GameMode { get; set; } = "Casual";  // ← THÊM
+
+        // ❌ XÓA IsSoloMode - Không dùng nữa
+        // public bool IsSoloMode { get; set; } = false;
     }
 }
-

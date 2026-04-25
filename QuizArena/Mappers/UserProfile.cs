@@ -65,22 +65,16 @@ namespace QuizArena.Mappers
 
             // Result mapping
             CreateMap<Result, GameHistoryDto>()
-                .ForMember(dest => dest.RoomTitle, opt => opt.MapFrom(src =>
-                    src.Room != null ? src.Room.Title ?? "Unknown Room" : "Unknown Room"))
-                .ForMember(dest => dest.QuizSetTitle, opt => opt.MapFrom(src =>
-                    src.Room != null && src.Room.QuizSet != null ? src.Room.QuizSet.Title : "Random Category"))
-                .ForMember(dest => dest.TotalPlayers, opt => opt.MapFrom(src =>
-                    src.Room != null && src.Room.Players != null ? src.Room.Players.Count : 0))
-                .ForMember(dest => dest.PlayedAt, opt => opt.MapFrom(src => src.FinishTime))
-                .ForMember(dest => dest.IsWin, opt => opt.MapFrom(src => src.IsWinner))
-                .ForMember(dest => dest.MyScore, opt => opt.MapFrom(src =>
-                    src.Room != null && src.Room.Players != null
-                        ? src.Room.Players.Where(p => p.UserId == src.UserId).Select(p => p.Score).FirstOrDefault()
-                        : 0))
-                .ForMember(dest => dest.MyRank, opt => opt.MapFrom(src =>
-                    src.Room != null && src.Room.Players != null && src.Room.Players.Any()
-                        ? src.Room.Players.OrderByDescending(p => p.Score).ThenBy(p => p.JoinedAt).ToList().FindIndex(p => p.UserId == src.UserId) + 1
-                        : 1));
+        .ForMember(dest => dest.RoomTitle, opt => opt.MapFrom(src =>
+            src.Room != null ? src.Room.Title ?? "Unknown Room" : "Unknown Room"))
+        .ForMember(dest => dest.QuizSetTitle, opt => opt.MapFrom(src =>
+            src.Room != null && src.Room.QuizSet != null ? src.Room.QuizSet.Title : "Random Category"))
+        .ForMember(dest => dest.TotalPlayers, opt => opt.MapFrom(src =>
+            src.Room != null && src.Room.Players != null ? src.Room.Players.Count : 0))
+        .ForMember(dest => dest.PlayedAt, opt => opt.MapFrom(src => src.FinishedAt))  // ← SỬA
+        .ForMember(dest => dest.IsWin, opt => opt.MapFrom(src => src.FinalRank == 1)) // ← SỬA
+        .ForMember(dest => dest.MyScore, opt => opt.MapFrom(src => src.TotalScore))   // ← ĐƠN GIẢN HÓA
+        .ForMember(dest => dest.MyRank, opt => opt.MapFrom(src => src.FinalRank));    // ← SỬA
         }
     }
 }

@@ -1,13 +1,10 @@
 ﻿using AutoMapper;
 using FluentValidation;
-using QuizArena.Data;
 using QuizArena.DTOs;
+using QuizArena.Exceptions;
 using QuizArena.Interfaces;
 using QuizArena.Models;
-using System.Collections.Generic;
-using System.Threading.Tasks;
-using System.Linq;
-using QuizArena.Exceptions;
+
 namespace QuizArena.Services
 {
     public class QuestionService : IQuestionService
@@ -25,20 +22,17 @@ namespace QuizArena.Services
 
         public async Task<QuestionDto> CreateQuestionAsync(QuestionDto questionDto)
         {
-            var validationResult = await _validator.ValidateAsync(questionDto);
-            if (!validationResult.IsValid)
-            {
-                throw new validException(validationResult.Errors.Select(e => e.ErrorMessage).FirstOrDefault() ?? "Validation failed.");
-            }
+            var validation = await _validator.ValidateAsync(questionDto);
+            if (!validation.IsValid)
+                throw new ValidException(validation.Errors.First().ErrorMessage);
 
-            if (!await _questionRepository.CategoryExistsAsync(questionDto.CategoryId))
-            {
+            // CategoryId la nullable trong model moi - chi check neu co gia tri
+            if (questionDto.CategoryId.HasValue && !await _questionRepository.CategoryExistsAsync(questionDto.CategoryId.Value))
                 throw new NotFoundException(questionDto.CategoryId.ToString(), "Category");
-            }
 
             var question = _mapper.Map<Question>(questionDto);
-            var createdQuestion = await _questionRepository.CreateQuestionAsync(question);
-            return _mapper.Map<QuestionDto>(createdQuestion);
+            var created = await _questionRepository.CreateQuestionAsync(question);
+            return _mapper.Map<QuestionDto>(created);
         }
 
         public async Task<List<QuestionDto>> GetAllQuestionsAsync()
@@ -50,37 +44,29 @@ namespace QuizArena.Services
         public async Task<List<QuestionDto>> GetQuestionsByCategoryAsync(int categoryId)
         {
             if (!await _questionRepository.CategoryExistsAsync(categoryId))
-            {
                 throw new NotFoundException(categoryId.ToString(), "Category");
-            }
 
             var questions = await _questionRepository.GetQuestionsByCategoryAsync(categoryId);
             return _mapper.Map<List<QuestionDto>>(questions);
         }
 
-
-
         public async Task<QuestionDto> UpdateQuestionAsync(int questionId, QuestionDto questionDto, int userId)
         {
-            var validationResult = await _validator.ValidateAsync(questionDto);
-            if (!validationResult.IsValid)
-            {
-                throw new ValidException(validationResult.Errors.Select(e => e.ErrorMessage).FirstOrDefault() ?? "Validation failed.");
-            }
+            var validation = await _validator.ValidateAsync(questionDto);
+            if (!validation.IsValid)
+                throw new ValidException(validation.Errors.First().ErrorMessage);
 
-            if (!await _questionRepository.CategoryExistsAsync(questionDto.CategoryId))
-            {
+            if (questionDto.CategoryId.HasValue && !await _questionRepository.CategoryExistsAsync(questionDto.CategoryId.Value))
                 throw new NotFoundException(questionDto.CategoryId.ToString(), "Category");
-            }
 
             var question = await _questionRepository.GetQuestionByIdAsync(questionId);
-            if (question.UserId != userId)
-            {
-                throw new UnauthorizedException("You are not authorized to update this question.");
-            }
+
+            // Model moi: CreatorId thay vi UserId
+            if (question.CreatorId != userId)
+                throw new UnauthorizedException("Ban khong co quyen sua cau hoi nay.");
 
             _mapper.Map(questionDto, question);
-            question.UserId = userId; // Giữ UserId không đổi
+            question.CreatorId = userId;
             await _questionRepository.UpdateQuestionAsync(question);
             return _mapper.Map<QuestionDto>(question);
         }
@@ -88,32 +74,33 @@ namespace QuizArena.Services
         public async Task DeleteQuestionAsync(int questionId, int userId)
         {
             var question = await _questionRepository.GetQuestionByIdAsync(questionId);
-            if (question.UserId != userId)
-            {
-                throw new UnauthorizedException("You are not authorized to delete this question.");
-            }
+
+            // Model moi: CreatorId thay vi UserId
+            if (question.CreatorId != userId)
+                throw new UnauthorizedException("Ban khong co quyen xoa cau hoi nay.");
 
             await _questionRepository.DeleteQuestionAsync(questionId);
-        }
-        public async Task<List<QuestionDto>> GetRandomQuestionsByUserAsync(int userId, int categoryId, int count)
-        {
-            if (count <= 0) throw new ValidException("Count must be greater than 0.");
-            if (!await _questionRepository.CategoryExistsAsync(categoryId))
-                throw new NotFoundException(categoryId.ToString(), "Category");
-
-            var questions = await _questionRepository.GetRandomQuestionsByUserAsync(userId, categoryId, count);
-            return _mapper.Map<List<QuestionDto>>(questions);
         }
 
         public async Task<List<QuestionDto>> GetRandomQuestionsAsync(int? categoryId, int? difficulty, int count)
         {
             if (count <= 0)
-                throw new ValidException("Count must be greater than 0.");
+                throw new ValidException("Count phai lon hon 0.");
 
             if (categoryId.HasValue && !await _questionRepository.CategoryExistsAsync(categoryId.Value))
                 throw new NotFoundException(categoryId.Value.ToString(), "Category");
 
             var questions = await _questionRepository.GetRandomQuestionsAsync(categoryId, difficulty, count);
+            return _mapper.Map<List<QuestionDto>>(questions);
+        }
+
+        // GetRandomQuestionsByUserAsync: doi UserId → CreatorId trong repository
+        public async Task<List<QuestionDto>> GetRandomQuestionsByCreatorAsync(int creatorId, int? categoryId, int count)
+        {
+            if (count <= 0)
+                throw new ValidException("Count phai lon hon 0.");
+
+            var questions = await _questionRepository.GetRandomQuestionsByCreatorAsync(creatorId, categoryId, count);
             return _mapper.Map<List<QuestionDto>>(questions);
         }
     }

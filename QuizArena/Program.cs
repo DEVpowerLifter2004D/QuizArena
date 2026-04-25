@@ -122,7 +122,6 @@ namespace QuizArena
                     options.AppSecret = builder.Configuration["Authentication:Facebook:AppSecret"]!;
                     options.CallbackPath = "/api/auth/facebook/callback";
                 });
-                builder.Services.AddScoped<UserRepository>(); // ← THÊM DÒNG NÀY
                 builder.Services.AddScoped<IUserRepository, UserRepository>();
                 builder.Services.AddScoped<IUserService, UserService>();
                 builder.Services.AddAutoMapper(typeof(UserProfile));
@@ -203,6 +202,7 @@ namespace QuizArena
             }
             catch (Exception ex)
             {
+                Console.WriteLine(ex.ToString()); // 🔥 THÊM DÒNG NÀY
                 Log.Error(ex, "Application startup failed");
                 throw;
             }

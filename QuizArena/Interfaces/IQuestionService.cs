@@ -11,7 +11,7 @@ namespace QuizArena.Interfaces
         Task DeleteQuestionAsync(int questionId, int userId);
 
             
-        Task<List<QuestionDto>> GetRandomQuestionsByUserAsync(int userId, int categoryId, int count);
+        //Task<List<QuestionDto>> GetRandomQuestionsByUserAsync(int userId, int categoryId, int count);
 
 
         Task<List<QuestionDto>> GetRandomQuestionsAsync(int? categoryId, int? difficulty, int count);

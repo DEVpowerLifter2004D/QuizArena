@@ -26,34 +26,23 @@ const handleAddQuestion = async (data: QuestionDto) => {
       optionD: data.optionD?.trim() || '',
       categoryId: quizSet?.categoryId || data.categoryId || 1,
       difficulty: data.difficulty || 1,
+      correctAnswer: data.correctAnswer.trim(), // ✅ GIỮ NGUYÊN - ĐÃ LÀ TEXT RỒI
     };
 
-    // Bước quan trọng: chuyển correctAnswer từ "A"/"B"/... thành nội dung đáp án
-    const correctContentMap: Record<string, string> = {
-      A: submitData.optionA,
-      B: submitData.optionB,
-      C: submitData.optionC,
-      D: submitData.optionD,
-    };
+    // ❌ XÓA TOÀN BỘ ĐOẠN CODE SAI NÀY:
+    // const correctContentMap: Record<string, string> = { ... };
+    // const selectedLetter = data.correctAnswer;
+    // if (!['A', 'B', 'C', 'D'].includes(selectedLetter)) { ... }
+    // submitData.correctAnswer = correctContent;
 
-    const selectedLetter = data.correctAnswer; // "A", "B", "C", hoặc "D"
-
-    if (!['A', 'B', 'C', 'D'].includes(selectedLetter)) {
-      alert('Đáp án đúng phải là A, B, C hoặc D');
+    // ✅ KIỂM TRA correctAnswer CÓ NỘI DUNG HAY KHÔNG
+    if (!submitData.correctAnswer || submitData.correctAnswer.length === 0) {
+      alert('Vui lòng chọn đáp án đúng!');
       return;
     }
 
-    const correctContent = correctContentMap[selectedLetter]?.trim();
-
-    if (!correctContent) {
-      alert('Đáp án đúng phải có nội dung tương ứng!');
-      return;
-    }
-
-    submitData.correctAnswer = correctContent; // gửi nội dung thật
-
-    console.log('Payload gửi đi (đã fix correctAnswer):', submitData);
-
+    console.log('📤 Payload gửi đi:', submitData);
+    
     await addQuestion.mutateAsync(submitData);
     setIsAddQuestionOpen(false);
   } catch (err) {
@@ -61,7 +50,6 @@ const handleAddQuestion = async (data: QuestionDto) => {
     alert('Có lỗi khi thêm câu hỏi');
   }
 };
-
 // ... phần render giữ nguyên ...
 
   if (isLoading) return <div style={{ color: '#fff', padding: '100px 40px' }}>Đang tải...</div>;
@@ -109,14 +97,19 @@ const handleAddQuestion = async (data: QuestionDto) => {
         ))}
       </div>
 
-      <Modal
-        isOpen={isAddQuestionOpen}
-        onClose={() => setIsAddQuestionOpen(false)}
-        title="Thêm Câu Hỏi Mới"
-        size="lg"
-      >
-        <QuestionForm onSubmit={handleAddQuestion} isLoading={addQuestion.isPending} />
-      </Modal>
+     <Modal
+  isOpen={isAddQuestionOpen}
+  onClose={() => setIsAddQuestionOpen(false)}
+  title="Thêm Câu Hỏi Mới"
+  size="lg"
+>
+  <QuestionForm
+    onSubmit={handleAddQuestion}
+    isLoading={addQuestion.isPending}
+    categoryId={quizSet?.categoryId} // ✅ TRUYỀN CATEGORY ID
+    categoryName={quizSet?.categoryName} // ✅ TRUYỀN TÊN CATEGORY
+  />
+</Modal>
     </div>
   );
 }

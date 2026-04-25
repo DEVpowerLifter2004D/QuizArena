@@ -6,7 +6,7 @@ namespace QuizArena.DTOs
     {
         public int Id { get; set; } // Thêm trường Id
         [Required]
-        public int CategoryId { get; set; }
+        public int? CategoryId { get; set; }
 
         public int UserId { get; set; } // Thêm trường này, nhưng có thể bỏ qua khi gửi từ client
 

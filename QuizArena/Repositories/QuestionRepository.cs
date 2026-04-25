@@ -1,20 +1,15 @@
-﻿using System.Collections.Generic;
-using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
-using QuizArena.Exceptions;
-using QuizArena.Models;
-using QuizArena.Interfaces;
+﻿using Microsoft.EntityFrameworkCore;
 using QuizArena.Data;
+using QuizArena.Exceptions;
+using QuizArena.Interfaces;
+using QuizArena.Models;
+
 namespace QuizArena.Repositories
 {
     public class QuestionRepository : IQuestionRepository
     {
         private readonly AppDbContext _context;
-
-        public QuestionRepository(AppDbContext context)
-        {
-            _context = context;
-        }
+        public QuestionRepository(AppDbContext context) => _context = context;
 
         public async Task<Question> CreateQuestionAsync(Question question)
         {
@@ -24,33 +19,24 @@ namespace QuizArena.Repositories
         }
 
         public async Task<List<Question>> GetAllQuestionsAsync()
-        {
-            return await _context.Questions
+            => await _context.Questions
+                .Include(q => q.Options)   // Include Options thay vi CorrectAnswer cu
                 .Include(q => q.Category)
                 .ToListAsync();
-        }
 
         public async Task<List<Question>> GetQuestionsByCategoryAsync(int categoryId)
-        {
-            return await _context.Questions
+            => await _context.Questions
+                .Include(q => q.Options)
                 .Include(q => q.Category)
                 .Where(q => q.CategoryId == categoryId)
                 .ToListAsync();
-        }
-
-        public async Task<bool> CategoryExistsAsync(int categoryId)
-        {
-            return await _context.Categories.AnyAsync(c => c.Id == categoryId);
-        }
-
 
         public async Task<Question> GetQuestionByIdAsync(int questionId)
-        {
-            return await _context.Questions
+            => await _context.Questions
+                .Include(q => q.Options)
                 .Include(q => q.Category)
-                .FirstOrDefaultAsync(q => q.Id == questionId) ?? throw new NotFoundException(questionId.ToString(),"question");
-        }
-
+                .FirstOrDefaultAsync(q => q.Id == questionId)
+                ?? throw new NotFoundException(questionId.ToString(), "Question");
 
         public async Task UpdateQuestionAsync(Question question)
         {
@@ -65,28 +51,36 @@ namespace QuizArena.Repositories
             await _context.SaveChangesAsync();
         }
 
+        public async Task<bool> CategoryExistsAsync(int categoryId)
+            => await _context.Categories.AnyAsync(c => c.Id == categoryId);
+
         public async Task<List<Question>> GetRandomQuestionsAsync(int? categoryId, int? difficulty, int count)
         {
-            var query = _context.Questions.AsQueryable();
+            var query = _context.Questions
+                .Include(q => q.Options)
+                .AsQueryable();
+
             if (categoryId.HasValue)
                 query = query.Where(q => q.CategoryId == categoryId.Value);
             if (difficulty.HasValue)
                 query = query.Where(q => q.Difficulty == difficulty.Value);
 
             return await query
+                .Where(q => q.IsApproved)
                 .OrderBy(x => Guid.NewGuid())
                 .Take(count)
-                .Include(q => q.Category)
                 .ToListAsync();
         }
 
-
-
-      
-        public async Task<List<Question>> GetRandomQuestionsByUserAsync(int userId, int categoryId, int count)
+        // Doi tu GetRandomQuestionsByUserAsync (UserId) sang CreatorId
+        public async Task<List<Question>> GetRandomQuestionsByCreatorAsync(int creatorId, int? categoryId, int count)
         {
             var query = _context.Questions
-                .Where(q => q.UserId == userId && q.CategoryId == categoryId);
+                .Include(q => q.Options)
+                .Where(q => q.CreatorId == creatorId);
+
+            if (categoryId.HasValue)
+                query = query.Where(q => q.CategoryId == categoryId.Value);
 
             var questions = await query
                 .OrderBy(x => EF.Functions.Random())
@@ -94,27 +88,19 @@ namespace QuizArena.Repositories
                 .ToListAsync();
 
             if (questions.Count < count)
-            {
-                throw new ValidException($"User {userId} does not have enough questions in category {categoryId}. Required: {count}, found: {questions.Count}.");
-            }
+                throw new ValidException(
+                    $"Khong du cau hoi. Can {count}, co {questions.Count}.");
 
             return questions;
         }
 
-        public async Task<int> CountQuestionsByUserAsync(int userId, int categoryId)
-        {
-            return await _context.Questions
-                .CountAsync(q => q.UserId == userId && q.CategoryId == categoryId);
-        }
-
+        // Overload cu - giu lai de tuong thich voi code khac dang goi
         public async Task<List<Question>> GetRandomQuestionsAsync(int categoryId, int count)
-        {
-            return await _context.Questions
-                .Where(q => q.CategoryId == categoryId)
+            => await _context.Questions
+                .Include(q => q.Options)
+                .Where(q => q.CategoryId == categoryId && q.IsApproved)
                 .OrderBy(r => Guid.NewGuid())
                 .Take(count)
                 .ToListAsync();
-        }
-
     }
 }

@@ -22,7 +22,7 @@ namespace QuizArena.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            // Unique constraints
+            // 1. Cấu hình Index và Unique
             modelBuilder.Entity<Room>()
                 .HasIndex(r => r.RoomCode)
                 .IsUnique();
@@ -35,32 +35,20 @@ namespace QuizArena.Data
                 .HasIndex(t => t.Token)
                 .IsUnique();
 
-            // === XÓA HẾT RELATIONSHIP CŨ VỚI Player2 & Player2Id ===
-            // XÓA HOÀN TOÀN 2 đoạn này:
-            // .HasOne(r => r.Player2)...
-            // .HasOne(r => r.Host)...
-
-            // === THÊM RELATIONSHIP MỚI ===
-
-            // Host
+            // 2. Quan hệ Host - Room
             modelBuilder.Entity<Room>()
                 .HasOne(r => r.Host)
                 .WithMany(u => u.HostedRooms)
                 .HasForeignKey(r => r.HostId)
                 .OnDelete(DeleteBehavior.Restrict);
-
-            // QuizSet (optional)
             modelBuilder.Entity<Room>()
-                .HasOne(r => r.QuizSet)
-                .WithMany()  // QuizSet chưa có navigation back
-                .HasForeignKey(r => r.QuizSetId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .IsRequired(false);
 
-            // RoomPlayers (many-to-many trung gian)
-            modelBuilder.Entity<RoomPlayer>()
-                .HasKey(rp => rp.Id);
-
+       .HasOne(r => r.QuizSet)
+       .WithMany()
+       .HasForeignKey(r => r.QuizSetId)
+       .OnDelete(DeleteBehavior.Restrict); // 🔥 QUAN TRỌNG
+           
+            // 4. Quan hệ RoomPlayer (Bảng trung gian)
             modelBuilder.Entity<RoomPlayer>()
                 .HasOne(rp => rp.Room)
                 .WithMany(r => r.Players)
@@ -69,11 +57,11 @@ namespace QuizArena.Data
 
             modelBuilder.Entity<RoomPlayer>()
                 .HasOne(rp => rp.User)
-                .WithMany()  // User chưa có navigation đến RoomPlayer
+                .WithMany(u => u.RoomPlayers) // Đã sửa: trỏ đúng vào List<RoomPlayer> trong User
                 .HasForeignKey(rp => rp.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Các relationship cũ giữ nguyên (Question, PlayerAnswer, Result, v.v.)
+            // 5. Quan hệ PlayerAnswer
             modelBuilder.Entity<PlayerAnswer>()
                 .HasOne(pa => pa.User)
                 .WithMany(u => u.PlayerAnswers)
@@ -92,6 +80,7 @@ namespace QuizArena.Data
                 .HasForeignKey(pa => pa.RoomId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // 6. Quan hệ Result
             modelBuilder.Entity<Result>()
                 .HasOne(res => res.User)
                 .WithMany(u => u.Results)
@@ -104,6 +93,13 @@ namespace QuizArena.Data
                 .HasForeignKey(res => res.RoomId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // 7. Quan hệ Question
+            modelBuilder.Entity<Question>()
+                .HasOne(q => q.QuizSet)
+                .WithMany(qs => qs.Questions)
+                .HasForeignKey(q => q.QuizSetId)
+                .OnDelete(DeleteBehavior.SetNull);
+
             modelBuilder.Entity<Question>()
                 .HasOne(q => q.Category)
                 .WithMany(c => c.Questions)
@@ -111,14 +107,15 @@ namespace QuizArena.Data
                 .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<Question>()
-                .HasOne(q => q.User)
-                .WithMany(u => u.Questions)
-                .HasForeignKey(q => q.UserId)
+                .HasOne(q => q.Creator)
+                .WithMany(u => u.CreatedQuestions)
+                .HasForeignKey(q => q.CreatorId)
                 .OnDelete(DeleteBehavior.NoAction);
 
+            // 8. Quan hệ PasswordResetToken
             modelBuilder.Entity<PasswordResetToken>()
                 .HasOne(prt => prt.User)
-                .WithMany()
+                .WithMany(u => u.PasswordResetTokens) // Đã sửa: trỏ đúng vào List trong User
                 .HasForeignKey(prt => prt.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         }

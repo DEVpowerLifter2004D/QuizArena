@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace QuizArena.Migrations
 {
     /// <inheritdoc />
-    public partial class AddMultiplayerAndUserStats : Migration
+    public partial class InitClean : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -17,7 +17,10 @@ namespace QuizArena.Migrations
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    Name = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false)
+                    Name = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    Description = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    IconUrl = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    IsActive = table.Column<bool>(type: "bit", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -33,10 +36,12 @@ namespace QuizArena.Migrations
                     Username = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     Email = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     PasswordHash = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    ScoreTotal = table.Column<int>(type: "int", nullable: false),
+                    Role = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
+                    AvatarUrl = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    IsBanned = table.Column<bool>(type: "bit", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     MatchesPlayed = table.Column<int>(type: "int", nullable: false),
-                    Wins = table.Column<int>(type: "int", nullable: false),
-                    Rank = table.Column<int>(type: "int", nullable: false)
+                    Wins = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -73,10 +78,11 @@ namespace QuizArena.Migrations
                         .Annotation("SqlServer:Identity", "1, 1"),
                     CreatorId = table.Column<int>(type: "int", nullable: false),
                     Title = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     CategoryId = table.Column<int>(type: "int", nullable: true),
                     IsPublic = table.Column<bool>(type: "bit", nullable: false),
-                    IsAIGenerated = table.Column<bool>(type: "bit", nullable: false),
+                    DifficultyLabel = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: true),
+                    TotalQuestions = table.Column<int>(type: "int", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
                 constraints: table =>
@@ -101,18 +107,16 @@ namespace QuizArena.Migrations
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CategoryId = table.Column<int>(type: "int", nullable: false),
-                    UserId = table.Column<int>(type: "int", nullable: false),
-                    QuestionText = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
-                    OptionA = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    OptionB = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    OptionC = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    OptionD = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    CorrectAnswer = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    CreatorId = table.Column<int>(type: "int", nullable: false),
+                    CategoryId = table.Column<int>(type: "int", nullable: true),
+                    QuizSetId = table.Column<int>(type: "int", nullable: true),
+                    QuestionText = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: false),
+                    ImageUrl = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    ExplanationText = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
                     Difficulty = table.Column<int>(type: "int", nullable: false),
-                    IsAIGenerated = table.Column<bool>(type: "bit", nullable: false),
-                    UseRandomDistractors = table.Column<bool>(type: "bit", nullable: false),
-                    QuizSetId = table.Column<int>(type: "int", nullable: true)
+                    QuestionType = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: false),
+                    IsApproved = table.Column<bool>(type: "bit", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -127,10 +131,11 @@ namespace QuizArena.Migrations
                         name: "FK_Questions_QuizSets_QuizSetId",
                         column: x => x.QuizSetId,
                         principalTable: "QuizSets",
-                        principalColumn: "Id");
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
                     table.ForeignKey(
-                        name: "FK_Questions_Users_UserId",
-                        column: x => x.UserId,
+                        name: "FK_Questions_Users_CreatorId",
+                        column: x => x.CreatorId,
                         principalTable: "Users",
                         principalColumn: "Id");
                 });
@@ -141,19 +146,21 @@ namespace QuizArena.Migrations
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
+                    Title = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     RoomCode = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
                     HostId = table.Column<int>(type: "int", nullable: false),
-                    QuizSetId = table.Column<int>(type: "int", nullable: true),
-                    IsSoloMode = table.Column<bool>(type: "bit", nullable: false),
-                    BotId = table.Column<int>(type: "int", nullable: true),
+                    QuizSetId = table.Column<int>(type: "int", nullable: false),
+                    GameMode = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
                     Status = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    CategoryId = table.Column<int>(type: "int", nullable: false),
+                    CurrentQuestionIndex = table.Column<int>(type: "int", nullable: false),
                     QuestionCount = table.Column<int>(type: "int", nullable: false),
                     TimePerQuestion = table.Column<int>(type: "int", nullable: false),
                     MaxPlayers = table.Column<int>(type: "int", nullable: false),
                     IsPublic = table.Column<bool>(type: "bit", nullable: false),
-                    UserId = table.Column<int>(type: "int", nullable: true)
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    StartedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    EndedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    QuizSetId1 = table.Column<int>(type: "int", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -163,18 +170,69 @@ namespace QuizArena.Migrations
                         column: x => x.QuizSetId,
                         principalTable: "QuizSets",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_Rooms_QuizSets_QuizSetId1",
+                        column: x => x.QuizSetId1,
+                        principalTable: "QuizSets",
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_Rooms_Users_HostId",
                         column: x => x.HostId,
                         principalTable: "Users",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "BookmarkedQuestion",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    UserId = table.Column<int>(type: "int", nullable: false),
+                    QuestionId = table.Column<int>(type: "int", nullable: false),
+                    BookmarkedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_BookmarkedQuestion", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_Rooms_Users_UserId",
+                        name: "FK_BookmarkedQuestion_Questions_QuestionId",
+                        column: x => x.QuestionId,
+                        principalTable: "Questions",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_BookmarkedQuestion_Users_UserId",
                         column: x => x.UserId,
                         principalTable: "Users",
-                        principalColumn: "Id");
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "QuestionOption",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    QuestionId = table.Column<int>(type: "int", nullable: false),
+                    Key = table.Column<string>(type: "nvarchar(5)", maxLength: 5, nullable: false),
+                    Text = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    ImageUrl = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    IsCorrect = table.Column<bool>(type: "bit", nullable: false),
+                    DisplayOrder = table.Column<int>(type: "int", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_QuestionOption", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_QuestionOption_Questions_QuestionId",
+                        column: x => x.QuestionId,
+                        principalTable: "Questions",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -186,9 +244,10 @@ namespace QuizArena.Migrations
                     RoomId = table.Column<int>(type: "int", nullable: false),
                     UserId = table.Column<int>(type: "int", nullable: false),
                     QuestionId = table.Column<int>(type: "int", nullable: false),
-                    ChosenAnswer = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    ChosenOptionKey = table.Column<string>(type: "nvarchar(5)", maxLength: 5, nullable: false),
                     IsCorrect = table.Column<bool>(type: "bit", nullable: false),
-                    AnswerTime = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    AnsweredAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    TimeSpent = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -221,8 +280,9 @@ namespace QuizArena.Migrations
                     RoomId = table.Column<int>(type: "int", nullable: false),
                     UserId = table.Column<int>(type: "int", nullable: false),
                     TotalScore = table.Column<int>(type: "int", nullable: false),
-                    FinishTime = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    IsWinner = table.Column<bool>(type: "bit", nullable: false)
+                    FinalRank = table.Column<int>(type: "int", nullable: false),
+                    AccuracyRate = table.Column<float>(type: "real", nullable: false),
+                    FinishedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -270,6 +330,16 @@ namespace QuizArena.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "IX_BookmarkedQuestion_QuestionId",
+                table: "BookmarkedQuestion",
+                column: "QuestionId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BookmarkedQuestion_UserId",
+                table: "BookmarkedQuestion",
+                column: "UserId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_PasswordResetTokens_Token",
                 table: "PasswordResetTokens",
                 column: "Token",
@@ -296,19 +366,24 @@ namespace QuizArena.Migrations
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_QuestionOption_QuestionId",
+                table: "QuestionOption",
+                column: "QuestionId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Questions_CategoryId",
                 table: "Questions",
                 column: "CategoryId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Questions_CreatorId",
+                table: "Questions",
+                column: "CreatorId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Questions_QuizSetId",
                 table: "Questions",
                 column: "QuizSetId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Questions_UserId",
-                table: "Questions",
-                column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_QuizSets_CategoryId",
@@ -351,15 +426,15 @@ namespace QuizArena.Migrations
                 column: "QuizSetId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Rooms_QuizSetId1",
+                table: "Rooms",
+                column: "QuizSetId1");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Rooms_RoomCode",
                 table: "Rooms",
                 column: "RoomCode",
                 unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Rooms_UserId",
-                table: "Rooms",
-                column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_Email",
@@ -372,10 +447,16 @@ namespace QuizArena.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
+                name: "BookmarkedQuestion");
+
+            migrationBuilder.DropTable(
                 name: "PasswordResetTokens");
 
             migrationBuilder.DropTable(
                 name: "PlayerAnswers");
+
+            migrationBuilder.DropTable(
+                name: "QuestionOption");
 
             migrationBuilder.DropTable(
                 name: "Results");

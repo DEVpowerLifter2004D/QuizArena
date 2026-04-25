@@ -1,30 +1,44 @@
-﻿using QuizArena.Models;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
-public class PlayerAnswer
+namespace QuizArena.Models
 {
-    [Key]
-    public int Id { get; set; }
+    // Cau tra loi cua tung user cho tung cau hoi trong 1 room.
+    //
+    // Cong thuc diem goi y:
+    //   Dung: 100 + max(0, (TimePerQuestion - TimeSpent) * 2)
+    //   Sai : 0
+    public class PlayerAnswer
+    {
+        [Key]
+        public int Id { get; set; }
 
-    [Required]
-    public int RoomId { get; set; }
+        [Required]
+        public int RoomId { get; set; }
+        [JsonIgnore]
+        public Room Room { get; set; } = null!;
 
-    [Required]
-    public int UserId { get; set; }
+        [Required]
+        public int UserId { get; set; }
+        [JsonIgnore]
+        public User User { get; set; } = null!;
 
-    [Required]
-    public int QuestionId { get; set; }
+        [Required]
+        public int QuestionId { get; set; }
+        [JsonIgnore]
+        public Question Question { get; set; } = null!;
 
-    [Required]
-    public string ChosenAnswer { get; set; } = string.Empty;
+        // Key cua option user chon: "A", "B", "C", "D"...
+        // Khop voi QuestionOption.Key de biet chon dap an nao
+        [Required]
+        [MaxLength(5)]
+        public string ChosenOptionKey { get; set; } = string.Empty;
 
-    public bool IsCorrect { get; set; }
+        public bool IsCorrect { get; set; }
 
-    public DateTime AnswerTime { get; set; } // Thời điểm trả lời
+        public DateTime AnsweredAt { get; set; } = DateTime.UtcNow;
 
-    // Navigation
-    [JsonIgnore] public Room Room { get; set; } = null!;
-    [JsonIgnore] public User User { get; set; } = null!;
-    [JsonIgnore] public Question Question { get; set; } = null!;
+        // So giay tu luc cau hoi hien ra den luc user chon - dung tinh bonus diem nhanh
+        public int TimeSpent { get; set; } = 0;
+    }
 }
