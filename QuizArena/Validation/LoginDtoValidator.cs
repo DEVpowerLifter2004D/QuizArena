@@ -1,5 +1,6 @@
-﻿using QuizArena.Dtos;
-using FluentValidation;
+﻿using FluentValidation;
+using QuizArena.Dtos;
+using QuizArena.DTOs;
 namespace QuizArena.Validation
 {
     public class LoginDtoValidator :  AbstractValidator<LoginDto>

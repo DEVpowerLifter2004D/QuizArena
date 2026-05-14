@@ -46,7 +46,7 @@ namespace QuizArena.Controllers
             {
                 return Unauthorized(new { error = ex.Message });
             }
-            return StatusCode(500, new { error = "An unexpected error occurred. Please try again later." });
+            return StatusCode(500, new { error = ex.Message });
         }
 
         protected virtual ActionResult DefaultErrorHandler(Exception ex, HttpContext context) // Thêm overload cho IActionResult
@@ -64,7 +64,7 @@ namespace QuizArena.Controllers
             {
                 return Unauthorized(new { error = ex.Message });
             }
-            return StatusCode(500, new { error = "An unexpected error occurred. Please try again later." });
+            return StatusCode(500, new { error = ex.Message });
         }
     }
 }

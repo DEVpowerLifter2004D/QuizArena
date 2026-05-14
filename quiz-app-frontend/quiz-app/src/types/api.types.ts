@@ -1,16 +1,13 @@
 export interface ApiResponse<T> {
-  data: T
-  message: string
-  success: boolean
+  data?: T;
+  message?: string;
+  errors?: string[];
 }
 
 export interface PaginatedResponse<T> {
-  items: T[]
-  total: number
-  page: number
-  pageSize: number
+  items: T[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
-
-export type AsyncStatus = 'idle' | 'loading' | 'succeeded' | 'failed'
-
-export type Nullable<T> = T | null

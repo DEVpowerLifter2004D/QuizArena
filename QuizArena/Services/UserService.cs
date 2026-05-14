@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿// Services/UserService.cs
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using QuizArena.Dtos;
@@ -27,39 +28,94 @@ namespace QuizArena.Services
             _emailService = emailService;
         }
 
+        // ── BƯỚC 1: Gửi mã xác thực email trước khi đăng ký ─────────
+        public async Task SendVerificationCodeAsync(SendVerificationDto dto)
+        {
+            // Không tiết lộ email đã tồn tại hay chưa (bảo mật)
+            // Vẫn gửi mail bình thường, nhưng nếu đã tồn tại thì báo lỗi rõ
+            if (await _userRepository.ExistsByEmailAsync(dto.Email))
+                throw new Exception("Email is already registered. Please use a different email or login.");
+
+            // Hủy tất cả mã cũ chưa dùng của email này
+            await _userRepository.InvalidateVerificationCodesAsync(dto.Email);
+
+            var code = GenerateSixDigitCode();
+
+            await _userRepository.AddVerificationCodeAsync(new EmailVerification
+            {
+                Email = dto.Email,
+                Code = code,
+                ExpiryDate = DateTime.UtcNow.AddMinutes(10),
+                IsUsed = false
+            });
+
+            await _emailService.SendEmailAsync(
+                dto.Email,
+                "QuizArena - Email Verification Code",
+                $@"<h2>Verify Your Email</h2>
+                   <p>Your verification code is:</p>
+                   <h1 style='letter-spacing:8px;color:#4F46E5;'>{code}</h1>
+                   <p>This code expires in <strong>10 minutes</strong>.</p>
+                   <p>If you did not request this, please ignore this email.</p>"
+            );
+        }
+
+        // ── BƯỚC 2: Đăng ký (kèm mã xác thực) ───────────────────────
         public async Task<UserDto> RegisterAsync(RegisterDto dto)
         {
+            // Validation email
             if (await _userRepository.ExistsByEmailAsync(dto.Email))
-                throw new Exception("Email already in use");
+                throw new Exception("Email is already registered.");
+
+            // Validation username
+            if (await _userRepository.ExistsByUsernameAsync(dto.Username))
+                throw new Exception("Username is already taken. Please choose another.");
+
+            // Xác thực mã OTP
+            var verification = await _userRepository.GetVerificationCodeAsync(dto.Email, dto.VerificationCode);
+            if (verification == null)
+                throw new Exception("Invalid or expired verification code. Please request a new one.");
+
+            // Đánh dấu mã đã dùng
+            verification.IsUsed = true;
+            await _userRepository.InvalidateVerificationCodesAsync(dto.Email);
 
             var user = _mapper.Map<User>(dto);
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
-            // Role mac dinh la "User", khong can set rieng
+            user.Role = "User";
+
             await _userRepository.AddAsync(user);
             return _mapper.Map<UserDto>(user);
         }
 
-        public async Task<UserDto> GetByEmailAsync(string email)
-            => _mapper.Map<UserDto>(await _userRepository.GetByEmailAsync(email));
-
+        // ── LOGIN ─────────────────────────────────────────────────────
         public async Task<(UserDto User, string Token)> LoginAsync(LoginDto dto)
         {
+            if (string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.Password))
+                throw new Exception("Username and password are required.");
+
             var user = await _userRepository.GetByUsernameAsync(dto.Username);
+
+            // Dùng thông báo chung để tránh lộ thông tin
             if (user == null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
-                throw new Exception("Invalid username or password");
+                throw new Exception("Invalid username or password.");
 
             if (user.IsBanned)
-                throw new Exception("Tai khoan bi khoa. Lien he admin de biet them chi tiet.");
+                throw new Exception("Your account has been suspended. Please contact support.");
 
             return (_mapper.Map<UserDto>(user), GenerateJwtToken(user));
         }
 
+        // ── FORGOT PASSWORD: gửi link reset qua email ─────────────────
         public async Task ForgotPasswordAsync(ForgotPasswordDto dto)
         {
-            var user = await _userRepository.GetByEmailAsync(dto.Email)
-                ?? throw new Exception("User not found");
+            var user = await _userRepository.GetByEmailAsync(dto.Email);
 
-            var token = Guid.NewGuid().ToString();
+            // Không tiết lộ email có tồn tại hay không (security best practice)
+            // Vẫn trả về success dù email không tồn tại
+            if (user == null) return;
+
+            var token = Guid.NewGuid().ToString("N"); // 32 ký tự, không có dấu gạch
             await _userRepository.AddResetTokenAsync(new PasswordResetToken
             {
                 UserId = user.Id,
@@ -68,23 +124,32 @@ namespace QuizArena.Services
                 IsUsed = false
             });
 
-            var frontendUrl = _configuration["FrontendUrl"] ?? "http://localhost:3000";
+            var frontendUrl = _configuration["FrontendUrl"] ?? "http://localhost:5173";
             var resetLink = $"{frontendUrl}/reset-password?token={token}";
-            await _emailService.SendEmailAsync(user.Email, "Quiz Arena Password Reset",
-                $"<h2>Reset Your Password</h2><p>Click <a href=\"{resetLink}\">here</a> to reset. Link expires in 1 hour.</p>");
+            await _emailService.SendEmailAsync(
+                user.Email,
+                "QuizArena - Reset Your Password",
+                $@"<h2>Password Reset Request</h2>
+                   <p>Hello <strong>{user.Username}</strong>,</p>
+                   <p>We received a request to reset your password.</p>
+                   <p><a href='{resetLink}' style='background:#4F46E5;color:white;padding:12px 24px;
+                      text-decoration:none;border-radius:6px;display:inline-block;'>
+                      Reset Password</a></p>
+                   <p>This link expires in <strong>1 hour</strong>.</p>
+                   <p>If you did not request this, please ignore this email.</p>"
+            );
         }
 
-        public async Task ResetPasswordAsync(ResetPasswordDto dto)
+        // ── RESET PASSWORD qua token từ email (forgot flow) ───────────
+        public async Task ResetPasswordWithTokenAsync(ForgotPasswordResetDto dto)
         {
             var resetToken = await _userRepository.GetResetTokenAsync(dto.Token);
-            if (resetToken == null || resetToken.IsUsed || resetToken.ExpiryDate < DateTime.UtcNow)
-                throw new Exception("Invalid or expired reset token");
+            if (resetToken == null)
+                throw new Exception("Invalid or expired reset link. Please request a new one.");
 
-            var user = await _userRepository.GetByIdAsync(resetToken.UserId)
-                ?? throw new Exception("User not found");
-
-            if (dto.NewPassword != dto.ConfirmNewPassword)
-                throw new Exception("Passwords do not match");
+            var user = await _userRepository.GetByIdAsync(resetToken.UserId);
+            if (user == null)
+                throw new Exception("User not found.");
 
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
             resetToken.IsUsed = true;
@@ -93,19 +158,41 @@ namespace QuizArena.Services
             await _userRepository.UpdateResetTokenAsync(resetToken);
         }
 
+        // ── RESET PASSWORD khi biết pass cũ (change password flow) ───
+        public async Task ResetPasswordAsync(ResetPasswordDto dto)
+        {
+            var user = await _userRepository.GetByEmailAsync(dto.Email);
+            if (user == null)
+                throw new Exception("No account found with this email.");
+
+            // Bắt buộc xác thực password cũ
+            if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
+                throw new Exception("Current password is incorrect.");
+
+            // Không cho đặt lại pass giống pass cũ
+            if (BCrypt.Net.BCrypt.Verify(dto.NewPassword, user.PasswordHash))
+                throw new Exception("New password must be different from your current password.");
+
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+            await _userRepository.UpdateAsync(user);
+        }
+
+        // ── VALIDATE TOKEN ─────────────────────────────────────────────
         public async Task<bool> ValidateResetTokenAsync(string token)
         {
             var resetToken = await _userRepository.GetResetTokenAsync(token);
             return resetToken != null && !resetToken.IsUsed && resetToken.ExpiryDate >= DateTime.UtcNow;
         }
 
+        // ── PROFILE & HISTORY ──────────────────────────────────────────
+        public async Task<UserDto> GetByEmailAsync(string email)
+            => _mapper.Map<UserDto>(await _userRepository.GetByEmailAsync(email));
+
         public async Task<UserProfileDto> GetUserProfileAsync(int userId)
         {
             var user = await _userRepository.GetByIdAsync(userId)
-                ?? throw new Exception("User not found");
+                ?? throw new Exception("User not found.");
 
-            // Bo ScoreTotal - model moi khong co
-            // Rank tinh theo MatchesPlayed/Wins neu can, hoac bo han neu khong co leaderboard
             return new UserProfileDto
             {
                 Id = user.Id,
@@ -120,13 +207,21 @@ namespace QuizArena.Services
 
         public async Task<List<GameHistoryDto>> GetGameHistoryAsync(int userId, int page, int size)
         {
+            if (page < 1) page = 1;
+            if (size < 1 || size > 100) size = 10;
+
             var query = await _userRepository.GetGameHistoryQueryAsync(userId);
             var results = await query
                 .Skip((page - 1) * size)
                 .Take(size)
                 .ToListAsync();
+
             return _mapper.Map<List<GameHistoryDto>>(results);
         }
+
+        // ── HELPERS ────────────────────────────────────────────────────
+        private static string GenerateSixDigitCode()
+            => Random.Shared.Next(100000, 999999).ToString();
 
         private string GenerateJwtToken(User user)
         {
@@ -135,7 +230,7 @@ namespace QuizArena.Services
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Name, user.Username),
                 new Claim(ClaimTypes.Email, user.Email),
-                new Claim(ClaimTypes.Role, user.Role)  // them Role vao JWT
+                new Claim(ClaimTypes.Role, user.Role)
             };
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));

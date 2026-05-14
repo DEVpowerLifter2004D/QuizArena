@@ -1,11 +1,10 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿// Controllers/UserController.cs
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using QuizArena.Dtos;
-using QuizArena.Interfaces;
-using QuizArena.Services;
-using QuizArena.Controllers;
-using System.Threading.Tasks;
 using QuizArena.DTOs;
 using QuizArena.Exceptions;
+using QuizArena.Interfaces;
 using System.Security.Claims;
 
 namespace QuizArena.Controllers
@@ -23,8 +22,23 @@ namespace QuizArena.Controllers
             _configuration = configuration;
         }
 
+        // ── BƯỚC 1: Gửi mã xác thực email ────────────────────────────
+        [HttpPost("send-verification")]
+        public async Task<ActionResult<ResponseDto>> SendVerification([FromBody] SendVerificationDto dto)
+        {
+            return await HandleActionWithErrorLoggingAsync<ResponseDto>(async () =>
+            {
+                await _userService.SendVerificationCodeAsync(dto);
+                return Ok(new ResponseDto
+                {
+                    Message = "Verification code sent. Please check your email (valid for 10 minutes)."
+                });
+            });
+        }
+
+        // ── BƯỚC 2: Đăng ký (kèm mã OTP) ─────────────────────────────
         [HttpPost("register")]
-        public async Task<ActionResult<UserDto>> Register(RegisterDto registerDto)
+        public async Task<ActionResult<UserDto>> Register([FromBody] RegisterDto registerDto)
         {
             return await HandleActionWithErrorLoggingAsync<UserDto>(async () =>
             {
@@ -33,60 +47,64 @@ namespace QuizArena.Controllers
             });
         }
 
+        // ── LOGIN ──────────────────────────────────────────────────────
         [HttpPost("login")]
-        public async Task<ActionResult<LoginResponseDto>> Login(LoginDto loginDto)
+        public async Task<ActionResult<LoginResponseDto>> Login([FromBody] LoginDto loginDto)
         {
             return await HandleActionWithErrorLoggingAsync<LoginResponseDto>(async () =>
             {
                 var (userDto, token) = await _userService.LoginAsync(loginDto);
 
+                // Nạp Token vào HttpOnly Cookie
+                var cookieOptions = new CookieOptions
+                {
+                    HttpOnly = true,        // Chặn JavaScript đọc token (chống XSS)
+                    Secure = true,          // Chỉ gửi qua HTTPS
+                    SameSite = SameSiteMode.None, // Quan trọng để gọi API từ localhost:5173
+                    Expires = DateTime.UtcNow.AddDays(7)
+                };
 
-                //var result = await _userService.LoginAsync(loginDto);
-                //var userDto = result.User;                                 =>>>   gi?i thích cho cú pháp tuple var()
-                //var token = result.Token;
+                Response.Cookies.Append("QuizArena.AuthToken", token, cookieOptions);
 
+                // Chỉ trả về thông tin User, KHÔNG trả về token trong Body nữa
                 return Ok(new LoginResponseDto { User = userDto, Token = token });
             });
         }
 
+        // Thêm Endpoint Logout để xóa Cookie
+        [HttpPost("logout")]
+        public IActionResult Logout()
+        {
+            Response.Cookies.Delete("QuizArena.AuthToken");
+            return Ok(new { message = "Logged out successfully" });
+        }
 
-
+        // ── FORGOT PASSWORD ────────────────────────────────────────────
         [HttpPost("forgot-password")]
-        public async Task<ActionResult<ResponseDto>> ForgotPassword(ForgotPasswordDto forgotPasswordDto)
+        public async Task<ActionResult<ResponseDto>> ForgotPassword([FromBody] ForgotPasswordDto forgotPasswordDto)
         {
             return await HandleActionWithErrorLoggingAsync<ResponseDto>(async () =>
             {
                 await _userService.ForgotPasswordAsync(forgotPasswordDto);
-                return Ok(new ResponseDto { Message = "Password reset link sent to your email" });
+                return Ok(new ResponseDto
+                {
+                    Message = "If this email is registered, a password reset link has been sent."
+                });
             });
         }
 
-        [HttpPost("reset-password")]
-        public async Task<ActionResult<ResponseDto>> ResetPassword(ResetPasswordDto resetPasswordDto)
-        {
-            return await HandleActionWithErrorLoggingAsync<ResponseDto>(async () =>
-            {
-                await _userService.ResetPasswordAsync(resetPasswordDto);
-                return Ok(new ResponseDto { Message = "Password reset successfully" });
-            });
-        }
-
-
+        // ── REDIRECT: click link trong email → redirect về frontend ───
         [HttpGet("reset-password")]
         public async Task<IActionResult> GetResetPassword([FromQuery] string token)
         {
             try
             {
                 if (string.IsNullOrEmpty(token))
-                {
-                    return BadRequest(new { error = "Token is required" });
-                }
+                    return BadRequest(new { error = "Token is required." });
 
                 var isValid = await _userService.ValidateResetTokenAsync(token);
                 if (!isValid)
-                {
-                    return BadRequest(new { error = "Invalid or expired token" });
-                }
+                    return BadRequest(new { error = "This reset link is invalid or has expired." });
 
                 var frontendUrl = _configuration["FrontendUrl"] ?? "http://localhost:5173";
                 return Redirect($"{frontendUrl}/reset-password?token={token}");
@@ -94,44 +112,67 @@ namespace QuizArena.Controllers
             catch (Exception ex)
             {
                 Serilog.Log.Error(ex, "Error in GetResetPassword: {Token}", token);
-                return StatusCode(500, new { error = "Internal server error" });
+                return StatusCode(500, new { error = "Internal server error." });
             }
         }
 
+        // ── RESET PASSWORD qua token từ email (forgot flow) ───────────
+        [HttpPost("reset-password-token")]
+        public async Task<ActionResult<ResponseDto>> ResetPasswordWithToken([FromBody] ForgotPasswordResetDto dto)
+        {
+            return await HandleActionWithErrorLoggingAsync<ResponseDto>(async () =>
+            {
+                await _userService.ResetPasswordWithTokenAsync(dto);
+                return Ok(new ResponseDto { Message = "Password has been reset successfully. You can now login." });
+            });
+        }
 
+        // ── RESET PASSWORD khi biết pass cũ ──────────────────────────
+        [HttpPost("reset-password")]
+        public async Task<ActionResult<ResponseDto>> ResetPassword([FromBody] ResetPasswordDto resetPasswordDto)
+        {
+            return await HandleActionWithErrorLoggingAsync<ResponseDto>(async () =>
+            {
+                await _userService.ResetPasswordAsync(resetPasswordDto);
+                return Ok(new ResponseDto { Message = "Password changed successfully." });
+            });
+        }
+
+        // ── PROFILE (yêu cầu đăng nhập) ───────────────────────────────
         [HttpGet("me/profile")]
+        [Authorize]
         public async Task<ActionResult<UserProfileDto>> GetProfile()
         {
-            var userId = GetCurrentUserId(); // Đảm bảo hàm này return int 9
-            var profile = await _userService.GetUserProfileAsync(userId);
-
-            // Debug log backend
-            Console.WriteLine($"GetProfile called for userId: {userId}");
-
-            if (profile == null)
+            return await HandleActionWithErrorLoggingAsync<UserProfileDto>(async () =>
             {
-                return NotFound("User profile not found");
-            }
-
-            return Ok(profile);
+                var userId = GetCurrentUserId();
+                var profile = await _userService.GetUserProfileAsync(userId);
+                return Ok(profile);
+            });
         }
 
+        // ── HISTORY (yêu cầu đăng nhập) ───────────────────────────────
         [HttpGet("me/history")]
-        public async Task<ActionResult<List<GameHistoryDto>>> GetHistory([FromQuery] int page = 1, [FromQuery] int size = 10)
+        [Authorize]
+        public async Task<ActionResult<List<GameHistoryDto>>> GetHistory(
+            [FromQuery] int page = 1,
+            [FromQuery] int size = 10)
         {
-            var userId = GetCurrentUserId();
-            var history = await _userService.GetGameHistoryAsync(userId, page, size);
-            return Ok(history);
+            return await HandleActionWithErrorLoggingAsync<List<GameHistoryDto>>(async () =>
+            {
+                var userId = GetCurrentUserId();
+                var history = await _userService.GetGameHistoryAsync(userId, page, size);
+                return Ok(history);
+            });
         }
+
+        // ── HELPER ────────────────────────────────────────────────────
         private int GetCurrentUserId()
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
-            {
                 throw new UnauthorizedException("Invalid user token.");
-            }
             return userId;
         }
-
     }
 }

@@ -1,55 +1,84 @@
-import React from 'react'
-import type { Room } from '@/features/room/types/room.types'
-import { Button } from '@/components/common'
-import { formatRelativeTime } from '@/utils/formatDate'
-import styles from './RoomCard.module.css'
+import type { RoomDto } from '../../../api/roomApi';
 
-interface RoomCardProps {
-  room: Room
-  onJoin: (code: string) => void
-  joining?: boolean
+const difficultyStyle: Record<string, string> = {
+  Hard:   'room-badge--hard',
+  Medium: 'room-badge--medium',
+  Easy:   'room-badge--easy',
+  Expert: 'room-badge--expert',
+};
+
+interface Props {
+  room: RoomDto;
+  onJoin: (roomCode: string) => void;
 }
 
-const statusColors: Record<Room['status'], string> = {
-  waiting: 'var(--accent)',
-  in_progress: 'var(--warning)',
-  finished: 'var(--text-muted)',
-}
+export default function RoomCard({ room, onJoin }: Props) {
+  const playerCount = room.players?.length ?? 0;
+  const isFull = playerCount >= room.maxPlayers;
+  const isPlaying = room.status === 'Playing';
+  const difficulty = room.quizSet?.difficultyLabel ?? 'Medium';
+  const category = room.quizSet?.category?.name ?? 'General';
 
-const statusLabel: Record<Room['status'], string> = {
-  waiting: 'Waiting',
-  in_progress: 'In Progress',
-  finished: 'Finished',
-}
+  return (
+    <div className={`room-card ${isFull || isPlaying ? 'room-card--disabled' : ''}`}>
+      <div className="room-card-glow" />
 
-export const RoomCard: React.FC<RoomCardProps> = ({ room, onJoin, joining }) => (
-  <div className={styles.card}>
-    <div className={styles.header}>
-      <span className={styles.code}>{room.code}</span>
-      <span className={styles.status} style={{ color: statusColors[room.status] }}>
-        <span className={styles.dot} style={{ background: statusColors[room.status] }} />
-        {statusLabel[room.status]}
-      </span>
+      {/* Top row */}
+      <div className="room-card-top">
+        <span className="room-category-badge">{category}</span>
+        <span className="room-player-count">
+          <span className="material-symbols-outlined" style={{ fontSize: 15 }}>group</span>
+          {playerCount}/{room.maxPlayers}
+        </span>
+      </div>
+
+      {/* Title */}
+      <h3 className="room-card-title">{room.title}</h3>
+
+      {/* Meta */}
+      <div className="room-card-meta">
+        <span className="room-meta-item">
+          <span className="material-symbols-outlined" style={{ fontSize: 14 }}>quiz</span>
+          {room.questionCount}Q
+        </span>
+        <span className="room-meta-item">
+          <span className="material-symbols-outlined" style={{ fontSize: 14 }}>timer</span>
+          {room.timePerQuestion}s
+        </span>
+        {!room.isPublic && (
+          <span className="room-meta-item">
+            <span className="material-symbols-outlined" style={{ fontSize: 14 }}>lock</span>
+            Private
+          </span>
+        )}
+      </div>
+
+      {/* Bottom row */}
+      <div className="room-card-bottom">
+        <div className="room-card-status">
+          {isPlaying ? (
+            <span className="room-status room-status--playing">
+              <span className="material-symbols-outlined" style={{ fontSize: 13 }}>play_arrow</span>
+              In Progress
+            </span>
+          ) : (
+            <span className="room-status room-status--waiting">
+              <span className="material-symbols-outlined" style={{ fontSize: 13 }}>schedule</span>
+              Waiting
+            </span>
+          )}
+          <span className={`room-difficulty ${difficultyStyle[difficulty] ?? 'room-badge--medium'}`}>
+            {difficulty}
+          </span>
+        </div>
+        <button
+          className="room-join-btn"
+          disabled={isFull || isPlaying}
+          onClick={() => onJoin(room.roomCode)}
+        >
+          {isFull ? 'Full' : isPlaying ? 'Started' : 'Join'}
+        </button>
+      </div>
     </div>
-
-    <h3 className={styles.name}>{room.name}</h3>
-
-    <div className={styles.meta}>
-      <span>
-        {room.participants.length}/{room.maxParticipants} players
-      </span>
-      <span>{formatRelativeTime(room.createdAt)}</span>
-    </div>
-
-    <Button
-      variant="secondary"
-      size="sm"
-      fullWidth
-      onClick={() => onJoin(room.code)}
-      loading={joining}
-      disabled={room.status !== 'waiting' || room.participants.length >= room.maxParticipants}
-    >
-      {room.status === 'waiting' ? 'Join Room' : 'View'}
-    </Button>
-  </div>
-)
+  );
+}

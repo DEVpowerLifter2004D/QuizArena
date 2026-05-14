@@ -1,11 +1,15 @@
-import React from 'react'
-import { BrowserRouter } from 'react-router-dom'
-import { AppRouter } from '@/router/AppRouter'
+import React from 'react';
+import { BrowserRouter } from 'react-router-dom';
+import { Provider } from 'react-redux';
+import { store } from './store';
+import AppRouter from './router/AppRouter';
 
 const App: React.FC = () => (
-  <BrowserRouter>
-    <AppRouter />
-  </BrowserRouter>
-)
+  <Provider store={store}>
+    <BrowserRouter>
+      <AppRouter />
+    </BrowserRouter>
+  </Provider>
+);
 
-export default App
+export default App;

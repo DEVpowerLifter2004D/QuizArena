@@ -1,15 +1,15 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿// DTOs/Auth/LoginDto.cs
+using System.ComponentModel.DataAnnotations;
 
-namespace QuizArena.Dtos
+namespace QuizArena.DTOs
 {
     public class LoginDto
     {
-        [Required]
+        [Required(ErrorMessage = "Username is required")]
         [MaxLength(50)]
         public string Username { get; set; } = string.Empty;
 
-        [Required]
-        [MinLength(6)]
+        [Required(ErrorMessage = "Password is required")]
         public string Password { get; set; } = string.Empty;
     }
 }

@@ -1,29 +1,55 @@
-import axiosClient from './axiosClient'
-import type { LoginPayload, RegisterPayload, TokenResponse, AuthUser } from '@/features/auth/types/auth.types'
-import type { ApiResponse } from '@/types/api.types'
+import axiosClient from './axiosClient';
+import type { ApiResponse } from '../types/api.types';
+
+export interface LoginPayload {
+  username: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  user: {
+    id: number;
+    username: string;
+    email: string;
+    role: string;
+    avatarUrl?: string;
+  };
+  token: string;
+}
 
 export const authApi = {
-  login: async (payload: LoginPayload): Promise<ApiResponse<{ user: AuthUser; tokens: TokenResponse }>> => {
-    const { data } = await axiosClient.post('/auth/login', payload)
-    return data
+  login: async (payload: LoginPayload): Promise<ApiResponse<LoginResponse>> => {
+    const { data } = await axiosClient.post('/User/login', payload);
+    return data;
   },
 
-  register: async (payload: RegisterPayload): Promise<ApiResponse<{ user: AuthUser; tokens: TokenResponse }>> => {
-    const { data } = await axiosClient.post('/auth/register', payload)
-    return data
+  sendVerification: async (email: string): Promise<ApiResponse<{ message: string }>> => {
+    const { data } = await axiosClient.post('/User/send-verification', { email });
+    return data;
   },
 
-  logout: async (): Promise<void> => {
-    await axiosClient.post('/auth/logout')
+  register: async (payload: {
+    username: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+    verificationCode: string;
+  }): Promise<ApiResponse<{ id: number; username: string; email: string }>> => {
+    const { data } = await axiosClient.post('/User/register', payload);
+    return data;
   },
 
-  refresh: async (refreshToken: string): Promise<ApiResponse<TokenResponse>> => {
-    const { data } = await axiosClient.post('/auth/refresh', { refreshToken })
-    return data
+  forgotPassword: async (email: string): Promise<ApiResponse<{ message: string }>> => {
+    const { data } = await axiosClient.post('/User/forgot-password', { email });
+    return data;
   },
 
-  getMe: async (): Promise<ApiResponse<AuthUser>> => {
-    const { data } = await axiosClient.get('/auth/me')
-    return data
+  resetPasswordWithToken: async (payload: {
+    token: string;
+    newPassword: string;
+    confirmNewPassword: string;
+  }): Promise<ApiResponse<{ message: string }>> => {
+    const { data } = await axiosClient.post('/User/reset-password-token', payload);
+    return data;
   },
-}
+};

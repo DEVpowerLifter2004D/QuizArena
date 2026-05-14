@@ -1,7 +1,7 @@
 import React from 'react'
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
-import { useAuth } from '@/hooks/useAuth'
-import styles from './AppLayout.module.css'
+import { useAuth } from '../../hooks/useAuth'
+import styles from '../layout/AppLayout.module.css'
 
 export const AppLayout: React.FC = () => {
   const { user, logout } = useAuth()

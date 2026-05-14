@@ -76,7 +76,7 @@ namespace QuizArena.Interfaces
                 .Include(r => r.Host)
                 .Include(r => r.QuizSet)
                 .Include(r => r.Players).ThenInclude(p => p.User)
-                .Where(r => r.Status == "Open" && r.IsPublic)
+                .Where(r => r.Status == "Waiting" && r.IsPublic)
                 .ToListAsync();
         }
 

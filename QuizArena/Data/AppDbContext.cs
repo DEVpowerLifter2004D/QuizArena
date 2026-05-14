@@ -8,6 +8,8 @@ namespace QuizArena.Data
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
         // DbSets - THÊM MỚI + GIỮ CŨ
+        public DbSet<EmailVerification> EmailVerifications { get; set; }
+
         public DbSet<User> Users { get; set; } = null!;
         public DbSet<Category> Categories { get; set; } = null!;
         public DbSet<Question> Questions { get; set; } = null!;

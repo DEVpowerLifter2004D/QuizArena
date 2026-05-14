@@ -109,6 +109,28 @@ namespace QuizArena
                         IssuerSigningKey = new SymmetricSecurityKey(
                             Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
                     };
+
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnMessageReceived = context =>
+                        {
+                            // Ưu tiên đọc token từ Cookie thay vì Header
+                            var token = context.Request.Cookies["QuizArena.AuthToken"];
+
+                            // Nếu không có trong Cookie (ví dụ gọi từ Postman) thì mới check Header hoặc SignalR token
+                            if (string.IsNullOrEmpty(token))
+                            {
+                                token = context.Request.Query["access_token"];
+                            }
+
+                            if (!string.IsNullOrEmpty(token))
+                            {
+                                context.Token = token;
+                            }
+                            return Task.CompletedTask;
+                        }
+                    };
+
                 })
                 .AddGoogle(options =>
                 {

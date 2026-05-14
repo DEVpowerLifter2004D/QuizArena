@@ -1,0 +1,1079 @@
+.root {
+  --c-green: var(--success, #5affa0);
+  --c-accent: #b4c5ff;
+  --c-danger: var(--danger, #ff5a5a);
+  --c-warning: var(--warning, #ffaa5a);
+  --c-surface: rgba(18, 18, 18, 0.76);
+  --c-surface-strong: rgba(20, 20, 22, 0.96);
+  --c-border: rgba(255, 255, 255, 0.09);
+  --c-border-hover: rgba(255, 255, 255, 0.22);
+  --c-text: var(--text-primary, #f0f0f8);
+  --c-muted: rgba(255, 255, 255, 0.46);
+  --c-card: rgba(255, 255, 255, 0.05);
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  font-family: 'Inter', var(--font-body, sans-serif);
+  color: var(--c-text);
+}
+
+.fullscreen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+}
+
+.loadingWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.loadingText {
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.errorBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 360px;
+  color: #fca5a5;
+  font-size: 14px;
+  text-align: center;
+}
+
+.errorBox small {
+  color: rgba(255, 255, 255, 0.36);
+  font-size: 12px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 0 16px;
+  flex-shrink: 0;
+}
+
+.leaveBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.leaveBtn:hover:not(:disabled) {
+  background: rgba(255, 90, 90, 0.1);
+  border-color: rgba(255, 90, 90, 0.28);
+  color: #fff;
+}
+
+.leaveBtn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.35);
+  outline-offset: 2px;
+}
+
+.leaveBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.leaveBtn :global(.material-symbols-outlined) {
+  font-size: 18px;
+}
+
+.roomCodeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(180, 197, 255, 0.18);
+  border-radius: 8px;
+  background: rgba(180, 197, 255, 0.08);
+  color: rgba(220, 226, 255, 0.78);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.leftCol,
+.rightCol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.leftCol {
+  gap: 16px;
+}
+
+.glassCard {
+  background: var(--c-surface);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.22);
+  padding: 20px;
+}
+
+.metaTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.badgePublic,
+.badgeCategory {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.badgePublic {
+  background: rgba(90, 255, 160, 0.12);
+  color: var(--c-green);
+  border: 1px solid rgba(90, 255, 160, 0.3);
+}
+
+.badgeCategory {
+  background: rgba(180, 197, 255, 0.12);
+  color: var(--c-accent);
+  border: 1px solid rgba(180, 197, 255, 0.28);
+}
+
+.roomTitle {
+  max-width: 720px;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.metaRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.playerCountWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--c-accent);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.playerCountText {
+  font-weight: 800;
+}
+
+.statusWaiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-green);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.statusDot {
+  width: 7px;
+  height: 7px;
+  background: var(--c-green);
+  border-radius: 50%;
+  box-shadow: 0 0 14px rgba(90, 255, 160, 0.45);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.metaDivider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin-bottom: 20px;
+}
+
+.metaGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.metaItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.metaIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.metaIcon :global(.material-symbols-outlined) {
+  font-size: 20px;
+}
+
+.metaLabel {
+  margin-bottom: 2px;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.metaValue {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.difficultyValue {
+  color: var(--c-accent);
+}
+
+.playersCard {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.playersHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sectionLabel {
+  color: rgba(255, 255, 255, 0.46);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.readyCount {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border: 1px solid rgba(90, 255, 160, 0.22);
+  border-radius: 999px;
+  background: rgba(90, 255, 160, 0.1);
+  color: var(--c-green);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.playersGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+.playerCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.playerCard:hover {
+  border-color: var(--c-border-hover);
+  background: rgba(255, 255, 255, 0.065);
+}
+
+.playerCardReady {
+  background: rgba(90, 255, 160, 0.055);
+  border-color: rgba(90, 255, 160, 0.2);
+}
+
+.playerAvatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.playerAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.playerInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.playerName {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.playerName > :first-child {
+  min-width: 0;
+}
+
+.hostTag,
+.youTag {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.hostTag {
+  background: var(--c-green);
+  color: #062915;
+}
+
+.youTag {
+  background: rgba(180, 197, 255, 0.14);
+  color: var(--c-accent);
+}
+
+.playerActions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.playerStatusIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.kickBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 90, 90, 0.24);
+  border-radius: 8px;
+  background: rgba(255, 90, 90, 0.09);
+  color: #fca5a5;
+  opacity: 0.82;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s;
+}
+
+.playerCard:hover .kickBtn {
+  opacity: 1;
+}
+
+.kickBtn:hover:not(:disabled) {
+  background: rgba(255, 90, 90, 0.18);
+  border-color: rgba(255, 90, 90, 0.46);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.kickBtn:focus-visible {
+  outline: 2px solid rgba(255, 90, 90, 0.45);
+  outline-offset: 2px;
+}
+
+.kickBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.kickBtn :global(.material-symbols-outlined) {
+  font-size: 18px;
+}
+
+.emptySlot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+  grid-column: span 2;
+}
+
+.emptySlotText {
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.chatCard {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.chatHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
+  flex-shrink: 0;
+}
+
+.chatTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.connectedBadge,
+.disconnectedBadge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.connectedBadge {
+  color: var(--c-green);
+  background: rgba(90, 255, 160, 0.1);
+  border: 1px solid rgba(90, 255, 160, 0.2);
+}
+
+.disconnectedBadge {
+  color: var(--c-warning);
+  background: rgba(255, 170, 90, 0.13);
+  border: 1px solid rgba(255, 170, 90, 0.22);
+}
+
+.chatMessages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+.systemMsg {
+  display: flex;
+  justify-content: center;
+}
+
+.systemMsg span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  padding: 5px 12px;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.chatMsgRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 92%;
+  align-self: flex-start;
+}
+
+.chatMsgRowOwn {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.chatAvatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+}
+
+.chatAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatarInitial {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.chatMsg {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.chatMsgOwn {
+  align-items: flex-end;
+  background: rgba(90, 255, 160, 0.12);
+  border-color: rgba(90, 255, 160, 0.16);
+}
+
+.chatMsgUser {
+  color: var(--c-accent);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.chatMsgOwn .chatMsgUser {
+  color: var(--c-green);
+}
+
+.chatMsgText {
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.chatInput {
+  display: flex;
+  gap: 8px;
+  padding: 14px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
+  flex-shrink: 0;
+}
+
+.chatInputField {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 0 14px;
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.chatInputField::placeholder {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.chatInputField:focus {
+  background: rgba(0, 0, 0, 0.36);
+  border-color: rgba(180, 197, 255, 0.42);
+}
+
+.chatSendBtn {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  background: #fff;
+  color: #000;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.chatSendBtn:hover {
+  background: #e5e5e5;
+  transform: translateY(-1px);
+}
+
+.chatSendBtn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.35);
+  outline-offset: 2px;
+}
+
+.chatSendBtn :global(.material-symbols-outlined) {
+  font-size: 18px;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0 0;
+  flex-shrink: 0;
+}
+
+.footerLeft {
+  flex: 1;
+  min-width: 0;
+}
+
+.footerRight {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.waitingText {
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.actionError {
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.readyBtn,
+.startBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.readyBtn {
+  padding: 0 22px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.readyBtn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #fff;
+}
+
+.readyBtnActive {
+  background: rgba(90, 255, 160, 0.12);
+  border-color: rgba(90, 255, 160, 0.4);
+  color: var(--c-green);
+}
+
+.readyBtnActive:hover:not(:disabled) {
+  background: rgba(90, 255, 160, 0.18);
+}
+
+.readyBtn:disabled,
+.startBtn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+.readyBtn:focus-visible,
+.startBtn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.35);
+  outline-offset: 2px;
+}
+
+.readyBtn :global(.material-symbols-outlined),
+.startBtn :global(.material-symbols-outlined) {
+  font-size: 18px;
+}
+
+.startBtn {
+  padding: 0 30px;
+  background: var(--c-green);
+  color: #062915;
+  box-shadow: 0 0 22px rgba(90, 255, 160, 0.22);
+  text-transform: uppercase;
+}
+
+.startBtn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 0 28px rgba(90, 255, 160, 0.34);
+  transform: translateY(-1px);
+}
+
+.confirmOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.confirmDialog {
+  width: min(420px, 100%);
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: var(--c-surface-strong);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+  animation: fadeUp 0.22s ease both;
+}
+
+.confirmIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 90, 90, 0.26);
+  background: rgba(255, 90, 90, 0.12);
+  color: #fca5a5;
+}
+
+.confirmIcon :global(.material-symbols-outlined) {
+  font-size: 24px;
+}
+
+.confirmBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.confirmTitle {
+  color: #fff;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+.confirmText {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.confirmSecondaryBtn,
+.confirmDangerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  min-width: 108px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.2s;
+}
+
+.confirmSecondaryBtn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.76);
+}
+
+.confirmSecondaryBtn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+.confirmDangerBtn {
+  border: 1px solid rgba(255, 90, 90, 0.34);
+  background: rgba(255, 90, 90, 0.16);
+  color: #fff;
+}
+
+.confirmDangerBtn:hover:not(:disabled) {
+  background: rgba(255, 90, 90, 0.24);
+  border-color: rgba(255, 90, 90, 0.5);
+  transform: translateY(-1px);
+}
+
+.confirmSecondaryBtn:focus-visible,
+.confirmDangerBtn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.35);
+  outline-offset: 2px;
+}
+
+.confirmSecondaryBtn:disabled,
+.confirmDangerBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.spinner,
+.spinnerSm {
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid rgba(255, 255, 255, 0.1);
+  border-top-color: var(--c-green);
+}
+
+.spinnerSm {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(0, 0, 0, 0.22);
+  border-top-color: #062915;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.86);
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1024px) {
+  .root {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+
+  .content {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+
+  .leftCol,
+  .rightCol {
+    overflow: visible;
+  }
+
+  .chatCard {
+    min-height: 420px;
+  }
+
+  .footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    padding: 14px 0 0;
+    background: linear-gradient(to top, rgba(10, 10, 14, 0.94), rgba(10, 10, 14, 0.72), transparent);
+  }
+}
+
+@media (max-width: 720px) {
+  .header,
+  .metaTop,
+  .footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .roomCodeBadge,
+  .leaveBtn {
+    width: 100%;
+  }
+
+  .metaRight {
+    align-items: flex-start;
+  }
+
+  .metaGrid,
+  .playersGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .emptySlot {
+    grid-column: span 1;
+  }
+
+  .footerRight {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .readyBtn,
+  .startBtn {
+    flex: 1;
+    min-width: 150px;
+  }
+
+  .confirmActions {
+    flex-direction: column-reverse;
+  }
+
+  .confirmSecondaryBtn,
+  .confirmDangerBtn {
+    width: 100%;
+  }
+}

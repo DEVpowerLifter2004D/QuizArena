@@ -1,51 +1,27 @@
-import { useState, useCallback } from 'react'
-import { roomApi } from '@/api/roomApi'
-import { useRoomStore } from '@/store/roomStore'
-import type { CreateRoomPayload } from '@/features/room/types/room.types'
-import { getErrorMessage } from '@/utils/errorHandler'
+import { useState, useEffect, useCallback } from 'react';
+import { roomApi, type RoomDto } from '../../../api/roomApi';
 
 export function useRooms() {
-  const { rooms, status, error, setRooms, setStatus, setError } = useRoomStore()
-  const [joinLoading, setJoinLoading] = useState(false)
+  const [rooms, setRooms] = useState<RoomDto[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const fetchRooms = useCallback(async () => {
-    setStatus('loading')
+    setIsLoading(true);
+    setError('');
     try {
-      const res = await roomApi.getRooms()
-      setRooms(res.items)
-    } catch (err) {
-      setError(getErrorMessage(err))
+      const data = await roomApi.getOpenRooms();
+      setRooms(data);
+    } catch {
+      setError('Failed to load rooms.');
+    } finally {
+      setIsLoading(false);
     }
-  }, [setRooms, setStatus, setError])
+  }, []);
 
-  const createRoom = useCallback(
-    async (payload: CreateRoomPayload) => {
-      try {
-        const res = await roomApi.createRoom(payload)
-        return res.data
-      } catch (err) {
-        setError(getErrorMessage(err))
-        return null
-      }
-    },
-    [setError],
-  )
+  useEffect(() => {
+    fetchRooms();
+  }, [fetchRooms]);
 
-  const joinRoom = useCallback(
-    async (code: string) => {
-      setJoinLoading(true)
-      try {
-        const res = await roomApi.joinRoom(code)
-        return res.data
-      } catch (err) {
-        setError(getErrorMessage(err))
-        return null
-      } finally {
-        setJoinLoading(false)
-      }
-    },
-    [setError],
-  )
-
-  return { rooms, status, error, joinLoading, fetchRooms, createRoom, joinRoom }
+  return { rooms, isLoading, error, refetch: fetchRooms };
 }

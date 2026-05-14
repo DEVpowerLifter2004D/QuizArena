@@ -30,7 +30,61 @@ namespace QuizArena.Services
             _context = context;
             _hubContext = hubContext;
         }
+        public async Task<List<PlayerAnswerReviewDto>> GetMyAnswersAsync(int roomId, int userId)
+        {
+            var answers = await _context.PlayerAnswers
+                .Where(pa => pa.RoomId == roomId && pa.UserId == userId)
+                .Include(pa => pa.Question).ThenInclude(q => q.Options)
+                .OrderBy(pa => pa.AnsweredAt)
+                .ToListAsync();
 
+            return answers.Select(pa =>
+            {
+                var correctOption = pa.Question.Options.First(o => o.IsCorrect);
+                var chosenOption = pa.Question.Options.FirstOrDefault(o => o.Key == pa.ChosenOptionKey);
+
+                return new PlayerAnswerReviewDto
+                {
+                    QuestionId = pa.QuestionId,
+                    QuestionText = pa.Question.QuestionText,
+                    ExplanationText = pa.Question.ExplanationText,
+                    ChosenOptionKey = pa.ChosenOptionKey,
+                    ChosenOptionText = chosenOption?.Text ?? "—",
+                    CorrectOptionKey = correctOption.Key,
+                    CorrectOptionText = correctOption.Text,
+                    IsCorrect = pa.IsCorrect,
+                    TimeSpent = pa.TimeSpent,
+                    AllOptions = pa.Question.Options
+                        .OrderBy(o => o.DisplayOrder)
+                        .Select(o => new OptionForGameDto
+                        {
+                            Id = o.Id,
+                            Key = o.Key,
+                            Text = o.Text,
+                            DisplayOrder = o.DisplayOrder
+                        }).ToList()
+                };
+            }).ToList();
+        }
+        public async Task<List<GameResultDto>> GetResultsAsync(int roomId)
+        {
+            var results = await _context.Results
+                .Where(r => r.RoomId == roomId)
+                .Include(r => r.User)
+                .OrderBy(r => r.FinalRank)
+                .ToListAsync();
+
+            return results.Select(r => new GameResultDto
+            {
+                UserId = r.UserId,
+                Username = r.User.Username,
+                AvatarUrl = r.User.AvatarUrl,
+                TotalScore = r.TotalScore,
+                FinalRank = r.FinalRank,
+                AccuracyRate = r.AccuracyRate,
+                FinishedAt = r.FinishedAt
+            }).ToList();
+        }
         public async Task SubmitAnswerAsync(int roomId, int userId, PlayerAnswerDto answerDto)
         {
             var room = await _roomRepository.GetRoomByIdAsync(roomId);
@@ -78,16 +132,28 @@ namespace QuizArena.Services
                 await _context.SaveChangesAsync();
             }
 
-            var totalPlayers = await _context.RoomPlayers.CountAsync(rp => rp.RoomId == roomId);
-            var totalNeeded = room.QuestionCount * totalPlayers;
-            var totalSubmitted = await _context.PlayerAnswers.CountAsync(pa => pa.RoomId == roomId);
-
             var updatedRoom = await _roomRepository.GetRoomByIdAsync(roomId);
+
             await _hubContext.Clients.Group(updatedRoom.RoomCode)
                 .SendAsync("LeaderboardUpdated", _mapper.Map<RoomDto>(updatedRoom));
 
-            if (totalSubmitted >= totalNeeded)
-                await AutoFinishGameAsync(roomId);
+            var totalPlayers = await _context.RoomPlayers
+                .CountAsync(rp => rp.RoomId == roomId);
+
+            var answeredThisQuestion = await _context.PlayerAnswers
+                .CountAsync(pa =>
+                    pa.RoomId == roomId &&
+                    pa.QuestionId == answerDto.QuestionId);
+
+            if (answeredThisQuestion >= totalPlayers)
+            {
+                await _hubContext.Clients.Group(updatedRoom.RoomCode)
+                    .SendAsync("AllPlayersAnswered", new
+                    {
+                        questionId = answerDto.QuestionId,
+                        roomId = roomId
+                    });
+            }
         }
 
         private async Task AutoFinishGameAsync(int roomId)
@@ -338,28 +404,56 @@ namespace QuizArena.Services
         {
             var room = await _roomRepository.GetRoomByIdAsync(roomId)
                 ?? throw new NotFoundException(roomId.ToString(), "Room");
+
             var player = await _roomRepository.GetRoomPlayerAsync(roomId, playerId)
                 ?? throw new ValidException("Ban khong trong phong.");
+
+            var username = player.User?.Username ?? "Một người chơi";
+            var roomCode = room.RoomCode;
 
             await _roomRepository.RemovePlayerFromRoomAsync(roomId, playerId);
             await HandlePlayerLeaveAsync(roomId, playerId);
 
             var updatedRoom = await _roomRepository.GetRoomByIdAsync(roomId);
+
+            await _hubContext.Clients.Group(roomCode)
+                .SendAsync("PlayerLeft", username);
+
             if (updatedRoom.Status != "Closed")
-                await _hubContext.Clients.Group(updatedRoom.RoomCode)
+            {
+                await _hubContext.Clients.Group(roomCode)
                     .SendAsync("RoomUpdated", _mapper.Map<RoomDto>(updatedRoom));
+            }
 
             return _mapper.Map<RoomDto>(updatedRoom);
         }
-
-        public async Task<List<QuestionDto>> GetQuestionsForRoomAsync(int roomId)
+        public async Task<List<QuestionForGameDto>> GetQuestionsForRoomAsync(int roomId)
         {
             var room = await _roomRepository.GetRoomByIdAsync(roomId);
             var questions = await _context.Questions
                 .Where(q => q.QuizSetId == room.QuizSetId)
                 .Include(q => q.Options)
+                .OrderBy(q => q.Id)
                 .ToListAsync();
-            return _mapper.Map<List<QuestionDto>>(questions);
+
+            return questions.Select(q => new QuestionForGameDto
+            {
+                Id = q.Id,
+                QuestionText = q.QuestionText,
+                ImageUrl = q.ImageUrl,
+                Difficulty = q.Difficulty,
+                QuestionType = q.QuestionType,
+                Options = q.Options
+                    .OrderBy(o => o.DisplayOrder)
+                    .Select(o => new OptionForGameDto
+                    {
+                        Id = o.Id,
+                        Key = o.Key,
+                        Text = o.Text,
+                        DisplayOrder = o.DisplayOrder
+                        // IsCorrect bị ẩn hoàn toàn
+                    }).ToList()
+            }).ToList();
         }
 
         public async Task<RoomDto> GetRoomAsync(int roomId) =>

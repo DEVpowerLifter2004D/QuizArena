@@ -1,7 +1,10 @@
 ﻿// Hubs/GameHub.cs
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using QuizArena.Data;
 using QuizArena.DTOs;
+using QuizArena.Interfaces;
 using QuizArena.Repositories;
 using System.Security.Claims;
 
@@ -10,11 +13,70 @@ namespace QuizArena.Hubs
     [Authorize]
     public class GameHub : Hub
     {
-        private readonly UserRepository _userRepo;
+        private readonly IUserRepository _userRepo;
+        // Inject thêm AppDbContext
+        private readonly AppDbContext _context;
 
-        public GameHub(UserRepository userRepository)
+        public GameHub(IUserRepository userRepository, AppDbContext context)
         {
             _userRepo = userRepository;
+            _context = context;
+        }
+
+        // Host gọi khi muốn chuyển sang câu tiếp theo
+        public async Task NextQuestion(string roomCode, int questionIndex)
+        {
+            var userId = GetUserId();
+            if (userId == null) return;
+
+            var room = await _context.Rooms
+                .Include(r => r.QuizSet)
+                .FirstOrDefaultAsync(r => r.RoomCode == roomCode);
+
+            if (room == null || room.HostId != userId) return;
+
+            // Lấy câu hỏi theo index, ẩn IsCorrect
+            var questions = await _context.Questions
+                .Where(q => q.QuizSetId == room.QuizSetId)
+                .Include(q => q.Options)
+                .OrderBy(q => q.Id)
+                .ToListAsync();
+
+            if (questionIndex >= questions.Count)
+            {
+                // Hết câu → báo kết thúc
+                await Clients.Group(roomCode).SendAsync("AllQuestionsFinished");
+                return;
+            }
+
+            var q = questions[questionIndex];
+            var payload = new
+            {
+                questionIndex,
+                totalQuestions = questions.Count,
+                timePerQuestion = room.TimePerQuestion,
+                question = new
+                {
+                    id = q.Id,
+                    questionText = q.QuestionText,
+                    imageUrl = q.ImageUrl,
+                    questionType = q.QuestionType,
+                    options = q.Options.OrderBy(o => o.DisplayOrder).Select(o => new
+                    {
+                        id = o.Id,
+                        key = o.Key,
+                        text = o.Text,
+                        displayOrder = o.DisplayOrder
+                        // KHÔNG có isCorrect
+                    })
+                }
+            };
+
+            // Cập nhật CurrentQuestionIndex trong DB
+            room.CurrentQuestionIndex = questionIndex;
+            await _context.SaveChangesAsync();
+
+            await Clients.Group(roomCode).SendAsync("NextQuestion", payload);
         }
 
         public override async Task OnConnectedAsync()
@@ -52,8 +114,22 @@ namespace QuizArena.Hubs
 
         public async Task LeaveRoom(string roomCode)
         {
+            var userId = GetUserId();
+
+            if (userId == null)
+            {
+                Console.WriteLine("❌ LeaveRoom failed: No user identity");
+                return;
+            }
+
+            var username = await _userRepo.GetUsernameByIdAsync(userId.Value);
+
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, roomCode);
-            Console.WriteLine($"✅ User left room {roomCode}");
+
+            Console.WriteLine($"✅ {username} left room {roomCode}");
+
+            // Bắn realtime cho mọi người trong room
+            await Clients.Group(roomCode).SendAsync("PlayerLeft", username);
         }
 
         public async Task StartGame(string roomCode)

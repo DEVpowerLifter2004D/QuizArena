@@ -43,8 +43,9 @@
                 var room = await _roomService.StartGameAsync(roomId, userId);
                 return Ok(room);
             }
+        [AllowAnonymous]
 
-            [HttpGet("open")]
+        [HttpGet("open")]
             public async Task<ActionResult<List<RoomDto>>> GetOpenRooms()
             {
                 var rooms = await _roomService.GetOpenRoomsAsync();
@@ -94,9 +95,9 @@
             }
 
             [HttpGet("{roomId}/questions")]
-            public async Task<ActionResult<List<QuestionDto>>> GetQuestions(int roomId)
-            {
-                return await HandleActionWithErrorLoggingAsync<List<QuestionDto>>(async () =>
+        public async Task<ActionResult<List<QuestionForGameDto>>> GetQuestions(int roomId)
+        {
+            return await HandleActionWithErrorLoggingAsync<List<QuestionForGameDto>>(async () =>
                 {
                     var questions = await _roomService.GetQuestionsForRoomAsync(roomId);
                     return Ok(questions);
@@ -121,9 +122,17 @@
                 var room = await _roomService.UpdateRoomSettingsAsync(roomId, userId, dto);
                 return Ok(room);
             }
+        [HttpGet("{roomId}/results")]
+        public async Task<ActionResult<List<GameResultDto>>> GetResults(int roomId)
+        {
+            return await HandleActionWithErrorLoggingAsync<List<GameResultDto>>(async () =>
+            {
+                var results = await _roomService.GetResultsAsync(roomId);
+                return Ok(results);
+            });
+        }
 
-
-            [HttpPost("{roomId}/kick/{playerId}")]
+        [HttpPost("{roomId}/kick/{playerId}")]
             public async Task<IActionResult> KickPlayer(int roomId, int playerId)
             {
                 var hostId = GetCurrentUserId();
@@ -162,7 +171,16 @@
                 });
         
             }
-
-
+        [HttpGet("{roomId}/my-answers")]
+        public async Task<ActionResult<List<PlayerAnswerReviewDto>>> GetMyAnswers(int roomId)
+        {
+            return await HandleActionWithErrorLoggingAsync<List<PlayerAnswerReviewDto>>(async () =>
+            {
+                var userId = GetCurrentUserId();
+                var answers = await _roomService.GetMyAnswersAsync(roomId, userId);
+                return Ok(answers);
+            });
         }
+
+    }
     }
