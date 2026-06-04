@@ -86,6 +86,7 @@ namespace QuizArena.Controllers
                 throw new UnauthorizedException("Bạn không phải chủ sở hữu bộ quiz này.");
 
             questionDto.QuizSetId = id;
+            questionDto.CategoryId ??= quizSet.CategoryId;
             questionDto.UserId = userId;
 
             var createdQuestion = await _questionService.CreateQuestionAsync(questionDto);

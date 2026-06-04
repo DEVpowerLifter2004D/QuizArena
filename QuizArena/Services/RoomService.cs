@@ -307,6 +307,9 @@ namespace QuizArena.Services
             _context.PlayerAnswers.RemoveRange(
                 await _context.PlayerAnswers.Where(pa => pa.RoomId == roomId).ToListAsync());
 
+            _context.Results.RemoveRange(
+                await _context.Results.Where(r => r.RoomId == roomId).ToListAsync());
+
             await _roomRepository.UpdateRoomAsync(room);
             await _context.SaveChangesAsync();
 

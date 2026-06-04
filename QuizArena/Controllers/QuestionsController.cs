@@ -34,12 +34,12 @@ namespace QuizArena.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<List<QuestionDto>>> GetAllQuestions()
+        public async Task<ActionResult<PagedResult<QuestionDto>>> GetAllQuestions([FromQuery] QuestionQuery query)
         {
-            return await HandleActionWithErrorLoggingAsync<List<QuestionDto>>(async () =>
+            return await HandleActionWithErrorLoggingAsync<PagedResult<QuestionDto>>(async () =>
             {
-                var questions = await _questionService.GetAllQuestionsAsync();
-                return Ok(questions);
+                var result = await _questionService.GetQuestionsAsync(query);
+                return Ok(result);
             });
         }
 

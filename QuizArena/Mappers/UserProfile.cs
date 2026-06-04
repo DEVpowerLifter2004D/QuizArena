@@ -12,7 +12,22 @@ namespace QuizArena.Mappers
         {
             CreateMap<User, UserDto>();
             CreateMap<RegisterDto, User>().ReverseMap();
-            CreateMap<Question, QuestionDto>().ReverseMap();
+            CreateMap<QuestionOption, QuestionOptionDto>().ReverseMap();
+            CreateMap<Question, QuestionDto>()
+                .ForMember(dest => dest.UserId, opt => opt.MapFrom(src => src.CreatorId))
+                .ForMember(dest => dest.OptionA, opt => opt.MapFrom(src => src.Options.OrderBy(o => o.DisplayOrder).Select(o => o.Text).FirstOrDefault()))
+                .ForMember(dest => dest.OptionB, opt => opt.MapFrom(src => src.Options.OrderBy(o => o.DisplayOrder).Skip(1).Select(o => o.Text).FirstOrDefault()))
+                .ForMember(dest => dest.OptionC, opt => opt.MapFrom(src => src.Options.OrderBy(o => o.DisplayOrder).Skip(2).Select(o => o.Text).FirstOrDefault()))
+                .ForMember(dest => dest.OptionD, opt => opt.MapFrom(src => src.Options.OrderBy(o => o.DisplayOrder).Skip(3).Select(o => o.Text).FirstOrDefault()))
+                .ForMember(dest => dest.CorrectAnswer, opt => opt.MapFrom(src => src.Options.OrderBy(o => o.DisplayOrder).Where(o => o.IsCorrect).Select(o => o.Text).FirstOrDefault()));
+            CreateMap<QuestionDto, Question>()
+                .ForMember(dest => dest.CreatorId, opt => opt.MapFrom(src => src.UserId))
+                .ForMember(dest => dest.Creator, opt => opt.Ignore())
+                .ForMember(dest => dest.Category, opt => opt.Ignore())
+                .ForMember(dest => dest.QuizSet, opt => opt.Ignore())
+                .ForMember(dest => dest.PlayerAnswers, opt => opt.Ignore())
+                .ForMember(dest => dest.BookmarkedByUsers, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore());
             CreateMap<Category, CategoryDto>().ReverseMap();
 
             // 🔥 MAPPING CHO ROOM

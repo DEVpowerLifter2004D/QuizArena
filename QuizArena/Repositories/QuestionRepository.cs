@@ -1,8 +1,10 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using QuizArena.Data;
+using QuizArena.DTOs;
 using QuizArena.Exceptions;
 using QuizArena.Interfaces;
 using QuizArena.Models;
+using System.Linq.Expressions;
 
 namespace QuizArena.Repositories
 {
@@ -18,11 +20,44 @@ namespace QuizArena.Repositories
             return question;
         }
 
-        public async Task<List<Question>> GetAllQuestionsAsync()
-            => await _context.Questions
-                .Include(q => q.Options)   // Include Options thay vi CorrectAnswer cu
-                .Include(q => q.Category)
+        public async Task<PagedResult<Question>> GetQuestionsAsync(QuestionQuery query)
+        {
+            var q = _context.Questions
+                .Include(x => x.Options)
+                .Include(x => x.Category)
+                .AsQueryable();
+
+            if (query.CategoryId.HasValue)
+                q = q.Where(x => x.CategoryId == query.CategoryId.Value);
+
+            if (query.Difficulty.HasValue)
+                q = q.Where(x => x.Difficulty == query.Difficulty.Value);
+
+            if (!string.IsNullOrWhiteSpace(query.Keyword))
+                q = q.Where(x => x.QuestionText.Contains(query.Keyword));
+
+            var sortDir = query.SortDir?.ToLower() == "asc" ? "asc" : "desc";
+            q = sortDir switch
+            {
+                "asc"  => ApplySort(q, query.SortBy, true),
+                _      => ApplySort(q, query.SortBy, false),
+            };
+
+            var totalCount = await q.CountAsync();
+
+            var items = await q
+                .Skip((query.Page - 1) * query.PageSize)
+                .Take(query.PageSize)
                 .ToListAsync();
+
+            return new PagedResult<Question>
+            {
+                Items = items,
+                Page = query.Page,
+                PageSize = query.PageSize,
+                TotalCount = totalCount,
+            };
+        }
 
         public async Task<List<Question>> GetQuestionsByCategoryAsync(int categoryId)
             => await _context.Questions
@@ -72,7 +107,6 @@ namespace QuizArena.Repositories
                 .ToListAsync();
         }
 
-        // Doi tu GetRandomQuestionsByUserAsync (UserId) sang CreatorId
         public async Task<List<Question>> GetRandomQuestionsByCreatorAsync(int creatorId, int? categoryId, int count)
         {
             var query = _context.Questions
@@ -94,13 +128,18 @@ namespace QuizArena.Repositories
             return questions;
         }
 
-        // Overload cu - giu lai de tuong thich voi code khac dang goi
-        public async Task<List<Question>> GetRandomQuestionsAsync(int categoryId, int count)
-            => await _context.Questions
-                .Include(q => q.Options)
-                .Where(q => q.CategoryId == categoryId && q.IsApproved)
-                .OrderBy(r => Guid.NewGuid())
-                .Take(count)
-                .ToListAsync();
+        private static IQueryable<Question> ApplySort(IQueryable<Question> source, string sortBy, bool asc)
+        {
+            Expression<Func<Question, object>> keySelector = sortBy?.ToLower() switch
+            {
+                "questiontext"  => x => x.QuestionText,
+                "difficulty"    => x => x.Difficulty,
+                "questiontype"  => x => x.QuestionType,
+                "id"            => x => x.Id,
+                _               => x => x.CreatedAt,
+            };
+
+            return asc ? source.OrderBy(keySelector) : source.OrderByDescending(keySelector);
+        }
     }
 }

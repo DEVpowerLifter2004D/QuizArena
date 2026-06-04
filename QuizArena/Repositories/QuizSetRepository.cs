@@ -50,6 +50,8 @@ namespace QuizArena.Repositories
                 .Include(q => q.Category)
                 .Include(q => q.Questions)
                     .ThenInclude(q => q.Category)
+                .Include(q => q.Questions)
+                    .ThenInclude(q => q.Options)
                 .FirstOrDefaultAsync(q => q.Id == id);
         }
 
