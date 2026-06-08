@@ -21,7 +21,6 @@ export default function RegisterForm() {
   const [success, setSuccess] = useState('');
   const [countdown, setCountdown] = useState(0);
 
-  // ── Step 1: Gửi mã xác thực ──────────────────────────────
   const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
@@ -31,7 +30,6 @@ export default function RegisterForm() {
       await authApi.sendVerification(email.trim());
       setSuccess('Verification code sent! Please check your email.');
       setStep('form');
-      // Đếm ngược 60s để resend
       setCountdown(60);
       const timer = setInterval(() => {
         setCountdown((v) => {
@@ -40,21 +38,15 @@ export default function RegisterForm() {
         });
       }, 1000);
     } catch (err: any) {
-
-const data = err?.response?.data;
-
-setError(
-  data?.message ||
-  data?.error ||
-  (typeof data === 'string' ? data : 'Failed to send verification code.')
-);
-
+      const data = err?.response?.data;
+      setError(
+        data?.message || data?.error || (typeof data === 'string' ? data : 'Failed to send verification code.')
+      );
     } finally {
       setIsSending(false);
     }
   };
 
-  // ── Resend code ───────────────────────────────────────────
   const handleResend = async () => {
     if (countdown > 0 || isSending) return;
     setIsSending(true);
@@ -77,7 +69,6 @@ setError(
     }
   };
 
-  // ── Step 2: Đăng ký ───────────────────────────────────────
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -96,190 +87,178 @@ setError(
       });
       navigate('/login', { state: { registered: true } });
     } catch (err: any) {
-
-
-const data = err?.response?.data;
-
-setError(
-  data?.message ||
-  data?.error ||
-  (typeof data === 'string' ? data : 'Failed to register.')
-);
-
-
-} finally {
+      const data = err?.response?.data;
+      setError(
+        data?.message || data?.error || (typeof data === 'string' ? data : 'Failed to register.')
+      );
+    } finally {
       setIsLoading(false);
     }
   };
 
   return (
     <>
-      {/* Error */}
       {error && (
         <div className="auth-error">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
+          <span className="material-symbols-outlined text-[18px] text-[#fca5a5]">error</span>
           <span>{error}</span>
         </div>
       )}
-      {/* Success */}
       {success && (
         <div className="auth-success">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
-          </svg>
+          <span className="material-symbols-outlined text-[18px] text-[#deb7ff]">check_circle</span>
           <span>{success}</span>
         </div>
       )}
 
-      {/* ── STEP 1: Email ── */}
       {step === 'email' && (
-        <form onSubmit={handleSendCode} noValidate>
-          <div className="auth-field">
-            <label>Email address</label>
-            <div className="auth-input-wrap">
+        <form className="space-y-5" onSubmit={handleSendCode} noValidate>
+          <div className="space-y-2">
+            <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Email Address</label>
+            <div className="relative group">
+              <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors text-[20px]">alternate_email</span>
               <input
                 type="email"
-                placeholder="you@example.com"
+                placeholder="challenger@arena.com"
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setError(''); }}
                 autoFocus
                 disabled={isSending}
+                className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-4 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md placeholder:opacity-20 transition-all disabled:opacity-50"
               />
             </div>
           </div>
 
           <button
             type="submit"
-            className="auth-btn-primary"
             disabled={isSending || !email.trim()}
+            className="w-full bg-primary-container text-on-primary-container py-4 rounded-lg font-headline-md text-headline-md tracking-wide shadow-[0_4px_15px_rgba(130,0,219,0.3)] hover:shadow-[0_0_25px_rgba(130,0,219,0.5)] hover:scale-[1.01] active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
           >
             {isSending ? <span className="auth-spinner" /> : 'Send verification code'}
           </button>
 
-          <div className="auth-panel-footer">
-            <Link to="/login" className="auth-btn-ghost">Back to login</Link>
+          <div className="text-center pt-2">
+            <p className="font-body-md text-on-surface-variant opacity-70">
+              Already have an account?{' '}
+              <Link to="/login" className="text-secondary font-bold hover:underline underline-offset-4 transition-all ml-1">Sign In</Link>
+            </p>
           </div>
         </form>
       )}
 
-      {/* ── STEP 2: Full form ── */}
       {step === 'form' && (
-        <form onSubmit={handleRegister} noValidate>
-          {/* Email (readonly) */}
-          <div className="auth-field">
-            <label>Email</label>
-            <div className="auth-input-wrap">
-              <input type="email" value={email} disabled style={{ paddingRight: '14px' }} />
+        <form className="space-y-5" onSubmit={handleRegister} noValidate>
+          <div className="space-y-2">
+            <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Email</label>
+            <div className="relative group">
+              <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">alternate_email</span>
+              <input type="email" value={email} disabled
+                className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-4 text-on-surface font-body-md opacity-60 cursor-not-allowed" />
             </div>
           </div>
 
-          {/* Verification code */}
-          <div className="auth-field">
-            <label>Verification code</label>
-            <div className="auth-input-wrap" style={{ display: 'flex', gap: '8px' }}>
-              <input
-                type="text"
-                placeholder="6-digit code"
-                value={verificationCode}
-                onChange={(e) => { setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
-                maxLength={6}
-                disabled={isLoading}
-                style={{ letterSpacing: '6px', fontSize: '16px' }}
-              />
+          <div className="space-y-2">
+            <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Verification code</label>
+            <div className="flex gap-3">
+              <div className="relative group flex-1">
+                <input
+                  type="text"
+                  placeholder="6-digit code"
+                  value={verificationCode}
+                  onChange={(e) => { setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
+                  maxLength={6}
+                  disabled={isLoading}
+                  className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 px-4 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md text-center tracking-[8px] text-lg placeholder:opacity-20 transition-all disabled:opacity-50"
+                />
+              </div>
               <button
                 type="button"
                 className="auth-resend-btn"
                 onClick={handleResend}
                 disabled={countdown > 0 || isSending}
               >
-                {isSending ? <span className="auth-spinner" style={{ width: 12, height: 12 }} /> :
+                {isSending ? <span className="auth-spinner" style={{ width: 14, height: 14 }} /> :
                   countdown > 0 ? `${countdown}s` : 'Resend'}
               </button>
             </div>
           </div>
 
-          {/* Username */}
-          <div className="auth-field">
-            <label>Username</label>
-            <div className="auth-input-wrap">
+          <div className="space-y-2">
+            <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Username</label>
+            <div className="relative group">
+              <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors text-[20px]">person</span>
               <input
                 type="text"
-                placeholder="your_username"
+                placeholder="recruit_404"
                 value={username}
                 onChange={(e) => { setUsername(e.target.value); setError(''); }}
                 autoComplete="username"
                 disabled={isLoading}
+                className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-4 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md placeholder:opacity-20 transition-all disabled:opacity-50"
               />
             </div>
           </div>
 
-          {/* Password */}
-          <div className="auth-field">
-            <label>Password</label>
-            <div className="auth-input-wrap">
-              <input
-                type={showPwd ? 'text' : 'password'}
-                placeholder="Min 8 chars, upper + lower + number"
-                value={password}
-                onChange={(e) => { setPassword(e.target.value); setError(''); }}
-                disabled={isLoading}
-              />
-              <button type="button" className="auth-eye-btn" onClick={() => setShowPwd(v => !v)} tabIndex={-1}>
-                {showPwd ? (
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24" />
-                    <line x1="1" y1="1" x2="23" y2="23" />
-                  </svg>
-                ) : (
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />
-                  </svg>
-                )}
-              </button>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Password</label>
+              <div className="relative group">
+                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors text-[20px]">lock</span>
+                <input
+                  type={showPwd ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); setError(''); }}
+                  disabled={isLoading}
+                  className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-10 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md placeholder:opacity-20 transition-all disabled:opacity-50"
+                />
+                <button type="button" className="auth-eye-btn" onClick={() => setShowPwd(v => !v)} tabIndex={-1}>
+                  <span className="material-symbols-outlined text-[20px]">{showPwd ? 'visibility_off' : 'visibility'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Confirm</label>
+              <div className="relative group">
+                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors text-[20px]">verified_user</span>
+                <input
+                  type={showConfirm ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={confirmPassword}
+                  onChange={(e) => { setConfirmPassword(e.target.value); setError(''); }}
+                  disabled={isLoading}
+                  className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-10 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md placeholder:opacity-20 transition-all disabled:opacity-50"
+                />
+                <button type="button" className="auth-eye-btn" onClick={() => setShowConfirm(v => !v)} tabIndex={-1}>
+                  <span className="material-symbols-outlined text-[20px]">{showConfirm ? 'visibility_off' : 'visibility'}</span>
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Confirm Password */}
-          <div className="auth-field">
-            <label>Confirm password</label>
-            <div className="auth-input-wrap">
-              <input
-                type={showConfirm ? 'text' : 'password'}
-                placeholder="Repeat your password"
-                value={confirmPassword}
-                onChange={(e) => { setConfirmPassword(e.target.value); setError(''); }}
-                disabled={isLoading}
-              />
-              <button type="button" className="auth-eye-btn" onClick={() => setShowConfirm(v => !v)} tabIndex={-1}>
-                {showConfirm ? (
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24" />
-                    <line x1="1" y1="1" x2="23" y2="23" />
-                  </svg>
-                ) : (
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />
-                  </svg>
-                )}
-              </button>
-            </div>
+          <div className="flex items-start gap-3 px-1">
+            <input className="mt-1 w-4 h-4 rounded border-white/20 bg-surface-container-lowest text-primary focus:ring-primary/40 focus:ring-offset-0 transition-all" id="terms" type="checkbox" />
+            <label className="font-label-md text-[13px] text-on-surface-variant leading-relaxed cursor-pointer hover:text-on-surface transition-colors" htmlFor="terms">
+              I accept the <a className="text-primary underline decoration-primary/30 underline-offset-4" href="#">Terms and Conditions</a> and agree to the combat protocols.
+            </label>
           </div>
 
           <button
             type="submit"
-            className="auth-btn-primary"
             disabled={isLoading || !username.trim() || !password || !verificationCode || verificationCode.length < 6}
+            className="w-full bg-primary-container text-on-primary-container py-4 rounded-lg font-headline-md text-headline-md tracking-wide shadow-[0_4px_15px_rgba(130,0,219,0.3)] hover:shadow-[0_0_25px_rgba(130,0,219,0.5)] hover:scale-[1.01] active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
           >
-            {isLoading ? <span className="auth-spinner" /> : 'Create account'}
+            {isLoading ? <span className="auth-spinner" /> : 'Claim Your Rank'}
           </button>
 
-          <div className="auth-panel-footer">
-            <button type="button" className="auth-btn-ghost" onClick={() => { setStep('email'); setError(''); setSuccess(''); }}>
-              ← Change email
-            </button>
-            <Link to="/login" className="auth-btn-ghost">Login</Link>
+          <div className="text-center pt-2">
+            <p className="font-body-md text-on-surface-variant opacity-70">
+              Already have an account?{' '}
+              <Link to="/login" className="text-secondary font-bold hover:underline underline-offset-4 transition-all ml-1">Sign In</Link>
+            </p>
+            <button type="button" onClick={() => { setStep('email'); setError(''); setSuccess(''); }}
+              className="font-label-md text-[13px] text-on-surface-variant/50 hover:text-primary transition-colors inline-block mt-3">← Change email</button>
           </div>
         </form>
       )}

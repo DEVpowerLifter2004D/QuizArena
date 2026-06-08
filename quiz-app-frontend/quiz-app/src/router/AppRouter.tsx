@@ -3,12 +3,14 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { PrivateRoute } from './PrivateRoute';
 import RoomPage from '../pages/RoomPage';
 
+const HomePage          = lazy(() => import('../pages/HomePage'));
 const LoginPage         = lazy(() => import('../pages/LoginPage'));
 const RegisterPage      = lazy(() => import('../pages/RegisterPage'));
 const ForgotPasswordPage = lazy(() => import('../pages/ForgotPasswordPage'));
 const ResetPasswordPage  = lazy(() => import('../pages/ResetPasswordPage'));
 
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
+const QuizSetsPage  = lazy(() => import('../pages/QuizSetsPage'));
 const ArenaPage     = lazy(() => import('../pages/ArenaPage'));      // ← THÊM
 
 const AppRouter = () => {
@@ -16,6 +18,7 @@ const AppRouter = () => {
     <Suspense fallback={<div className="loading-screen">Loading...</div>}>
       <Routes>
         {/* PUBLIC */}
+        <Route path="/"                element={<HomePage />} />
         <Route path="/login"           element={<LoginPage />} />
         <Route path="/register"        element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -24,14 +27,14 @@ const AppRouter = () => {
         {/* PRIVATE */}
         <Route element={<PrivateRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/quiz-sets" element={<QuizSetsPage />} />
           <Route path="/arena"     element={<ArenaPage />} />   {/* ← THÊM */}
           <Route path="/room/:roomCode" element={<RoomPage />} />  {/* ← THÊM */}
     
         </Route>
 
-        REDIRECT
-        <Route path="/"  element={<Navigate to="/dashboard" replace />} />
-        <Route path="*"  element={<Navigate to="/dashboard" replace />} />
+        {/* REDIRECT */}
+        <Route path="*"  element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
   );

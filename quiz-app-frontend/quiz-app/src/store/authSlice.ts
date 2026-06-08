@@ -11,9 +11,11 @@ export const loginThunk = createAsyncThunk(
       const res = await authApi.login(payload);
       return res; // { user, token }
     } catch (err: any) {
+      const data = err?.response?.data;
       const message =
-        err?.response?.data?.message ||
-        err?.response?.data ||
+        data?.message ||
+        data?.error ||
+        (typeof data === 'string' ? data : null) ||
         'Login failed. Please try again.';
       return rejectWithValue(message);
     }

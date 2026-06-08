@@ -1,7 +1,6 @@
-import { useSelector, useDispatch } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import type { RootState, AppDispatch } from '../../store';
-import { logout } from '../../store/authSlice';
+import type { RootState } from '../../store';
 
 interface NavItemProps {
   icon: string;
@@ -39,6 +38,7 @@ export default function SideNav({ activeItem = 'home' }: SideNavProps) {
       <div className="dash-sidenav-top">
         <NavItem icon="home"           label="Home"        active={activeItem === 'home'}        onClick={() => navigate('/dashboard')} />
         <NavItem icon="sports_esports" label="Arena"       active={activeItem === 'arena'}       onClick={() => navigate('/arena')} />
+        <NavItem icon="quiz"           label="Quiz Sets"   active={activeItem === 'quizsets'}    onClick={() => navigate('/quiz-sets')} />
         <NavItem icon="leaderboard"    label="Leaderboard" active={activeItem === 'leaderboard'} onClick={() => navigate('/leaderboard')} />
         <NavItem icon="shopping_cart"  label="Shop"        active={activeItem === 'shop'}        onClick={() => navigate('/shop')} />
       </div>

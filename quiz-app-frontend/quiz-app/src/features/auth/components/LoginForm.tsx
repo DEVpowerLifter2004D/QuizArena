@@ -13,11 +13,9 @@ export default function LoginForm() {
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [remember, setRemember] = useState(false);
-  
-  // Dùng ref để tránh navigate nhiều lần
+
   const hasNavigated = useRef(false);
 
-  // ✅ Sửa 1: Redirect khi đã login - loại bỏ navigate khỏi dependency
   useEffect(() => {
     if (isAuthenticated && !hasNavigated.current) {
       hasNavigated.current = true;
@@ -25,15 +23,12 @@ export default function LoginForm() {
     }
   }, [isAuthenticated, navigate]);
 
-  // ✅ Sửa 2: Clear lỗi - chỉ clear 1 lần khi component unmount
-  // Không clear khi gõ phím nữa để tránh loop
   useEffect(() => {
     return () => {
       if (error) dispatch(clearError());
     };
-  }, [dispatch]); // Chỉ chạy 1 lần
+  }, [dispatch]);
 
-  // ✅ Sửa 3: (Optional) Clear lỗi sau 3 giây để tránh hiển thị lỗi quá lâu
   useEffect(() => {
     if (error) {
       const timer = setTimeout(() => {
@@ -45,18 +40,13 @@ export default function LoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // Clear lỗi cũ trước khi submit mới
     if (error) dispatch(clearError());
-    
     if (!username.trim() || !password.trim()) return;
     dispatch(loginThunk({ username: username.trim(), password }));
   };
 
-  // Khi user bắt đầu gõ, vẫn có thể clear lỗi nhưng dùng debounce
   const handleUsernameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setUsername(e.target.value);
-    // Nếu có lỗi, hãy clear sau khi user bắt đầu sửa
     if (error) dispatch(clearError());
   };
 
@@ -66,105 +56,73 @@ export default function LoginForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      {/* Error banner */}
+    <form className="space-y-5" onSubmit={handleSubmit} noValidate>
       {error && (
         <div className="auth-error">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
+          <span className="material-symbols-outlined text-[18px] text-[#fca5a5]">error</span>
           <span>{error}</span>
         </div>
       )}
 
-      {/* Username */}
-      <div className="auth-field">
-        <label>Username or email</label>
-        <div className="auth-input-wrap">
+      <div className="space-y-2">
+        <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Username or email</label>
+        <div className="relative group">
+          <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors text-[20px]">person</span>
           <input
             type="text"
-            placeholder="Admin"
+            placeholder="recruit_404"
             value={username}
             onChange={handleUsernameChange}
             autoComplete="username"
             autoFocus
             disabled={isLoading}
+            className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-4 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md placeholder:opacity-20 transition-all disabled:opacity-50"
           />
         </div>
       </div>
 
-      {/* Password */}
-      <div className="auth-field">
-        <label>Password</label>
-        <div className="auth-input-wrap">
+      <div className="space-y-2">
+        <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Password</label>
+        <div className="relative group">
+          <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors text-[20px]">lock</span>
           <input
             type={showPwd ? 'text' : 'password'}
-            placeholder="Your password"
+            placeholder="••••••••"
             value={password}
             onChange={handlePasswordChange}
             autoComplete="current-password"
             disabled={isLoading}
+            className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-12 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md placeholder:opacity-20 transition-all disabled:opacity-50"
           />
-          <button
-            type="button"
-            className="auth-eye-btn"
-            onClick={() => setShowPwd((v) => !v)}
-            tabIndex={-1}
-          >
-            {showPwd ? (
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" strokeWidth="2">
-                <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8
-                  a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4
-                  c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07
-                  a3 3 0 11-4.24-4.24"/>
-                <line x1="1" y1="1" x2="23" y2="23" />
-              </svg>
-            ) : (
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" strokeWidth="2">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            )}
+          <button type="button" className="auth-eye-btn" onClick={() => setShowPwd((v) => !v)} tabIndex={-1}>
+            <span className="material-symbols-outlined text-[20px]">{showPwd ? 'visibility_off' : 'visibility'}</span>
           </button>
         </div>
       </div>
 
-      {/* Remember me */}
-      <div className="auth-remember">
+      <div className="flex items-center gap-3 px-1">
         <label className="auth-toggle">
-          <input
-            type="checkbox"
-            checked={remember}
-            onChange={(e) => setRemember(e.target.checked)}
-          />
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           <span className="auth-toggle-track" />
           <span className="auth-toggle-thumb" />
         </label>
-        <span>Remember me</span>
+        <span className="font-label-md text-[13px] text-on-surface-variant/60">Remember me</span>
       </div>
 
-      {/* Submit */}
       <button
         type="submit"
-        className="auth-btn-primary"
         disabled={isLoading || !username.trim() || !password.trim()}
+        className="w-full bg-primary-container text-on-primary-container py-4 rounded-lg font-headline-md text-headline-md tracking-wide shadow-[0_4px_15px_rgba(130,0,219,0.3)] hover:shadow-[0_0_25px_rgba(130,0,219,0.5)] hover:scale-[1.01] active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
       >
-        {isLoading ? (
-          <span className="auth-spinner" />
-        ) : (
-          'Log in'
-        )}
+        {isLoading ? <span className="auth-spinner" /> : 'Enter the Arena'}
       </button>
 
-      {/* Footer links */}
-      <div className="auth-panel-footer">
-        <Link to="/register" className="auth-btn-ghost">Sign up</Link>
-        <Link to="/forgot-password" className="auth-btn-ghost">Forgot password?</Link>
+      <div className="text-center pt-2">
+        <p className="font-body-md text-on-surface-variant opacity-70">
+          New to QuizArena?{' '}
+          <Link to="/register" className="text-secondary font-bold hover:underline underline-offset-4 transition-all ml-1">Create Account</Link>
+        </p>
+        <Link to="/forgot-password" className="font-label-md text-[13px] text-on-surface-variant/50 hover:text-primary transition-colors inline-block mt-3">Forgot your password?</Link>
       </div>
     </form>
   );

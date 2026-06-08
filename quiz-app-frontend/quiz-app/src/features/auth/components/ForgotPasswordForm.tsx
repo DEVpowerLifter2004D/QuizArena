@@ -27,16 +27,13 @@ export default function ForgotPasswordForm() {
     return (
       <div className="auth-sent-state">
         <div className="auth-sent-icon">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-            <polyline points="22,6 12,13 2,6" />
-          </svg>
+          <span className="material-symbols-outlined text-3xl">mail</span>
         </div>
         <p className="auth-sent-title">Check your email</p>
         <p className="auth-sent-desc">
           If <strong>{email}</strong> is registered, a reset link has been sent. Check your inbox (and spam folder).
         </p>
-        <Link to="/login" className="auth-btn-ghost" style={{ marginTop: '24px', display: 'flex' }}>
+        <Link to="/login" className="w-full mt-8 bg-primary-container text-on-primary-container py-4 rounded-lg font-headline-md text-headline-md tracking-wide shadow-[0_4px_15px_rgba(130,0,219,0.3)] hover:shadow-[0_0_25px_rgba(130,0,219,0.5)] hover:scale-[1.01] active:scale-95 transition-all duration-300 text-center no-underline">
           Back to login
         </Link>
       </div>
@@ -44,12 +41,10 @@ export default function ForgotPasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form className="space-y-5" onSubmit={handleSubmit} noValidate>
       {error && (
         <div className="auth-error">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
+          <span className="material-symbols-outlined text-[18px] text-[#fca5a5]">error</span>
           <span>{error}</span>
         </div>
       )}
@@ -58,30 +53,35 @@ export default function ForgotPasswordForm() {
         Enter your email and we'll send you a link to reset your password.
       </p>
 
-      <div className="auth-field">
-        <label>Email address</label>
-        <div className="auth-input-wrap">
+      <div className="space-y-2">
+        <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Email Address</label>
+        <div className="relative group">
+          <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors text-[20px]">alternate_email</span>
           <input
             type="email"
-            placeholder="you@example.com"
+            placeholder="challenger@arena.com"
             value={email}
             onChange={(e) => { setEmail(e.target.value); setError(''); }}
             autoFocus
             disabled={isLoading}
+            className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-4 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md placeholder:opacity-20 transition-all disabled:opacity-50"
           />
         </div>
       </div>
 
       <button
         type="submit"
-        className="auth-btn-primary"
         disabled={isLoading || !email.trim()}
+        className="w-full bg-primary-container text-on-primary-container py-4 rounded-lg font-headline-md text-headline-md tracking-wide shadow-[0_4px_15px_rgba(130,0,219,0.3)] hover:shadow-[0_0_25px_rgba(130,0,219,0.5)] hover:scale-[1.01] active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
       >
         {isLoading ? <span className="auth-spinner" /> : 'Send reset link'}
       </button>
 
-      <div className="auth-panel-footer">
-        <Link to="/login" className="auth-btn-ghost">Back to login</Link>
+      <div className="text-center pt-2">
+        <p className="font-body-md text-on-surface-variant opacity-70">
+          Remember your password?{' '}
+          <Link to="/login" className="text-secondary font-bold hover:underline underline-offset-4 transition-all ml-1">Sign In</Link>
+        </p>
       </div>
     </form>
   );

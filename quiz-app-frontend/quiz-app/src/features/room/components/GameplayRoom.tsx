@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store';
@@ -862,7 +863,7 @@ export default function GameplayRoom({ roomCode, initialRoom, justStarted = fals
     </main>
   );
 
-  return (
+  const root = (
     <div className={styles.root}>
       <div className={styles.backdrop} />
       <div className={styles.gridGlow} />
@@ -873,4 +874,6 @@ export default function GameplayRoom({ roomCode, initialRoom, justStarted = fals
       {phase === 'review' && renderReviewScreen()}
     </div>
   );
+
+  return createPortal(root, document.body);
 }
