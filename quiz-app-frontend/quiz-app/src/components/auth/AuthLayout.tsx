@@ -22,9 +22,9 @@ function Particle({ index }: { index: number }) {
         height: size,
         left: `${x}%`,
         bottom: '-5px',
-        background: index % 3 === 0 ? '#deb7ff' : index % 3 === 1 ? '#8200DB' : '#ff36c9',
+        background: index % 3 === 0 ? '#ffb4a6' : index % 3 === 1 ? '#FF4D3D' : '#FF8A4D',
         opacity: 0.3,
-        boxShadow: index % 3 === 0 ? '0 0 4px #deb7ff' : '0 0 6px #8200DB',
+        boxShadow: index % 3 === 0 ? '0 0 4px #ffb4a6' : '0 0 6px #FF4D3D',
         animation: `authParticle ${duration}s ${delay}s infinite linear`,
         '--drift': `${drift}px`,
       } as React.CSSProperties}
@@ -55,7 +55,7 @@ export default function AuthLayout({ children, headline, subtitle }: AuthLayoutP
 
           {/* Subtle cyber grid */}
           <div className="absolute inset-0 opacity-[0.03]"
-            style={{ backgroundImage: 'linear-gradient(rgba(130, 0, 219, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(130, 0, 219, 0.08) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
+            style={{ backgroundImage: 'linear-gradient(rgba(255, 77, 61, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 77, 61, 0.08) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
 
           {/* Floating particles */}
           <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -106,7 +106,7 @@ export default function AuthLayout({ children, headline, subtitle }: AuthLayoutP
         <div className="absolute inset-0 bg-gradient-to-r from-background via-transparent to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-background/60 via-transparent to-transparent" />
         <div className="absolute inset-0 opacity-20"
-          style={{ backgroundImage: 'linear-gradient(rgba(130, 0, 219, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(130, 0, 219, 0.05) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
+          style={{ backgroundImage: 'linear-gradient(rgba(255, 77, 61, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 77, 61, 0.05) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
         <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-primary/20 rounded-full blur-[100px]" />
         <div className="absolute bottom-1/4 left-1/4 w-64 h-64 bg-secondary/10 rounded-full blur-[80px]" />
         {/* Extra glow for depth */}

@@ -89,6 +89,40 @@ namespace QuizArena.Repositories
         public async Task<bool> CategoryExistsAsync(int categoryId)
             => await _context.Categories.AnyAsync(c => c.Id == categoryId);
 
+        public async Task<CursorResult<Question>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit)
+        {
+            var query = _context.Questions
+                .Include(q => q.Options)
+                .Where(q => q.QuizSetId == quizSetId)
+                .AsQueryable();
+
+            if (cursor.HasValue)
+                query = query.Where(q => q.Id < cursor.Value);
+
+            var items = await query
+                .OrderByDescending(q => q.CreatedAt)
+                .ThenByDescending(q => q.Id)
+                .Take(limit + 1)
+                .ToListAsync();
+
+            var hasMore = items.Count > limit;
+            if (hasMore) items.RemoveAt(items.Count - 1);
+
+            return new CursorResult<Question>
+            {
+                Items = items,
+                NextCursor = items.Count > 0 ? items.Last().Id : null,
+                HasMore = hasMore,
+            };
+        }
+
+        public async Task<List<Question>> GetQuestionsByQuizSetIdAsync(int quizSetId)
+            => await _context.Questions
+                .Include(q => q.Options)
+                .Where(q => q.QuizSetId == quizSetId)
+                .OrderBy(q => q.CreatedAt)
+                .ToListAsync();
+
         public async Task<List<Question>> GetRandomQuestionsAsync(int? categoryId, int? difficulty, int count)
         {
             var query = _context.Questions

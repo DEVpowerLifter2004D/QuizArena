@@ -1,277 +1,130 @@
-// pages/DashboardPage.tsx
+import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import type { RootState } from '../store';
-import AppShell from '../components/layout/AppShell';
-
-const categories = [
-  { icon: 'science',     name: 'Science & Tech', level: 12, difficulty: 'Hard'   },
-  { icon: 'history_edu', name: 'World History',  level: 8,  difficulty: 'Medium' },
-  { icon: 'movie',       name: 'Pop Culture',    level: 15, difficulty: 'Expert' },
-  { icon: 'calculate',   name: 'Mathematics',    level: 5,  difficulty: 'Medium' },
-];
-
-const difficultyColor: Record<string, string> = {
-  Hard:   'text-red-400 border-red-400/30 bg-red-400/10',
-  Medium: 'text-yellow-400 border-yellow-400/30 bg-yellow-400/10',
-  Expert: 'text-purple-400 border-purple-400/30 bg-purple-400/10',
-  Easy:   'text-green-400 border-green-400/30 bg-green-400/10',
-};
-
-function StatItem({ icon, label, value }: { icon: string; label: string; value: string }) {
-  return (
-    <div className="dash-stat-item">
-      <span className="material-symbols-outlined dash-stat-icon">{icon}</span>
-      <span className="dash-stat-value">{value}</span>
-      <span className="dash-stat-label">{label}</span>
-    </div>
-  );
-}
+import { homeApi, type CategoryDto } from '../api/homeApi';
+import AppLayout from '../components/layout/AppLayout';
 
 export default function DashboardPage() {
   const { user } = useSelector((s: RootState) => s.auth);
+  const navigate = useNavigate();
+  const [categories, setCategories] = useState<CategoryDto[]>([]);
+
+  useEffect(() => {
+    homeApi.getCategories()
+      .then(setCategories)
+      .catch(() => {});
+  }, []);
+
+  const catIcons: Record<string, string> = {
+    'Science': 'science',
+    'Technology': 'code',
+    'History': 'history_edu',
+    'Math': 'calculate',
+    'Pop Culture': 'movie',
+    'Geography': 'map',
+    'Sports': 'sports_soccer',
+    'Arts': 'palette',
+    'General': 'category',
+  };
 
   return (
-    <AppShell activeNav="home">
-
-      {/* Welcome */}
-      <div className="dash-welcome">
-        <h1 className="dash-welcome-title">Welcome back, {user?.username} 👋</h1>
-        <p className="dash-welcome-sub">Select your arena or join a global battle.</p>
+    <AppLayout>
+      <div className="mb-8">
+        <h1 className="text-display-xl font-display-xl text-text-primary mb-1">Welcome back, {user?.username}</h1>
+        <p className="text-body-lg font-body-lg text-text-muted">Select your arena or join a global battle.</p>
       </div>
 
-      {/* Grid */}
-      <div className="dash-grid">
-
-        {/* ── Left: Categories ── */}
-        <div className="dash-col-left">
-          <div className="dash-section-header">
-            <h2 className="dash-section-title">Quiz Categories</h2>
-            <a href="#" className="dash-view-all">View All</a>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div className="glass-panel rounded-[24px] p-6 lg:col-span-2">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-headline-md font-headline-md text-text-primary">Quiz Categories</h2>
+            <button className="text-primary text-label-md font-label-md hover:underline">View All</button>
           </div>
-          <div className="dash-categories">
-            {categories.map((c) => (
-              <div key={c.name} className="dash-card">
-                <div className="dash-card-glow" />
-                <div className="dash-card-top">
-                  <div className="dash-card-icon-wrap">
-                    <span className="material-symbols-outlined">{c.icon}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {categories.length === 0 ? (
+              <p className="text-text-muted col-span-2 text-center py-8">No categories available.</p>
+            ) : (
+              categories.map((c) => {
+                const colors = [
+                  'from-primary/20 border-primary/30 text-primary',
+                  'from-yellow-500/20 border-yellow-500/30 text-yellow-400',
+                  'from-rose-500/20 border-rose-500/30 text-rose-400',
+                  'from-success/20 border-success/30 text-success',
+                  'from-orange-500/20 border-orange-500/30 text-orange-400',
+                  'from-sky-500/20 border-sky-500/30 text-sky-400',
+                ];
+                const color = colors[c.id % colors.length];
+                return (
+                  <div key={c.id} className={`rounded-xl p-4 bg-gradient-to-br ${color} border cursor-pointer hover:scale-[1.02] transition-all`}>
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="p-2 rounded-lg bg-white/10">
+                        <span className="material-symbols-outlined text-text-primary">{catIcons[c.name] ?? 'category'}</span>
+                      </div>
+                      <div>
+                        <p className="text-body-md font-body-md font-bold text-text-primary">{c.name}</p>
+                      </div>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <button onClick={() => navigate('/arena')} className="bg-text-primary text-surface-main text-label-sm font-label-sm px-4 py-1.5 rounded-lg hover:opacity-90 transition-all">Enter</button>
+                    </div>
                   </div>
-                  <div>
-                    <p className="dash-card-name">{c.name}</p>
-                    <p className="dash-card-level">Level {c.level}</p>
-                  </div>
-                </div>
-                <div className="dash-card-bottom">
-                  <span className={`dash-badge ${difficultyColor[c.difficulty]}`}>
-                    {c.difficulty}
-                  </span>
-                  <button className="dash-enter-btn">Enter</button>
-                </div>
-              </div>
-            ))}
+                );
+              })
+            )}
           </div>
         </div>
 
-        {/* ── Right: Active Battles ── */}
-        <div className="dash-col-right">
-          <h2 className="dash-section-title" style={{ marginBottom: 16 }}>Active Battles</h2>
-
-          {/* Battle 1 */}
-          <div className="dash-battle-card">
-            <div className="dash-battle-glow dash-battle-glow--blue" />
-            <div className="dash-battle-header">
-              <div className="dash-battle-live">
-                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>public</span>
-                <span>Live Now</span>
-              </div>
-              <span className="dash-battle-badge">324 Players</span>
+        <div className="flex flex-col gap-4">
+          <div className="glass-panel rounded-[24px] p-6 relative overflow-hidden flex-1">
+            <div className="absolute -right-16 -top-16 w-32 h-32 bg-success/15 rounded-full blur-[60px]"></div>
+            <div className="flex items-center gap-2 text-label-sm font-label-sm text-success uppercase tracking-wider mb-2">
+              <span className="material-symbols-outlined text-[16px]">public</span>
+              Live Now
             </div>
-            <div>
-              <h3 className="dash-battle-title">1v1 Global Battle</h3>
-              <p className="dash-battle-desc">Randomized categories. Winner takes all.</p>
+            <h3 className="text-headline-md font-headline-md text-text-primary mb-1">1v1 Global Battle</h3>
+            <p className="text-body-sm font-body-sm text-text-muted mb-4">Randomized categories. Winner takes all.</p>
+            <div className="flex justify-between items-center mb-4">
+              <span className="text-label-sm font-label-sm bg-white/10 px-2 py-1 rounded">324 Players</span>
             </div>
-            <button className="dash-battle-btn dash-battle-btn--primary">
+            <button onClick={() => navigate('/arena')} className="w-full bg-text-primary text-surface-main py-3 rounded-xl text-label-md font-label-md font-bold hover:opacity-90 transition-all flex items-center justify-center gap-2">
               Join Queue
-              <span className="material-symbols-outlined" style={{ fontSize: 16 }}>arrow_forward</span>
+              <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
             </button>
           </div>
 
-          {/* Battle 2 */}
-          <div className="dash-battle-card">
-            <div className="dash-battle-glow dash-battle-glow--green" />
-            <div className="dash-battle-header">
-              <div className="dash-battle-tournament">
-                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>emoji_events</span>
-                <span>Tournament</span>
-              </div>
-              <span className="dash-battle-badge">Starts in 2h</span>
+          <div className="glass-panel rounded-[24px] p-6 relative overflow-hidden flex-1">
+            <div className="absolute -right-16 -top-16 w-32 h-32 bg-primary/15 rounded-full blur-[60px]"></div>
+            <div className="flex items-center gap-2 text-label-sm font-label-sm text-primary uppercase tracking-wider mb-2">
+              <span className="material-symbols-outlined text-[16px]">emoji_events</span>
+              Tournament
             </div>
-            <div>
-              <h3 className="dash-battle-title">Weekly Championship</h3>
-              <p className="dash-battle-desc">Top 100 players compete for the elite badge.</p>
+            <h3 className="text-headline-md font-headline-md text-text-primary mb-1">Weekly Championship</h3>
+            <p className="text-body-sm font-body-sm text-text-muted mb-4">Top 100 players compete for the elite badge.</p>
+            <div className="flex justify-between items-center mb-4">
+              <span className="text-label-sm font-label-sm bg-white/10 px-2 py-1 rounded">Starts in 2h</span>
             </div>
-            <button className="dash-battle-btn dash-battle-btn--ghost">
-              Register
-            </button>
-          </div>
-
-          {/* Stats */}
-          <div className="dash-stats-card">
-            <p className="dash-stats-label">Your Stats</p>
-            <div className="dash-stats-row">
-              <StatItem icon="emoji_events"      label="Wins"    value={user ? '—' : '0'} />
-              <StatItem icon="sports_score"      label="Matches" value={user ? '—' : '0'} />
-              <StatItem icon="workspace_premium" label="Rank"    value={user?.role === 'Admin' ? 'Admin' : 'Elite'} />
-            </div>
+            <button className="w-full border border-white/20 text-text-primary py-3 rounded-xl text-label-md font-label-md font-bold hover:bg-white/5 transition-all">Register</button>
           </div>
         </div>
-
       </div>
 
-      {/* Page-specific CSS */}
-      <style>{dashPageCSS}</style>
-    </AppShell>
+      <div className="glass-panel rounded-[24px] p-6">
+        <p className="text-label-sm font-label-sm text-text-muted uppercase tracking-wider mb-4">Your Stats</p>
+        <div className="flex justify-around">
+          {[
+            { icon: 'emoji_events', label: 'Wins', value: user?.wins ?? '—' },
+            { icon: 'sports_score', label: 'Matches', value: user?.matchesPlayed ?? '—' },
+            { icon: 'workspace_premium', label: 'Rank', value: user?.rank ? `#${user.rank}` : user?.role === 'Admin' ? 'Admin' : '—' },
+          ].map((s) => (
+            <div key={s.label} className="flex flex-col items-center gap-2">
+              <span className="material-symbols-outlined text-2xl text-text-muted">{s.icon}</span>
+              <span className="text-headline-md font-headline-md text-text-primary">{s.value}</span>
+              <span className="text-label-sm font-label-sm text-text-muted uppercase tracking-wider">{s.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </AppLayout>
   );
 }
-
-const dashPageCSS = `
-/* Welcome */
-.dash-welcome { margin-bottom: 24px; }
-.dash-welcome-title {
-  font-size: 26px; font-weight: 700; color: #fff;
-  letter-spacing: -0.5px; margin-bottom: 4px;
-}
-.dash-welcome-sub { font-size: 14px; color: rgba(255,255,255,0.45); }
-
-/* Grid layout */
-.dash-grid {
-  display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 20px;
-}
-@media (max-width: 1024px) {
-  .dash-grid { grid-template-columns: 1fr; }
-}
-
-.dash-section-header {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 14px;
-}
-.dash-section-title { font-size: 17px; font-weight: 700; color: #fff; }
-.dash-view-all { font-size: 13px; color: #b4c5ff; text-decoration: none; }
-.dash-view-all:hover { color: #fff; }
-
-/* Category cards */
-.dash-categories {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
-}
-.dash-card {
-  background: rgba(19,19,19,0.72); backdrop-filter: blur(16px);
-  border: 1px solid rgba(255,255,255,0.09); border-radius: 12px;
-  padding: 16px; display: flex; flex-direction: column;
-  justify-content: space-between; height: 120px;
-  position: relative; overflow: hidden;
-  transition: border-color 0.2s, transform 0.2s; cursor: pointer;
-}
-.dash-card:hover { border-color: rgba(255,255,255,0.25); transform: translateY(-2px); }
-.dash-card-glow {
-  position: absolute; right: -16px; top: -16px;
-  width: 80px; height: 80px;
-  background: rgba(255,255,255,0.04); border-radius: 50%; filter: blur(20px);
-}
-.dash-card-top { display: flex; align-items: center; gap: 10px; position: relative; z-index: 1; }
-.dash-card-icon-wrap {
-  padding: 8px; background: rgba(255,255,255,0.08);
-  border-radius: 8px; display: flex;
-}
-.dash-card-icon-wrap .material-symbols-outlined { font-size: 20px; color: #fff; }
-.dash-card-name { font-size: 13px; font-weight: 600; color: #fff; }
-.dash-card-level {
-  font-size: 10px; color: rgba(255,255,255,0.4);
-  text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px;
-}
-.dash-card-bottom {
-  display: flex; justify-content: space-between; align-items: center;
-  position: relative; z-index: 1;
-}
-.dash-badge {
-  font-size: 10px; font-weight: 700; padding: 3px 8px;
-  border-radius: 4px; border: 1px solid; letter-spacing: 0.3px;
-}
-.dash-enter-btn {
-  background: #fff; color: #000; font-size: 12px; font-weight: 700;
-  padding: 5px 14px; border-radius: 6px; border: none; cursor: pointer;
-  transition: background 0.2s;
-}
-.dash-enter-btn:hover { background: #e5e5e5; }
-
-/* Battle cards */
-.dash-col-right { display: flex; flex-direction: column; gap: 12px; }
-.dash-battle-card {
-  background: rgba(19,19,19,0.72); backdrop-filter: blur(16px);
-  border: 1px solid rgba(255,255,255,0.09); border-radius: 12px;
-  padding: 16px; display: flex; flex-direction: column; gap: 10px;
-  position: relative; overflow: hidden; transition: border-color 0.2s;
-}
-.dash-battle-card:hover { border-color: rgba(255,255,255,0.2); }
-.dash-battle-glow {
-  position: absolute; inset: 0; opacity: 0;
-  transition: opacity 0.3s; pointer-events: none;
-}
-.dash-battle-card:hover .dash-battle-glow { opacity: 1; }
-.dash-battle-glow--blue  { background: radial-gradient(ellipse at top left, rgba(180,197,255,0.08) 0%, transparent 70%); }
-.dash-battle-glow--green { background: radial-gradient(ellipse at top left, rgba(111,251,190,0.07) 0%, transparent 70%); }
-.dash-battle-header {
-  display: flex; justify-content: space-between; align-items: center;
-  position: relative; z-index: 1;
-}
-.dash-battle-live {
-  display: flex; align-items: center; gap: 5px;
-  font-size: 11px; font-weight: 700; color: #b4c5ff;
-  text-transform: uppercase; letter-spacing: 0.5px;
-}
-.dash-battle-tournament {
-  display: flex; align-items: center; gap: 5px;
-  font-size: 11px; font-weight: 700; color: #4edea3;
-  text-transform: uppercase; letter-spacing: 0.5px;
-}
-.dash-battle-badge {
-  font-size: 11px; font-weight: 600; color: #fff;
-  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.1);
-  padding: 3px 8px; border-radius: 4px;
-}
-.dash-battle-title { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 3px; position: relative; z-index: 1; }
-.dash-battle-desc  { font-size: 12px; color: rgba(255,255,255,0.4); position: relative; z-index: 1; }
-.dash-battle-btn {
-  width: 100%; padding: 10px; border-radius: 8px;
-  font-size: 13px; font-weight: 700; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  transition: all 0.2s; position: relative; z-index: 1; border: none;
-}
-.dash-battle-btn--primary { background: #fff; color: #000; }
-.dash-battle-btn--primary:hover { background: #e5e5e5; }
-.dash-battle-btn--ghost {
-  background: transparent; color: #fff;
-  border: 1px solid rgba(255,255,255,0.2);
-}
-.dash-battle-btn--ghost:hover { background: rgba(255,255,255,0.08); }
-
-/* Stats card */
-.dash-stats-card {
-  background: rgba(19,19,19,0.72); backdrop-filter: blur(16px);
-  border: 1px solid rgba(255,255,255,0.09); border-radius: 12px;
-  padding: 16px;
-}
-.dash-stats-label {
-  font-size: 12px; color: rgba(255,255,255,0.4); font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;
-}
-.dash-stats-row { display: flex; justify-content: space-around; }
-.dash-stat-item  { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.dash-stat-icon  { font-size: 20px; color: rgba(255,255,255,0.5); }
-.dash-stat-value { font-size: 16px; font-weight: 700; color: #fff; }
-.dash-stat-label {
-  font-size: 10px; color: rgba(255,255,255,0.4);
-  text-transform: uppercase; font-weight: 600; letter-spacing: 0.3px;
-}
-`;

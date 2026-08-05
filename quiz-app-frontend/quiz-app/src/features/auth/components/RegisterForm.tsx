@@ -97,7 +97,14 @@ export default function RegisterForm() {
   };
 
   return (
-    <>
+    <div className="p-8 rounded-2xl backdrop-blur-sm bg-black/50 border border-white/10">
+      <div className="text-center mb-6">
+        <h2 className="text-3xl font-bold text-white">QuizArena</h2>
+        <p className="text-white/50 text-sm mt-1">
+          {step === 'email' ? 'Create your QuizArena account' : 'Complete your registration'}
+        </p>
+      </div>
+
       {error && (
         <div className="auth-error">
           <span className="material-symbols-outlined text-[18px] text-[#fca5a5]">error</span>
@@ -106,7 +113,7 @@ export default function RegisterForm() {
       )}
       {success && (
         <div className="auth-success">
-          <span className="material-symbols-outlined text-[18px] text-[#deb7ff]">check_circle</span>
+          <span className="material-symbols-outlined text-[18px] text-success">check_circle</span>
           <span>{success}</span>
         </div>
       )}
@@ -114,9 +121,9 @@ export default function RegisterForm() {
       {step === 'email' && (
         <form className="space-y-5" onSubmit={handleSendCode} noValidate>
           <div className="space-y-2">
-            <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Email Address</label>
+            <label className="text-white/60 text-[12px] uppercase tracking-wider ml-1">Email Address</label>
             <div className="relative group">
-              <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors text-[20px]">alternate_email</span>
+              <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-white/40 group-focus-within:text-primary transition-colors text-[20px]">alternate_email</span>
               <input
                 type="email"
                 placeholder="challenger@arena.com"
@@ -124,7 +131,7 @@ export default function RegisterForm() {
                 onChange={(e) => { setEmail(e.target.value); setError(''); }}
                 autoFocus
                 disabled={isSending}
-                className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-4 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md placeholder:opacity-20 transition-all disabled:opacity-50"
+                className="w-full bg-white/5 border border-white/10 rounded-lg py-4 pl-12 pr-4 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-white placeholder-white/40 transition-all disabled:opacity-50"
               />
             </div>
           </div>
@@ -132,15 +139,15 @@ export default function RegisterForm() {
           <button
             type="submit"
             disabled={isSending || !email.trim()}
-            className="w-full bg-primary-container text-on-primary-container py-4 rounded-lg font-headline-md text-headline-md tracking-wide shadow-[0_4px_15px_rgba(130,0,219,0.3)] hover:shadow-[0_0_25px_rgba(130,0,219,0.5)] hover:scale-[1.01] active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+            className="w-full bg-primary hover:bg-primary-hover text-white py-4 rounded-lg font-semibold tracking-wide shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.01] active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
           >
             {isSending ? <span className="auth-spinner" /> : 'Send verification code'}
           </button>
 
           <div className="text-center pt-2">
-            <p className="font-body-md text-on-surface-variant opacity-70">
+            <p className="text-white/60 text-sm">
               Already have an account?{' '}
-              <Link to="/login" className="text-secondary font-bold hover:underline underline-offset-4 transition-all ml-1">Sign In</Link>
+              <Link to="/login" className="text-primary font-bold hover:underline underline-offset-4 transition-all ml-1">Sign In</Link>
             </p>
           </div>
         </form>
@@ -149,16 +156,16 @@ export default function RegisterForm() {
       {step === 'form' && (
         <form className="space-y-5" onSubmit={handleRegister} noValidate>
           <div className="space-y-2">
-            <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Email</label>
+            <label className="text-white/60 text-[12px] uppercase tracking-wider ml-1">Email</label>
             <div className="relative group">
-              <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">alternate_email</span>
+              <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-white/40 text-[20px]">alternate_email</span>
               <input type="email" value={email} disabled
-                className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-4 text-on-surface font-body-md opacity-60 cursor-not-allowed" />
+                className="w-full bg-white/5 border border-white/10 rounded-lg py-4 pl-12 pr-4 text-white opacity-60 cursor-not-allowed" />
             </div>
           </div>
 
           <div className="space-y-2">
-            <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Verification code</label>
+            <label className="text-white/60 text-[12px] uppercase tracking-wider ml-1">Verification code</label>
             <div className="flex gap-3">
               <div className="relative group flex-1">
                 <input
@@ -168,7 +175,7 @@ export default function RegisterForm() {
                   onChange={(e) => { setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
                   maxLength={6}
                   disabled={isLoading}
-                  className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 px-4 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md text-center tracking-[8px] text-lg placeholder:opacity-20 transition-all disabled:opacity-50"
+                  className="w-full bg-white/5 border border-white/10 rounded-lg py-4 px-4 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-white text-center tracking-[8px] text-lg placeholder-white/40 transition-all disabled:opacity-50"
                 />
               </div>
               <button
@@ -184,9 +191,9 @@ export default function RegisterForm() {
           </div>
 
           <div className="space-y-2">
-            <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Username</label>
+            <label className="text-white/60 text-[12px] uppercase tracking-wider ml-1">Username</label>
             <div className="relative group">
-              <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors text-[20px]">person</span>
+              <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-white/40 group-focus-within:text-primary transition-colors text-[20px]">person</span>
               <input
                 type="text"
                 placeholder="recruit_404"
@@ -194,23 +201,23 @@ export default function RegisterForm() {
                 onChange={(e) => { setUsername(e.target.value); setError(''); }}
                 autoComplete="username"
                 disabled={isLoading}
-                className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-4 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md placeholder:opacity-20 transition-all disabled:opacity-50"
+                className="w-full bg-white/5 border border-white/10 rounded-lg py-4 pl-12 pr-4 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-white placeholder-white/40 transition-all disabled:opacity-50"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Password</label>
+              <label className="text-white/60 text-[12px] uppercase tracking-wider ml-1">Password</label>
               <div className="relative group">
-                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors text-[20px]">lock</span>
+                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-white/40 group-focus-within:text-primary transition-colors text-[20px]">lock</span>
                 <input
                   type={showPwd ? 'text' : 'password'}
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => { setPassword(e.target.value); setError(''); }}
                   disabled={isLoading}
-                  className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-10 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md placeholder:opacity-20 transition-all disabled:opacity-50"
+                  className="w-full bg-white/5 border border-white/10 rounded-lg py-4 pl-12 pr-10 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-white placeholder-white/40 transition-all disabled:opacity-50"
                 />
                 <button type="button" className="auth-eye-btn" onClick={() => setShowPwd(v => !v)} tabIndex={-1}>
                   <span className="material-symbols-outlined text-[20px]">{showPwd ? 'visibility_off' : 'visibility'}</span>
@@ -219,16 +226,16 @@ export default function RegisterForm() {
             </div>
 
             <div className="space-y-2">
-              <label className="font-label-md text-on-surface-variant ml-1 text-[12px] uppercase tracking-wider">Confirm</label>
+              <label className="text-white/60 text-[12px] uppercase tracking-wider ml-1">Confirm</label>
               <div className="relative group">
-                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors text-[20px]">verified_user</span>
+                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-white/40 group-focus-within:text-primary transition-colors text-[20px]">verified_user</span>
                 <input
                   type={showConfirm ? 'text' : 'password'}
                   placeholder="••••••••"
                   value={confirmPassword}
                   onChange={(e) => { setConfirmPassword(e.target.value); setError(''); }}
                   disabled={isLoading}
-                  className="w-full bg-surface-container-lowest border border-white/10 rounded-lg py-4 pl-12 pr-10 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-on-surface font-body-md placeholder:opacity-20 transition-all disabled:opacity-50"
+                  className="w-full bg-white/5 border border-white/10 rounded-lg py-4 pl-12 pr-10 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-white placeholder-white/40 transition-all disabled:opacity-50"
                 />
                 <button type="button" className="auth-eye-btn" onClick={() => setShowConfirm(v => !v)} tabIndex={-1}>
                   <span className="material-symbols-outlined text-[20px]">{showConfirm ? 'visibility_off' : 'visibility'}</span>
@@ -238,8 +245,8 @@ export default function RegisterForm() {
           </div>
 
           <div className="flex items-start gap-3 px-1">
-            <input className="mt-1 w-4 h-4 rounded border-white/20 bg-surface-container-lowest text-primary focus:ring-primary/40 focus:ring-offset-0 transition-all" id="terms" type="checkbox" />
-            <label className="font-label-md text-[13px] text-on-surface-variant leading-relaxed cursor-pointer hover:text-on-surface transition-colors" htmlFor="terms">
+            <input className="mt-1 w-4 h-4 rounded border-white/20 bg-white/5 text-primary focus:ring-primary/40 focus:ring-offset-0 transition-all" id="terms" type="checkbox" />
+            <label className="text-[13px] text-white/60 leading-relaxed cursor-pointer hover:text-white transition-colors" htmlFor="terms">
               I accept the <a className="text-primary underline decoration-primary/30 underline-offset-4" href="#">Terms and Conditions</a> and agree to the combat protocols.
             </label>
           </div>
@@ -247,21 +254,21 @@ export default function RegisterForm() {
           <button
             type="submit"
             disabled={isLoading || !username.trim() || !password || !verificationCode || verificationCode.length < 6}
-            className="w-full bg-primary-container text-on-primary-container py-4 rounded-lg font-headline-md text-headline-md tracking-wide shadow-[0_4px_15px_rgba(130,0,219,0.3)] hover:shadow-[0_0_25px_rgba(130,0,219,0.5)] hover:scale-[1.01] active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+            className="w-full bg-primary hover:bg-primary-hover text-white py-4 rounded-lg font-semibold tracking-wide shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.01] active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
           >
             {isLoading ? <span className="auth-spinner" /> : 'Claim Your Rank'}
           </button>
 
           <div className="text-center pt-2">
-            <p className="font-body-md text-on-surface-variant opacity-70">
+            <p className="text-white/60 text-sm">
               Already have an account?{' '}
-              <Link to="/login" className="text-secondary font-bold hover:underline underline-offset-4 transition-all ml-1">Sign In</Link>
+              <Link to="/login" className="text-primary font-bold hover:underline underline-offset-4 transition-all ml-1">Sign In</Link>
             </p>
             <button type="button" onClick={() => { setStep('email'); setError(''); setSuccess(''); }}
-              className="font-label-md text-[13px] text-on-surface-variant/50 hover:text-primary transition-colors inline-block mt-3">← Change email</button>
+              className="text-[13px] text-white/40 hover:text-primary transition-colors inline-block mt-3">← Change email</button>
           </div>
         </form>
       )}
-    </>
+    </div>
   );
 }

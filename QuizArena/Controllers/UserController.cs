@@ -81,6 +81,7 @@ namespace QuizArena.Controllers
 
         // ── FORGOT PASSWORD ────────────────────────────────────────────
         [HttpPost("forgot-password")]
+        [AllowAnonymous]
         public async Task<ActionResult<ResponseDto>> ForgotPassword([FromBody] ForgotPasswordDto forgotPasswordDto)
         {
             return await HandleActionWithErrorLoggingAsync<ResponseDto>(async () =>
@@ -95,6 +96,7 @@ namespace QuizArena.Controllers
 
         // ── REDIRECT: click link trong email → redirect về frontend ───
         [HttpGet("reset-password")]
+        [AllowAnonymous]
         public async Task<IActionResult> GetResetPassword([FromQuery] string token)
         {
             try
@@ -118,6 +120,7 @@ namespace QuizArena.Controllers
 
         // ── RESET PASSWORD qua token từ email (forgot flow) ───────────
         [HttpPost("reset-password-token")]
+        [AllowAnonymous]
         public async Task<ActionResult<ResponseDto>> ResetPasswordWithToken([FromBody] ForgotPasswordResetDto dto)
         {
             return await HandleActionWithErrorLoggingAsync<ResponseDto>(async () =>

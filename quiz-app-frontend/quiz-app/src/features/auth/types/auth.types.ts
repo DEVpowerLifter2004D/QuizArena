@@ -4,6 +4,10 @@ export interface User {
   email: string;
   role: string;
   avatarUrl?: string;
+  scoreTotal?: number;
+  matchesPlayed?: number;
+  wins?: number;
+  rank?: number;
 }
 
 export interface AuthState {

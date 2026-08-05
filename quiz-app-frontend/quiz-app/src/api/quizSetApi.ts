@@ -91,9 +91,22 @@ const cleanParams = (params: Record<string, unknown>) =>
     Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''),
   );
 
+export interface CursorResult<T> {
+  items: T[];
+  nextCursor: number | null;
+  hasMore: boolean;
+}
+
 export const quizSetApi = {
   getPublicQuizSets: async (): Promise<QuizSetDto[]> => {
     const { data } = await axiosClient.get('/api/QuizSets/public');
+    return data;
+  },
+
+  getPublicQuizSetsCursor: async (cursor?: number | null, limit = 20): Promise<CursorResult<QuizSetDto>> => {
+    const { data } = await axiosClient.get('/api/QuizSets/public/cursor', {
+      params: { cursor, limit },
+    });
     return data;
   },
 
@@ -102,9 +115,28 @@ export const quizSetApi = {
     return data;
   },
 
+  getMyQuizSetsCursor: async (cursor?: number | null, limit = 20): Promise<CursorResult<QuizSetDto>> => {
+    const { data } = await axiosClient.get('/api/QuizSets/my/cursor', {
+      params: { cursor, limit },
+    });
+    return data;
+  },
+
   getQuizSetDetail: async (id: number): Promise<QuizSetDetailDto> => {
     const { data } = await axiosClient.get(`/api/QuizSets/${id}`);
     return { ...data, questions: data.questions ?? [] };
+  },
+
+  getQuizSetQuestionsCursor: async (quizSetId: number, cursor?: number | null, limit = 20): Promise<CursorResult<QuestionDto>> => {
+    const { data } = await axiosClient.get(`/api/QuizSets/${quizSetId}/questions/cursor`, {
+      params: { cursor, limit },
+    });
+    return data;
+  },
+
+  getPracticeQuestions: async (quizSetId: number): Promise<QuestionDto[]> => {
+    const { data } = await axiosClient.get(`/api/QuizSets/${quizSetId}/practice`);
+    return data;
   },
 
   createQuizSet: async (payload: CreateQuizSetDto): Promise<QuizSetDto> => {
@@ -133,7 +165,7 @@ export const quizSetApi = {
 
   getQuestions: async (): Promise<QuestionDto[]> => {
     const { data } = await axiosClient.get('/api/Questions');
-    return data;
+    return data.items ?? data;
   },
 
   createQuestion: async (payload: QuestionDto): Promise<QuestionDto> => {

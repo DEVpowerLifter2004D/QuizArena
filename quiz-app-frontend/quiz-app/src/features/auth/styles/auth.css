@@ -25,13 +25,13 @@ input:-webkit-autofill:focus {
 /* ── Success banner ───────────────────────────────────────── */
 .auth-success {
   display: flex; align-items: center; gap: 8px;
-  background: rgba(130, 0, 219, 0.1);
-  border: 1px solid rgba(130, 0, 219, 0.25);
+  background: rgba(255, 77, 61, 0.1);
+  border: 1px solid rgba(255, 77, 61, 0.25);
   border-radius: 12px;
   padding: 12px 16px;
   margin-bottom: 20px;
   font-size: 13px;
-  color: #deb7ff;
+  color: #ffb4a6;
   font-family: 'Inter', sans-serif;
   animation: authFadeUp 0.25s ease both;
 }
@@ -91,11 +91,11 @@ input:-webkit-autofill:focus {
   transition: transform 0.25s, background 0.25s;
 }
 .auth-toggle input:checked ~ .auth-toggle-track {
-  background: #8200DB;
+  background: #FF4D3D;
 }
 .auth-toggle input:checked ~ .auth-toggle-thumb {
   transform: translateX(18px);
-  background: #deb7ff;
+  background: #ffb4a6;
 }
 
 /* ── Spinner ──────────────────────────────────────────────── */
@@ -123,12 +123,12 @@ input:-webkit-autofill:focus {
 .auth-sent-icon {
   width: 72px;
   height: 72px;
-  border: 1.5px solid rgba(130, 0, 219, 0.25);
+  border: 1.5px solid rgba(255, 77, 61, 0.25);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #8200DB;
+  color: #FF4D3D;
   margin-bottom: 24px;
 }
 .auth-sent-title {
@@ -166,7 +166,7 @@ input:-webkit-autofill:focus {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
-  color: #deb7ff;
+  color: #ffb4a6;
   font-family: 'Inter', sans-serif;
   font-size: 13px;
   font-weight: 600;

@@ -24,10 +24,15 @@ export const loginThunk = createAsyncThunk(
 
 // ── Initial state ──────────────────────────────────────────────
 const storedToken = localStorage.getItem('token');
-const storedUser = localStorage.getItem('user');
+let storedUser: User | null = null;
+try {
+  storedUser = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')!) : null;
+} catch {
+  localStorage.removeItem('user');
+}
 
 const initialState: AuthState = {
-  user: storedUser ? JSON.parse(storedUser) : null,
+  user: storedUser,
   token: storedToken ?? null,
   isAuthenticated: !!storedToken,
   isLoading: false,

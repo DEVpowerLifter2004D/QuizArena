@@ -1,4 +1,5 @@
-﻿using QuizArena.Models;
+﻿using QuizArena.DTOs;
+using QuizArena.Models;
 
 namespace QuizArena.Interfaces
 {
@@ -6,8 +7,10 @@ namespace QuizArena.Interfaces
     {
         Task<List<QuizSet>> GetPublicQuizSetsAsync();
         Task<List<QuizSet>> GetQuizSetsByUserAsync(int userId);
+        Task<CursorResult<QuizSet>> GetPublicQuizSetsCursorAsync(int? cursor, int limit);
+        Task<CursorResult<QuizSet>> GetQuizSetsByUserCursorAsync(int userId, int? cursor, int limit);
         Task<QuizSet?> GetQuizSetByIdAsync(int id);
-        Task<QuizSet?> GetQuizSetDetailAsync(int id); // Include Questions
+        Task<QuizSet?> GetQuizSetDetailAsync(int id);
         Task<QuizSet> CreateQuizSetAsync(QuizSet quizSet);
         Task UpdateQuizSetAsync(QuizSet quizSet);
         Task DeleteQuizSetAsync(int id);

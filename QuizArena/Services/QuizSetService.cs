@@ -9,11 +9,13 @@ namespace QuizArena.Services
     public class QuizSetService : IQuizSetService
     {
         private readonly IQuizSetRepository _quizSetRepository;
+        private readonly IQuestionRepository _questionRepository;
         private readonly IMapper _mapper;
 
-        public QuizSetService(IQuizSetRepository quizSetRepository, IMapper mapper)
+        public QuizSetService(IQuizSetRepository quizSetRepository, IQuestionRepository questionRepository, IMapper mapper)
         {
             _quizSetRepository = quizSetRepository;
+            _questionRepository = questionRepository;
             _mapper = mapper;
         }
 
@@ -27,6 +29,39 @@ namespace QuizArena.Services
         {
             var quizSets = await _quizSetRepository.GetQuizSetsByUserAsync(userId);
             return _mapper.Map<List<QuizSetDto>>(quizSets);
+        }
+
+        public async Task<CursorResult<QuizSetDto>> GetPublicQuizSetsCursorAsync(int? cursor, int limit)
+        {
+            var result = await _quizSetRepository.GetPublicQuizSetsCursorAsync(cursor, limit);
+            return new CursorResult<QuizSetDto>
+            {
+                Items = _mapper.Map<List<QuizSetDto>>(result.Items),
+                NextCursor = result.NextCursor,
+                HasMore = result.HasMore,
+            };
+        }
+
+        public async Task<CursorResult<QuizSetDto>> GetQuizSetsByUserCursorAsync(int userId, int? cursor, int limit)
+        {
+            var result = await _quizSetRepository.GetQuizSetsByUserCursorAsync(userId, cursor, limit);
+            return new CursorResult<QuizSetDto>
+            {
+                Items = _mapper.Map<List<QuizSetDto>>(result.Items),
+                NextCursor = result.NextCursor,
+                HasMore = result.HasMore,
+            };
+        }
+
+        public async Task<CursorResult<QuestionDto>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit)
+        {
+            var result = await _questionRepository.GetQuestionsByQuizSetCursorAsync(quizSetId, cursor, limit);
+            return new CursorResult<QuestionDto>
+            {
+                Items = _mapper.Map<List<QuestionDto>>(result.Items),
+                NextCursor = result.NextCursor,
+                HasMore = result.HasMore,
+            };
         }
 
         public async Task<QuizSetDetailDto> GetQuizSetDetailAsync(int id)
@@ -44,8 +79,6 @@ namespace QuizArena.Services
             var created = await _quizSetRepository.CreateQuizSetAsync(quizSet);
 
             var loadedQuizSet = await _quizSetRepository.GetQuizSetDetailAsync(created.Id);
-
-
 
             return _mapper.Map<QuizSetDto>(loadedQuizSet);
         }

@@ -1,14 +1,10 @@
 import RegisterForm from '../features/auth/components/RegisterForm';
-import AuthLayout from '../components/auth/AuthLayout';
-import '../features/auth/styles/auth.css';
+import GamingAuthLayout from '../components/ui/GamingAuthLayout';
 
 export default function RegisterPage() {
   return (
-    <AuthLayout
-      headline="Begin Your Journey to Greatness"
-      subtitle="Create your account and join the world's most competitive quiz arena."
-    >
+    <GamingAuthLayout>
       <RegisterForm />
-    </AuthLayout>
+    </GamingAuthLayout>
   );
 }

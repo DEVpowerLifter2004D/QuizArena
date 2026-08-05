@@ -1,6 +1,6 @@
 .root {
   --c-green: var(--success, #5affa0);
-  --c-accent: #b4c5ff;
+  --c-accent: #FF4D3D;
   --c-danger: var(--danger, #ff5a5a);
   --c-warning: var(--warning, #ffaa5a);
   --c-surface: rgba(18, 18, 18, 0.76);
@@ -110,10 +110,10 @@
   gap: 6px;
   min-height: 32px;
   padding: 0 10px;
-  border: 1px solid rgba(180, 197, 255, 0.18);
+  border: 1px solid rgba(255, 77, 61, 0.18);
   border-radius: 8px;
-  background: rgba(180, 197, 255, 0.08);
-  color: rgba(220, 226, 255, 0.78);
+  background: rgba(255, 77, 61, 0.08);
+  color: rgba(255, 235, 230, 0.78);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0;
@@ -187,9 +187,9 @@
 }
 
 .badgeCategory {
-  background: rgba(180, 197, 255, 0.12);
+  background: rgba(255, 77, 61, 0.12);
   color: var(--c-accent);
-  border: 1px solid rgba(180, 197, 255, 0.28);
+  border: 1px solid rgba(255, 77, 61, 0.28);
 }
 
 .roomTitle {
@@ -432,7 +432,7 @@
 }
 
 .youTag {
-  background: rgba(180, 197, 255, 0.14);
+  background: rgba(255, 77, 61, 0.14);
   color: var(--c-accent);
 }
 
@@ -646,8 +646,8 @@
 
 .chatMsgOwn {
   align-items: flex-end;
-  background: rgba(90, 255, 160, 0.12);
-  border-color: rgba(90, 255, 160, 0.16);
+  background: rgba(255, 77, 61, 0.12);
+  border-color: rgba(255, 77, 61, 0.18);
 }
 
 .chatMsgUser {
@@ -697,7 +697,7 @@
 
 .chatInputField:focus {
   background: rgba(0, 0, 0, 0.36);
-  border-color: rgba(180, 197, 255, 0.42);
+  border-color: rgba(255, 77, 61, 0.42);
 }
 
 .chatSendBtn {
@@ -791,13 +791,13 @@
 }
 
 .readyBtnActive {
-  background: rgba(90, 255, 160, 0.12);
-  border-color: rgba(90, 255, 160, 0.4);
-  color: var(--c-green);
+  background: rgba(255, 77, 61, 0.14);
+  border-color: rgba(255, 77, 61, 0.42);
+  color: var(--c-accent);
 }
 
 .readyBtnActive:hover:not(:disabled) {
-  background: rgba(90, 255, 160, 0.18);
+  background: rgba(255, 77, 61, 0.2);
 }
 
 .readyBtn:disabled,
@@ -821,15 +821,15 @@
 
 .startBtn {
   padding: 0 30px;
-  background: var(--c-green);
-  color: #062915;
-  box-shadow: 0 0 22px rgba(90, 255, 160, 0.22);
+  background: var(--c-accent);
+  color: #fff;
+  box-shadow: 0 0 22px rgba(255, 77, 61, 0.24);
   text-transform: uppercase;
 }
 
 .startBtn:hover:not(:disabled) {
-  filter: brightness(1.06);
-  box-shadow: 0 0 28px rgba(90, 255, 160, 0.34);
+  filter: brightness(1.08);
+  box-shadow: 0 0 30px rgba(255, 77, 61, 0.38);
   transform: translateY(-1px);
 }
 
@@ -962,14 +962,14 @@
   width: 36px;
   height: 36px;
   border: 3px solid rgba(255, 255, 255, 0.1);
-  border-top-color: var(--c-green);
+  border-top-color: var(--c-accent);
 }
 
 .spinnerSm {
   width: 14px;
   height: 14px;
   border: 2px solid rgba(0, 0, 0, 0.22);
-  border-top-color: #062915;
+  border-top-color: #fff;
 }
 
 @keyframes spin {

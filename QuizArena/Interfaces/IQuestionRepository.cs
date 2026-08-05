@@ -13,7 +13,9 @@ namespace QuizArena.Interfaces
         Task DeleteQuestionAsync(int questionId);
         Task<bool> CategoryExistsAsync(int categoryId);
 
+        Task<CursorResult<Question>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit);
         Task<List<Question>> GetRandomQuestionsByCreatorAsync(int creatorId, int? categoryId, int count);
         Task<List<Question>> GetRandomQuestionsAsync(int? categoryId, int? difficulty, int count);
+        Task<List<Question>> GetQuestionsByQuizSetIdAsync(int quizSetId);
     }
 }

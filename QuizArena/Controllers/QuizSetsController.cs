@@ -10,7 +10,7 @@ namespace QuizArena.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize] // Mặc định cần login, trừ public
+    [Authorize]
     public class QuizSetsController : ApiBaseController
     {
         private readonly IQuizSetService _quizSetService;
@@ -21,7 +21,6 @@ namespace QuizArena.Controllers
             _questionService = questionService;
         }
 
-        // 1. Lấy bộ công khai
         [AllowAnonymous]
         [HttpGet("public")]
         public async Task<ActionResult<List<QuizSetDto>>> GetPublicQuizSets()
@@ -30,7 +29,15 @@ namespace QuizArena.Controllers
             return Ok(quizSets);
         }
 
-        // 2. Lấy bộ của mình
+        [AllowAnonymous]
+        [HttpGet("public/cursor")]
+        public async Task<ActionResult<CursorResult<QuizSetDto>>> GetPublicQuizSetsCursor(
+            [FromQuery] int? cursor, [FromQuery] int limit = 20)
+        {
+            var result = await _quizSetService.GetPublicQuizSetsCursorAsync(cursor, limit);
+            return Ok(result);
+        }
+
         [HttpGet("my")]
         public async Task<ActionResult<List<QuizSetDto>>> GetMyQuizSets()
         {
@@ -39,7 +46,15 @@ namespace QuizArena.Controllers
             return Ok(quizSets);
         }
 
-        // 3. Xem chi tiết (có câu hỏi)
+        [HttpGet("my/cursor")]
+        public async Task<ActionResult<CursorResult<QuizSetDto>>> GetMyQuizSetsCursor(
+            [FromQuery] int? cursor, [FromQuery] int limit = 20)
+        {
+            var userId = GetCurrentUserId();
+            var result = await _quizSetService.GetQuizSetsByUserCursorAsync(userId, cursor, limit);
+            return Ok(result);
+        }
+
         [AllowAnonymous]
         [HttpGet("{id}")]
         public async Task<ActionResult<QuizSetDetailDto>> GetQuizSet(int id)
@@ -48,7 +63,29 @@ namespace QuizArena.Controllers
             return Ok(quizSet);
         }
 
-        // 4. Tạo mới
+        [AllowAnonymous]
+        [HttpGet("{id}/questions/cursor")]
+        public async Task<ActionResult<CursorResult<QuestionDto>>> GetQuizSetQuestionsCursor(
+            int id, [FromQuery] int? cursor, [FromQuery] int limit = 20)
+        {
+            var result = await _quizSetService.GetQuestionsByQuizSetCursorAsync(id, cursor, limit);
+            return Ok(result);
+        }
+
+        [AllowAnonymous]
+        [HttpGet("{id}/practice")]
+        public async Task<ActionResult<List<QuestionDto>>> GetPracticeQuestions(int id)
+        {
+            var quizSet = await _quizSetService.GetQuizSetDetailAsync(id);
+            var questions = quizSet.Questions;
+            if (questions.Count == 0)
+                return Ok(new List<QuestionDto>());
+
+            var rng = new Random();
+            var shuffled = questions.OrderBy(_ => rng.Next()).ToList();
+            return Ok(shuffled);
+        }
+
         [HttpPost]
         public async Task<ActionResult<QuizSetDto>> CreateQuizSet([FromBody] CreateQuizSetDto dto)
         {
@@ -57,7 +94,6 @@ namespace QuizArena.Controllers
             return CreatedAtAction(nameof(GetQuizSet), new { id = quizSet.Id }, quizSet);
         }
 
-        // 5. Sửa
         [HttpPatch("{id}")]
         public async Task<ActionResult<QuizSetDto>> UpdateQuizSet(int id, [FromBody] UpdateQuizSetDto dto)
         {
@@ -66,7 +102,6 @@ namespace QuizArena.Controllers
             return Ok(quizSet);
         }
 
-        // 6. Xóa
         [HttpDelete("{id}")]
         public async Task<ActionResult> DeleteQuizSet(int id)
         {
@@ -80,7 +115,6 @@ namespace QuizArena.Controllers
         {
             var userId = GetCurrentUserId();
 
-            // Kiểm tra quyền sở hữu QuizSet
             var quizSet = await _quizSetService.GetQuizSetByIdAsync(id);
             if (quizSet.CreatorId != userId)
                 throw new UnauthorizedException("Bạn không phải chủ sở hữu bộ quiz này.");
@@ -91,7 +125,6 @@ namespace QuizArena.Controllers
 
             var createdQuestion = await _questionService.CreateQuestionAsync(questionDto);
 
-            // Optional: reload quizset detail để thấy câu hỏi mới
             return CreatedAtAction(nameof(GetQuizSet), new { id = id }, createdQuestion);
         }
 

@@ -9,8 +9,8 @@ export default function LoginPage() {
   const dispatch = useDispatch<AppDispatch>();
   const { isAuthenticated } = useSelector((s: RootState) => s.auth);
 
-  const handleLogin = async (email: string, password: string, remember: boolean) => {
-    const result = await dispatch(loginThunk({ username: email, password }));
+  const handleLogin = async (username: string, password: string, remember: boolean) => {
+    const result = await dispatch(loginThunk({ username, password }));
     if (loginThunk.fulfilled.match(result)) {
       navigate('/dashboard', { replace: true });
     }

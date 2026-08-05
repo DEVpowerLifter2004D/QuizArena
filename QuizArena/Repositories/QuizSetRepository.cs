@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using QuizArena.Data;
+using QuizArena.DTOs;
 using QuizArena.Interfaces;
 using QuizArena.Models;
 
@@ -34,6 +35,64 @@ namespace QuizArena.Repositories
                 .Include(q => q.Questions)
                 .OrderByDescending(q => q.CreatedAt)
                 .ToListAsync();
+        }
+
+        public async Task<CursorResult<QuizSet>> GetPublicQuizSetsCursorAsync(int? cursor, int limit)
+        {
+            var query = _context.QuizSets
+                .Where(q => q.IsPublic)
+                .Include(q => q.Creator)
+                .Include(q => q.Category)
+                .Include(q => q.Questions)
+                .AsQueryable();
+
+            if (cursor.HasValue)
+                query = query.Where(q => q.Id < cursor.Value);
+
+            var items = await query
+                .OrderByDescending(q => q.CreatedAt)
+                .ThenByDescending(q => q.Id)
+                .Take(limit + 1)
+                .ToListAsync();
+
+            var hasMore = items.Count > limit;
+            if (hasMore) items.RemoveAt(items.Count - 1);
+
+            return new CursorResult<QuizSet>
+            {
+                Items = items,
+                NextCursor = items.Count > 0 ? items.Last().Id : null,
+                HasMore = hasMore,
+            };
+        }
+
+        public async Task<CursorResult<QuizSet>> GetQuizSetsByUserCursorAsync(int userId, int? cursor, int limit)
+        {
+            var query = _context.QuizSets
+                .Where(q => q.CreatorId == userId)
+                .Include(q => q.Creator)
+                .Include(q => q.Category)
+                .Include(q => q.Questions)
+                .AsQueryable();
+
+            if (cursor.HasValue)
+                query = query.Where(q => q.Id < cursor.Value);
+
+            var items = await query
+                .OrderByDescending(q => q.CreatedAt)
+                .ThenByDescending(q => q.Id)
+                .Take(limit + 1)
+                .ToListAsync();
+
+            var hasMore = items.Count > limit;
+            if (hasMore) items.RemoveAt(items.Count - 1);
+
+            return new CursorResult<QuizSet>
+            {
+                Items = items,
+                NextCursor = items.Count > 0 ? items.Last().Id : null,
+                HasMore = hasMore,
+            };
         }
 
         public async Task<QuizSet?> GetQuizSetByIdAsync(int id)

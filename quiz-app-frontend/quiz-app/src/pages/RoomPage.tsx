@@ -1,11 +1,10 @@
-// pages/RoomPage.tsx
-import AppShell from '../components/layout/AppShell';
+import AppLayout from '../components/layout/AppLayout';
 import WaitingRoom from '../features/room/components/WaitingRoom';
 
 export default function RoomPage() {
   return (
-    <AppShell activeNav="arena">
+    <AppLayout>
       <WaitingRoom />
-    </AppShell>
+    </AppLayout>
   );
 }
