@@ -29,7 +29,7 @@ export default function LoginPage() {
       </div>
 
       <footer className="absolute bottom-4 left-0 right-0 text-center text-white/60 text-sm z-20">
-        © 2024 QuizArena. Master the Arena of Knowledge.
+        © 2026 QuizArena. Master the Arena of Knowledge.
       </footer>
     </div>
   );
