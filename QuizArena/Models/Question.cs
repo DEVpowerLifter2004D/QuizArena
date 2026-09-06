@@ -60,5 +60,8 @@ namespace QuizArena.Models
         public List<QuestionOption> Options { get; set; } = new();
         [JsonIgnore] public List<PlayerAnswer> PlayerAnswers { get; set; } = new();
         [JsonIgnore] public List<BookmarkedQuestion> BookmarkedByUsers { get; set; } = new();
+        // Quick Match
+        [JsonIgnore] public List<QuickMatchMatchQuestion> QuickMatchMatchQuestions { get; set; } = new();
+        [JsonIgnore] public List<UserQuestionHistory> QuestionHistory { get; set; } = new();
     }
 }

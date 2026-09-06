@@ -20,6 +20,12 @@ namespace QuizArena.Data
         public DbSet<Result> Results { get; set; } = null!;
         public DbSet<PasswordResetToken> PasswordResetTokens { get; set; } = null!;
 
+        // Quick Match
+        public DbSet<QuickMatchMatch> QuickMatchMatches { get; set; } = null!;
+        public DbSet<QuickMatchMatchQuestion> QuickMatchMatchQuestions { get; set; } = null!;
+        public DbSet<QuickMatchAnswer> QuickMatchAnswers { get; set; } = null!;
+        public DbSet<UserQuestionHistory> UserQuestionHistories { get; set; } = null!;
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -120,6 +126,92 @@ namespace QuizArena.Data
                 .WithMany(u => u.PasswordResetTokens) // Đã sửa: trỏ đúng vào List trong User
                 .HasForeignKey(prt => prt.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // ── Quick Match entities ──────────────────────────────────────
+
+            // QuickMatchMatch — composite unique on MatchId + QuestionOrder
+            modelBuilder.Entity<QuickMatchMatchQuestion>()
+                .HasIndex(mq => new { mq.MatchId, mq.QuestionOrder })
+                .IsUnique();
+
+            // QuickMatchAnswer — unique on (MatchId, UserId, MatchQuestionId)
+            modelBuilder.Entity<QuickMatchAnswer>()
+                .HasIndex(a => new { a.MatchId, a.UserId, a.MatchQuestionId })
+                .IsUnique();
+
+            // UserQuestionHistory — composite primary key (UserId, QuestionId)
+            modelBuilder.Entity<UserQuestionHistory>()
+                .HasKey(qh => new { qh.UserId, qh.QuestionId });
+
+            // QuickMatchMatch → PlayerA (User)
+            modelBuilder.Entity<QuickMatchMatch>()
+                .HasOne(m => m.PlayerA)
+                .WithMany(u => u.QuickMatchMatchesAsPlayerA)
+                .HasForeignKey(m => m.PlayerAId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // QuickMatchMatch → PlayerB (User)
+            modelBuilder.Entity<QuickMatchMatch>()
+                .HasOne(m => m.PlayerB)
+                .WithMany(u => u.QuickMatchMatchesAsPlayerB)
+                .HasForeignKey(m => m.PlayerBId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // QuickMatchMatch → Topic (Category)
+            modelBuilder.Entity<QuickMatchMatch>()
+                .HasOne(m => m.Topic)
+                .WithMany(c => c.QuickMatchMatches)
+                .HasForeignKey(m => m.TopicId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // QuickMatchMatchQuestion → Match
+            modelBuilder.Entity<QuickMatchMatchQuestion>()
+                .HasOne(mq => mq.Match)
+                .WithMany(m => m.MatchQuestions)
+                .HasForeignKey(mq => mq.MatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // QuickMatchMatchQuestion → Question
+            modelBuilder.Entity<QuickMatchMatchQuestion>()
+                .HasOne(mq => mq.Question)
+                .WithMany(q => q.QuickMatchMatchQuestions)
+                .HasForeignKey(mq => mq.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // QuickMatchAnswer → Match
+            modelBuilder.Entity<QuickMatchAnswer>()
+                .HasOne(a => a.Match)
+                .WithMany(m => m.Answers)
+                .HasForeignKey(a => a.MatchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // QuickMatchAnswer → MatchQuestion
+            modelBuilder.Entity<QuickMatchAnswer>()
+                .HasOne(a => a.MatchQuestion)
+                .WithMany()
+                .HasForeignKey(a => a.MatchQuestionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // QuickMatchAnswer → User
+            modelBuilder.Entity<QuickMatchAnswer>()
+                .HasOne(a => a.User)
+                .WithMany(u => u.QuickMatchAnswers)
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // UserQuestionHistory → User
+            modelBuilder.Entity<UserQuestionHistory>()
+                .HasOne(qh => qh.User)
+                .WithMany(u => u.QuestionHistory)
+                .HasForeignKey(qh => qh.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // UserQuestionHistory → Question
+            modelBuilder.Entity<UserQuestionHistory>()
+                .HasOne(qh => qh.Question)
+                .WithMany(q => q.QuestionHistory)
+                .HasForeignKey(qh => qh.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

@@ -219,6 +219,15 @@ export default function WaitingRoom() {
     }
   };
 
+  const handleCopyCode = async () => {
+    if (!room?.roomCode) return;
+    try {
+      await navigator.clipboard.writeText(room.roomCode);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
+
   if (isLoading) {
     return (
       <div className={styles.fullscreen}>
@@ -311,221 +320,156 @@ export default function WaitingRoom() {
         </div>
       )}
 
-      <div className={styles.content}>
-        <div className={styles.leftCol}>
-          <section className={styles.glassCard}>
-            <div className={styles.metaTop}>
-              <div>
-                <div className={styles.badgeRow}>
-                  <span className={styles.badgePublic}>{room.isPublic ? 'Public Arena' : 'Private'}</span>
-                  <span className={styles.badgeCategory}>{room.quizSet?.category?.name || 'General'}</span>
-                </div>
-                <h2 className={styles.roomTitle}>{room.title}</h2>
-              </div>
-              <div className={styles.metaRight}>
-                <div className={styles.playerCountWrap}>
-                  <span className="material-symbols-outlined" style={{ fontSize: 16 }}>group</span>
-                  <span className={styles.playerCountText}>{totalPlayers} / {room.maxPlayers}</span>
-                </div>
-                <span className={styles.statusWaiting}>
-                  <span className={styles.statusDot} />
-                  {room.status}
-                </span>
-              </div>
-            </div>
-
-            <div className={styles.metaDivider} />
-
-            <div className={styles.metaGrid}>
-              <div className={styles.metaItem}>
-                <div className={styles.metaIcon}><span className="material-symbols-outlined">quiz</span></div>
-                <div>
-                  <p className={styles.metaLabel}>Questions</p>
-                  <p className={styles.metaValue}>{room.questionCount} Qs</p>
-                </div>
-              </div>
-              <div className={styles.metaItem}>
-                <div className={styles.metaIcon}><span className="material-symbols-outlined">timer</span></div>
-                <div>
-                  <p className={styles.metaLabel}>Time Limit</p>
-                  <p className={styles.metaValue}>{room.timePerQuestion}s / Q</p>
-                </div>
-              </div>
-              <div className={styles.metaItem}>
-                <div className={styles.metaIcon}><span className="material-symbols-outlined">signal_cellular_alt</span></div>
-                <div>
-                  <p className={styles.metaLabel}>Difficulty</p>
-                  <p className={`${styles.metaValue} ${styles.difficultyValue}`}>{room.quizSet?.difficultyLabel || 'Medium'}</p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className={`${styles.glassCard} ${styles.playersCard}`}>
-            <div className={styles.playersHeader}>
-              <h3 className={styles.sectionLabel}>Participants</h3>
-              <span className={styles.readyCount}>{playersReady}/{totalPlayers} Ready</span>
-            </div>
-
-            <div className={styles.playersGrid}>
-              {room.players?.map(player => (
-                <div
-                  key={player.userId}
-                  className={`${styles.playerCard} ${player.isReady ? styles.playerCardReady : ''}`}
-                >
-                  <div className={styles.playerAvatar}>
-                    {player.avatarUrl ? (
-                      <img src={player.avatarUrl} alt={player.username} />
-                    ) : (
-                      <span className="material-symbols-outlined" style={{ fontSize: 28 }}>account_circle</span>
-                    )}
-                  </div>
-                  <div className={styles.playerInfo}>
-                    <p className={styles.playerName}>
-                      {player.username}
-                      {player.userId === room.hostId && <span className={styles.hostTag}>HOST</span>}
-                      {player.userId === user?.id && <span className={styles.youTag}>You</span>}
-                    </p>
-                  </div>
-                  <div className={styles.playerActions}>
-                    <div className={styles.playerStatusIcon}>
-                      {player.isReady ? (
-                        <span className="material-symbols-outlined" style={{ color: 'var(--c-green)', fontSize: 20 }}>check_circle</span>
-                      ) : (
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'rgba(255,255,255,0.2)', display: 'inline-block' }} />
-                      )}
-                    </div>
-                    {isHost && player.userId !== user?.id && (
-                      <button
-                        type="button"
-                        className={styles.kickBtn}
-                        onClick={() => void handleKickPlayer(player.userId)}
-                        disabled={kickingPlayerId === player.userId}
-                        title={`Kick ${player.username}`}
-                        aria-label={`Kick ${player.username}`}
-                      >
-                        <span className="material-symbols-outlined">person_remove</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-
-              {totalPlayers < room.maxPlayers && (
-                <div className={styles.emptySlot}>
-                  <span className={styles.emptySlotText}>Waiting for players...</span>
-                </div>
-              )}
-            </div>
-          </section>
+      <div className={styles.stage}>
+        <div className={styles.tags}>
+          <span className={`${styles.tag} ${styles.tagPublic}`}>
+            {room.isPublic ? 'public arena' : 'private'}
+          </span>
+          <span className={`${styles.tag} ${styles.tagMode}`}>
+            {room.quizSet?.category?.name || 'general'}
+          </span>
+          <span className={`${styles.tag} ${styles.tagDiff}`}>
+            {room.quizSet?.difficultyLabel || 'Medium'}
+          </span>
         </div>
 
-        <div className={styles.rightCol}>
-          <section className={`${styles.glassCard} ${styles.chatCard}`}>
-            <div className={styles.chatHeader}>
-              <div className={styles.chatTitle}>
-                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>forum</span>
-                <span className={styles.sectionLabel}>Live Chat</span>
-              </div>
-              <span className={isConnected ? styles.connectedBadge : styles.disconnectedBadge}>
-                {isConnected ? 'Connected' : 'Connecting...'}
-              </span>
-            </div>
+        <h1 className={styles.title}>
+          Waiting for <span className={styles.titleAccent}>challengers</span>
+        </h1>
+        <p className={styles.sub}>
+          {room.questionCount} questions · {room.timePerQuestion}s per question. Match starts once
+          every seat is ready.
+        </p>
 
-            <div className={styles.chatMessages}>
-              {messages.length === 0 && (
-                <div className={styles.systemMsg}>
-                  <span>Room created - waiting for players</span>
-                </div>
-              )}
-              {messages.map((msg, i) => {
-                if (msg.username === 'System') {
-                  return (
-                    <div key={`${msg.timestamp}-${i}`} className={styles.systemMsg}>
-                      <span>{msg.message}</span>
-                    </div>
-                  );
-                }
-
-                const messagePlayer = getMessagePlayer(msg);
-                const avatarUrl = msg.avatarUrl ?? messagePlayer?.avatarUrl;
-                const username = messagePlayer?.username ?? msg.username;
-                const isOwnMessage = msg.userId === user?.id;
-
-                return (
-                  <div
-                    key={`${msg.timestamp}-${i}`}
-                    className={`${styles.chatMsgRow} ${isOwnMessage ? styles.chatMsgRowOwn : ''}`}
-                  >
-                    {renderChatAvatar(avatarUrl, username)}
-                    <div className={`${styles.chatMsg} ${isOwnMessage ? styles.chatMsgOwn : ''}`}>
-                      <span className={styles.chatMsgUser}>{username}</span>
-                      <span className={styles.chatMsgText}>{msg.message}</span>
-                    </div>
-                  </div>
-                );
-              })}
-              <div ref={messagesEndRef} />
-            </div>
-
-            <div className={styles.chatInput}>
-              <input
-                type="text"
-                placeholder="Type a message..."
-                className={styles.chatInputField}
-                value={chatInput}
-                onChange={e => setChatInput(e.target.value)}
-                onKeyDown={handleChatKeyDown}
-              />
-              <button
-                type="button"
-                className={styles.chatSendBtn}
-                onClick={() => void handleSendMessage()}
-              >
-                <span className="material-symbols-outlined">send</span>
-              </button>
-            </div>
-          </section>
-        </div>
-      </div>
-
-      <footer className={styles.footer}>
-        <div className={styles.footerLeft}>
-          {actionError ? (
-            <p className={styles.actionError}>{actionError}</p>
-          ) : (
-            isHost && !allReady && <p className={styles.waitingText}>Waiting for all players to be ready...</p>
-          )}
-        </div>
-        <div className={styles.footerRight}>
+        <div className={styles.codeRow}>
+          <div className={styles.codeBox}>
+            {room.roomCode.split('').map((ch, i) => <span key={i}>{ch}</span>)}
+          </div>
           <button
             type="button"
-            className={`${styles.readyBtn} ${isReady ? styles.readyBtnActive : ''}`}
+            className={styles.codeCopyBtn}
+            onClick={() => void handleCopyCode()}
+            title="Copy room code"
+            aria-label="Copy room code"
+          >
+            <span className="material-symbols-outlined">content_copy</span>
+          </button>
+        </div>
+
+        <div className={styles.slotsHead}>
+          <p className={styles.slotsCount}>participants · {totalPlayers} / {room.maxPlayers}</p>
+          <span className={styles.readyCount}>{playersReady} ready</span>
+        </div>
+
+        <div className={styles.slots}>
+          {Array.from({ length: room.maxPlayers }, (_, idx) => {
+            const player = room.players?.[idx];
+            if (!player) {
+              return (
+                <div key={`empty-${idx}`} className={`${styles.slot} ${styles.slotEmpty}`}>
+                  <span className="material-symbols-outlined">add</span>
+                </div>
+              );
+            }
+            const isYou = player.userId === user?.id;
+            return (
+              <div
+                key={player.userId}
+                className={`${styles.slot} ${styles.slotFilled} ${player.isReady ? styles.slotReady : styles.slotNotReady} ${isYou ? styles.slotYou : ''}`}
+              >
+                <div className={styles.avatar}>
+                  {player.avatarUrl
+                    ? <img src={player.avatarUrl} alt={player.username} />
+                    : <span>{(player.username?.[0] || '?').toUpperCase()}</span>}
+                </div>
+                <div className={styles.name}>{player.username}{isYou ? ' (you)' : ''}</div>
+                {player.userId === room.hostId
+                  ? <span className={styles.role}>host</span>
+                  : <span className={styles.statusDot} />}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className={styles.actions}>
+          {actionError && <p className={styles.actionError}>{actionError}</p>}
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.btnGhost} ${isReady ? styles.btnGhostOn : ''}`}
             onClick={() => void handleToggleReady()}
             disabled={room.status !== 'Waiting'}
           >
-            <span className="material-symbols-outlined">
-              {isReady ? 'check_circle' : 'radio_button_unchecked'}
-            </span>
-            {isReady ? 'Ready!' : 'Mark Ready'}
+            <span className="material-symbols-outlined">{isReady ? 'check_circle' : 'radio_button_unchecked'}</span>
+            {isReady ? 'Ready!' : 'Ready'}
           </button>
-
           {isHost && (
             <button
               type="button"
-              className={styles.startBtn}
+              className={`${styles.btn} ${styles.btnPrimary}`}
               onClick={() => void handleStartGame()}
               disabled={!allReady || isStarting || room.status !== 'Waiting'}
             >
-              {isStarting ? (
-                <><div className={styles.spinnerSm} /> Starting...</>
-              ) : (
-                <><span className="material-symbols-outlined">play_arrow</span> Start Match</>
-              )}
+              {isStarting
+                ? <><div className={styles.spinnerSm} /> Starting...</>
+                : <><span className="material-symbols-outlined">play_arrow</span> Start match</>}
             </button>
           )}
         </div>
-      </footer>
+      </div>
+
+      <div className={styles.below}>
+        <section className={styles.panel}>
+          <h3 className={styles.panelTitle}><span className={styles.liveDot} /> Live chat</h3>
+          <div className={styles.chatLog}>
+            {messages.length === 0 && (
+              <div className={`${styles.msg} ${styles.msgSystem}`}>Room created - waiting for players</div>
+            )}
+            {messages.map((msg, i) => {
+              if (msg.username === 'System') {
+                return (
+                  <div key={`${msg.timestamp}-${i}`} className={`${styles.msg} ${styles.msgSystem}`}>
+                    {msg.message}
+                  </div>
+                );
+              }
+              const messagePlayer = getMessagePlayer(msg);
+              const avatarUrl = msg.avatarUrl ?? messagePlayer?.avatarUrl;
+              const username = messagePlayer?.username ?? msg.username;
+              const isOwnMessage = msg.userId === user?.id;
+              return (
+                <div key={`${msg.timestamp}-${i}`} className={`${styles.msg} ${isOwnMessage ? styles.msgOwn : ''}`}>
+                  {renderChatAvatar(avatarUrl, username)}
+                  <span><b>{username}:</b> {msg.message}</span>
+                </div>
+              );
+            })}
+            <div ref={messagesEndRef} />
+          </div>
+          <div className={styles.chatInput}>
+            <input
+              type="text"
+              placeholder="Type a message..."
+              className={styles.chatInputField}
+              value={chatInput}
+              onChange={e => setChatInput(e.target.value)}
+              onKeyDown={handleChatKeyDown}
+            />
+            <button type="button" className={styles.chatSendBtn} onClick={() => void handleSendMessage()}>
+              <span className="material-symbols-outlined">send</span>
+            </button>
+          </div>
+        </section>
+
+        <section className={styles.rulesPanel}>
+          <h3 className={styles.panelTitle}>Match rules</h3>
+          <div className={styles.rulesList}>
+            <div><span>Questions</span><span>{room.questionCount} qs</span></div>
+            <div><span>Time limit</span><span>{room.timePerQuestion}s / q</span></div>
+            <div><span>Difficulty</span><span>{room.quizSet?.difficultyLabel || 'Medium'}</span></div>
+            <div><span>Room type</span><span>{room.isPublic ? 'Public' : 'Private'}</span></div>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

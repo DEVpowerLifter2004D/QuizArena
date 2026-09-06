@@ -146,7 +146,7 @@ const modes = [
   {
     icon: 'swords',
     title: 'Quick Match',
-    desc: 'Jump into a randomized 1v1 battle. First to answer correctly wins.',
+    desc: '1v1 quiz battles. Accuracy wins, speed gives you the edge.',
     color: 'from-primary/20 border-primary/30',
     badge: 'Live',
     badgeColor: 'text-success border-success/30 bg-success/10',
@@ -188,7 +188,7 @@ export default function ArenaPage() {
   const handleModeClick = (action: string) => {
     switch (action) {
       case 'quick':
-        navigate('/arena');
+        navigate('/quick-match');
         break;
       case 'tournament':
         navigate('/arena');

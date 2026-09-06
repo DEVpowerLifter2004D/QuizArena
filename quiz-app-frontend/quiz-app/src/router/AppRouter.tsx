@@ -12,7 +12,14 @@ const ResetPasswordPage  = lazy(() => import('../pages/ResetPasswordPage'));
 
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
 const QuizSetsPage  = lazy(() => import('../pages/QuizSetsPage'));
-const ArenaPage     = lazy(() => import('../pages/ArenaPage'));      // ← THÊM
+const QuizPlayPage  = lazy(() => import('../pages/QuizPlayPage'));
+const ArenaPage     = lazy(() => import('../pages/ArenaPage'));
+const QuickMatchPage = lazy(() => import('../features/quickmatch/pages/QuickMatchPage'));
+const FlashcardPage = lazy(() => import('../pages/FlashcardPage'));
+const TestPage      = lazy(() => import('../pages/TestPage'));
+const SmartPracticePage = lazy(() => import('../pages/SmartPracticePage'));
+const ExamPage      = lazy(() => import('../pages/ExamPage'));
+const AnalyticsPage = lazy(() => import('../pages/AnalyticsPage'));
 
 const AppRouter = () => {
   return (
@@ -30,9 +37,15 @@ const AppRouter = () => {
           <Route path="/home"      element={<HomePage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/quiz-sets" element={<QuizSetsPage />} />
-          <Route path="/arena"     element={<ArenaPage />} />   {/* ← THÊM */}
-          <Route path="/room/:roomCode" element={<RoomPage />} />  {/* ← THÊM */}
-    
+          <Route path="/quiz/:quizSetId" element={<QuizPlayPage />} />
+          <Route path="/arena"     element={<ArenaPage />} />
+          <Route path="/quick-match" element={<QuickMatchPage />} />
+          <Route path="/room/:roomCode" element={<RoomPage />} />
+          <Route path="/flashcard/:quizSetId" element={<FlashcardPage />} />
+          <Route path="/test/:quizSetId" element={<TestPage />} />
+          <Route path="/smart-practice/:quizSetId" element={<SmartPracticePage />} />
+          <Route path="/exam/:quizSetId" element={<ExamPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
         </Route>
 
         {/* REDIRECT */}

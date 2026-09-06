@@ -32,5 +32,9 @@ namespace QuizArena.Models
 
         [JsonIgnore]
         public List<Question> Questions { get; set; } = new();
+
+        // Quick Match
+        [JsonIgnore]
+        public List<QuickMatchMatch> QuickMatchMatches { get; set; } = new();
     }
 }

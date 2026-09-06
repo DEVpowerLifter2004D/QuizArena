@@ -160,6 +160,7 @@ namespace QuizArena
                 builder.Services.AddScoped<IQuizSetRepository, QuizSetRepository>();
                 builder.Services.AddScoped<IQuizSetService, QuizSetService>();
                 builder.Services.AddSignalR();
+                builder.Services.AddSingleton<IQuickMatchService, QuickMatchService>();
                 builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
                 {
                     options.Events = new JwtBearerEvents
@@ -169,7 +170,7 @@ namespace QuizArena
                             var accessToken = context.Request.Query["access_token"];
                             var path = context.HttpContext.Request.Path;
                             if (!StringValues.IsNullOrEmpty(accessToken) &&
-                                path.StartsWithSegments("/gamehub"))
+                                (path.StartsWithSegments("/gamehub") || path.StartsWithSegments("/quickmatchhub")))
                             {
                                 string token = accessToken; // tự động chuyển thành string (giá trị đầu tiên)
                                 context.Token = token;
@@ -219,6 +220,7 @@ namespace QuizArena
                 app.UseAuthentication(); // Thêm nếu dùng JWT
                 app.UseAuthorization();
                 app.MapHub<GameHub>("/gamehub");
+                app.MapHub<QuickMatchHub>("/quickmatchhub");
                 app.MapControllers();
                 app.Run();
             }

@@ -1,5 +1,6 @@
 import { type FormEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
 import type { RootState } from '../store';
 import {
@@ -93,6 +94,58 @@ const getCreatorName = (quizSet: QuizSetDto) =>
 
 const getDifficultyLabel = (quizSet: QuizSetDto | QuizSetDetailDto) =>
   quizSet.difficultyLabel ?? inferDifficultyFromQuestions('questions' in quizSet ? quizSet.questions : []);
+
+const categoryIcon = (categoryName: string): string => {
+  const name = (categoryName || '').toLowerCase();
+  if (/science|physics|chem|bio|geology/i.test(name)) return 'science';
+  if (/program|code|web|tech|soft|computer|dev|coding/i.test(name)) return 'code';
+  if (/math/i.test(name)) return 'calculate';
+  if (/business|econ|marketing|finance/i.test(name)) return 'business_center';
+  if (/history|social|geo/i.test(name)) return 'history_edu';
+  return 'quiz';
+};
+
+const heroCategoryStyle = (categoryName: string): React.CSSProperties => {
+  const fallback =
+    'radial-gradient(120% 160% at 15% 0%, rgba(255,77,61,0.22), transparent 55%), radial-gradient(120% 120% at 90% 10%, rgba(255,122,69,0.13), transparent 55%)';
+  const name = (categoryName || '').toLowerCase();
+  if (/science|physics|chem|bio|geology/i.test(name)) {
+    return { background: 'radial-gradient(120% 160% at 15% 0%, rgba(99,102,241,0.3), transparent 55%), radial-gradient(120% 120% at 90% 10%, rgba(255,77,61,0.15), transparent 55%)' };
+  }
+  if (/program|code|web|tech|soft|computer|dev|coding/i.test(name)) {
+    return { background: 'radial-gradient(120% 160% at 15% 0%, rgba(34,211,238,0.2), transparent 55%), radial-gradient(120% 120% at 90% 10%, rgba(255,77,61,0.14), transparent 55%)' };
+  }
+  if (/math/i.test(name)) {
+    return { background: 'radial-gradient(120% 160% at 15% 0%, rgba(251,146,60,0.22), transparent 55%), radial-gradient(120% 120% at 90% 10%, rgba(255,77,61,0.16), transparent 55%)' };
+  }
+  if (/business|econ|marketing|finance/i.test(name)) {
+    return { background: 'radial-gradient(120% 160% at 15% 0%, rgba(255,77,61,0.24), transparent 55%), radial-gradient(120% 120% at 90% 10%, rgba(255,122,69,0.14), transparent 55%)' };
+  }
+  if (/history|social|geo/i.test(name)) {
+    return { background: 'radial-gradient(120% 160% at 15% 0%, rgba(45,212,191,0.2), transparent 55%), radial-gradient(120% 120% at 90% 10%, rgba(255,77,61,0.14), transparent 55%)' };
+  }
+  return { background: fallback };
+};
+
+const categoryGradient = (categoryName: string): string => {
+  const name = (categoryName || '').toLowerCase();
+  if (/science|physics|chem|bio|geology/i.test(name)) {
+    return 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 55%, #FF4D3D 130%)';
+  }
+  if (/program|code|web|tech|soft|computer|dev|coding/i.test(name)) {
+    return 'linear-gradient(135deg, #06B6D4 0%, #3B82F6 55%, #FF4D3D 135%)';
+  }
+  if (/math/i.test(name)) {
+    return 'linear-gradient(135deg, #F59E0B 0%, #F97316 55%, #FF4D3D 135%)';
+  }
+  if (/business|econ|marketing|finance/i.test(name)) {
+    return 'linear-gradient(135deg, #FF4D3D 0%, #FF7A45 60%, #F97316 130%)';
+  }
+  if (/history|social|geo/i.test(name)) {
+    return 'linear-gradient(135deg, #14B8A6 0%, #10B981 55%, #FF4D3D 135%)';
+  }
+  return 'linear-gradient(135deg, #1F1F1F 0%, #232323 45%, #FF4D3D 160%)';
+};
 
 const inferDifficultyFromQuestions = (questions: QuestionDto[] = []) => {
   if (!questions.length) return 'Mixed';
@@ -245,9 +298,9 @@ function DifficultyBadge({ difficulty }: { difficulty: string }) {
   );
 }
 
-function StatusBadge({ isPublic }: { isPublic: boolean }) {
+function StatusBadge({ isPublic, className = 'qs-status' }: { isPublic: boolean; className?: string }) {
   return (
-    <span className={`qs-status ${isPublic ? 'qs-status--public' : 'qs-status--private'}`}>
+    <span className={`${className} ${isPublic ? 'qs-status--public' : 'qs-status--private'}`}>
       <span className="material-symbols-outlined">{isPublic ? 'public' : 'lock'}</span>
       {isPublic ? 'Public' : 'Private'}
     </span>
@@ -256,57 +309,68 @@ function StatusBadge({ isPublic }: { isPublic: boolean }) {
 
 interface QuizSetCardProps {
   quizSet: QuizSetDto;
-  selected?: boolean;
   canManage?: boolean;
-  onSelect: () => void;
+  onPlay: () => void;
+  onManage: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  onAddQuestion: () => void;
 }
 
 function QuizSetCard({
   quizSet,
-  selected,
   canManage,
-  onSelect,
+  onPlay,
+  onManage,
   onEdit,
   onDelete,
-  onAddQuestion,
 }: QuizSetCardProps) {
   const handleButtonClick = (event: MouseEvent, action: () => void) => {
     event.stopPropagation();
     action();
   };
+  const categoryName = getCategoryName(quizSet);
 
   return (
-    <article
-      className={`qs-card ${selected ? 'qs-card--selected' : ''}`}
-      onClick={onSelect}
-    >
-      <div className="qs-card-top">
-        <span className="qs-category-pill">{getCategoryName(quizSet)}</span>
-        <StatusBadge isPublic={quizSet.isPublic} />
+    <article className="qs-card">
+      <div className="qs-card-art" style={{ background: categoryGradient(categoryName) }}>
+        <span className="qs-art-icon">
+          <span className="material-symbols-outlined">{categoryIcon(categoryName)}</span>
+        </span>
+        {categoryName !== 'No category' && (
+          <span className="qs-art-cat">{categoryName}</span>
+        )}
+        <StatusBadge isPublic={quizSet.isPublic} className="qs-status-pill" />
       </div>
-      <h3>{quizSet.title}</h3>
-      <p>{quizSet.description || 'No description yet.'}</p>
-      <div className="qs-card-meta">
-        <span>
-          <span className="material-symbols-outlined">quiz</span>
-          {getQuestionCount(quizSet)} questions
-        </span>
-        <span>
-          <span className="material-symbols-outlined">person</span>
-          {getCreatorName(quizSet)}
-        </span>
-        <DifficultyBadge difficulty={getDifficultyLabel(quizSet)} />
+      <div className="qs-card-body">
+        <h3 title={quizSet.title}>{quizSet.title}</h3>
+        <p>{quizSet.description || 'No description yet.'}</p>
+        <div className="qs-card-meta">
+          <span className="qs-meta-count">
+            <span className="material-symbols-outlined">quiz</span>
+            {getQuestionCount(quizSet)} questions
+          </span>
+          <DifficultyBadge difficulty={getDifficultyLabel(quizSet)} />
+        </div>
+        <div className="qs-card-foot">
+          <span className="qs-avatar">{getCreatorName(quizSet).charAt(0).toUpperCase()}</span>
+          <span className="qs-creator">{getCreatorName(quizSet)}</span>
+          <button
+            type="button"
+            className="qs-card-play"
+            onClick={onPlay}
+            aria-label={`Practice ${quizSet.title}`}
+          >
+            <span className="material-symbols-outlined">play_arrow</span>
+          </button>
+        </div>
       </div>
       {canManage && (
         <div className="qs-card-actions">
-          <button type="button" onClick={event => handleButtonClick(event, onAddQuestion)}>
-            <span className="material-symbols-outlined">add</span>
-            Add
+          <button type="button" className="qs-manage-link" onClick={event => handleButtonClick(event, onManage)}>
+            <span className="material-symbols-outlined">quiz</span>
+            Questions
           </button>
-          <button type="button" onClick={event => handleButtonClick(event, onEdit)}>
+          <button type="button" className="qs-manage-link" onClick={event => handleButtonClick(event, onEdit)}>
             <span className="material-symbols-outlined">edit</span>
             Edit
           </button>
@@ -736,7 +800,7 @@ function QuestionList({ questions, canManage, onEdit, onDelete }: QuestionListPr
           <article key={question.id ?? `${question.questionText}-${index}`} className="qs-question-card">
             <div className="qs-question-head">
               <div>
-                <span className="qs-question-number">Question {index + 1}</span>
+                <span className="qs-question-number">{String(index + 1).padStart(2, '0')}</span>
                 <h3>{question.questionText}</h3>
               </div>
               <div className="qs-question-actions">
@@ -766,7 +830,13 @@ function QuestionList({ questions, canManage, onEdit, onDelete }: QuestionListPr
               ))}
             </div>
             {question.explanationText && (
-              <p className="qs-explanation">{question.explanationText}</p>
+              <details className="qs-explanation">
+                <summary>
+                  <span className="material-symbols-outlined">lightbulb</span>
+                  Explanation
+                </summary>
+                <p>{question.explanationText}</p>
+              </details>
             )}
           </article>
         );
@@ -777,6 +847,7 @@ function QuestionList({ questions, canManage, onEdit, onDelete }: QuestionListPr
 
 export default function QuizSetsPage() {
   const { user } = useSelector((state: RootState) => state.auth);
+  const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<QuizSetTab>('public');
   const [publicQuizSets, setPublicQuizSets] = useState<QuizSetDto[]>([]);
@@ -786,20 +857,7 @@ export default function QuizSetsPage() {
   const [selectedQuizSetQuestions, setSelectedQuizSetQuestions] = useState<QuestionDto[]>([]);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<number | 'all'>('all');
-  const [flashcardPractice, setFlashcardPractice] = useState<{
-    title: string;
-    questions: QuestionDto[];
-    initialIndex: number;
-  } | null>(null);
-
-  const startFlashcardPractice = (quizSet: QuizSetDto | QuizSetDetailDto, questions: QuestionDto[]) => {
-    if (!questions.length) {
-      setError('This quiz set has no questions.');
-      return;
-    }
-    const shuffled = [...questions].sort(() => Math.random() - 0.5);
-    setFlashcardPractice({ title: quizSet.title, questions: shuffled, initialIndex: 0 });
-  };
+  const [pendingPracticeId, setPendingPracticeId] = useState<number | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
@@ -807,6 +865,7 @@ export default function QuizSetsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [manageQuizSet, setManageQuizSet] = useState<QuizSetDto | null>(null);
 
   const cursorRef = useRef<{ public: number | null; my: number | null; questions: number | null }>({
     public: null, my: null, questions: null,
@@ -1150,6 +1209,7 @@ export default function QuizSetsPage() {
   return (
     <AppLayout>
       <div className="qs-page">
+        <div className="qs-ambient" aria-hidden />
         <div className="qs-header">
           <div>
             <h1>Quiz Sets</h1>
@@ -1171,7 +1231,6 @@ export default function QuizSetsPage() {
           {[
             ['public', 'Public sets', 'public'],
             ['my', 'My sets', 'folder_managed'],
-            ['practice', 'Flashcard Practice', 'auto_stories'],
           ].map(([value, label, icon]) => (
             <button
               key={value}
@@ -1189,134 +1248,62 @@ export default function QuizSetsPage() {
         {notice && <div className="qs-alert qs-alert--success">{notice}</div>}
 
         {(activeTab === 'public' || activeTab === 'my') && (
-          <div className="qs-layout">
-            <aside className="qs-list-pane">
-              <div className="qs-toolbar">
-                <label className="qs-search">
-                  <span className="material-symbols-outlined">search</span>
-                  <input
-                    value={search}
-                    onChange={event => setSearch(event.target.value)}
-                    placeholder="Search title"
-                  />
-                </label>
-                <select
-                  value={categoryFilter}
-                  onChange={event => setCategoryFilter(event.target.value === 'all' ? 'all' : Number(event.target.value))}
-                >
-                  <option value="all">All categories</option>
-                  {categories.map(category => (
-                    <option key={category.id} value={category.id}>{category.name}</option>
-                  ))}
-                </select>
+          <div className="qs-browse">
+            <div className="qs-toolbar">
+              <label className="qs-search">
+                <span className="material-symbols-outlined">search</span>
+                <input
+                  value={search}
+                  onChange={event => setSearch(event.target.value)}
+                  placeholder="Search title"
+                />
+              </label>
+              <select
+                value={categoryFilter}
+                onChange={event => setCategoryFilter(event.target.value === 'all' ? 'all' : Number(event.target.value))}
+              >
+                <option value="all">All categories</option>
+                {categories.map(category => (
+                  <option key={category.id} value={category.id}>{category.name}</option>
+                ))}
+              </select>
+              <span className="qs-count">{activeQuizSets.length} quiz sets</span>
+            </div>
+
+            {isLoading ? (
+              <div className="qs-skeleton-stack">
+                <div />
+                <div />
+                <div />
               </div>
-
-              {isLoading ? (
-                <div className="qs-skeleton-stack">
-                  <div />
-                  <div />
-                  <div />
-                </div>
-              ) : activeQuizSets.length ? (
-                <div className="qs-card-list">
-                  {activeQuizSets.map(quizSet => (
-                    <QuizSetCard
-                      key={quizSet.id}
-                      quizSet={quizSet}
-                      selected={selectedQuizSet?.id === quizSet.id}
-                      canManage={canManageList}
-                      onSelect={() => void selectQuizSet(quizSet.id)}
-                      onEdit={() => openEditQuizSet(quizSet)}
-                      onDelete={() => void handleDeleteQuizSet(quizSet)}
-                      onAddQuestion={() => openAddQuestion(quizSet)}
-                    />
-                  ))}
-                  <div ref={sentinelRef} style={{ height: 1 }} />
-                  {isLoadingMore && (
-                    <div className="qs-skeleton-stack"><div /><div /><div /></div>
-                  )}
-                </div>
-              ) : (
-                <div className="qs-empty">
-                  <span className="material-symbols-outlined">folder_off</span>
-                  <p>No quiz sets found.</p>
-                </div>
-              )}
-            </aside>
-
-            <section className="qs-detail-pane">
-              {isDetailLoading ? (
-                <div className="qs-detail-loading">Loading detail...</div>
-              ) : selectedQuizSet ? (
-                <>
-                  <div className="qs-detail-header">
-                    <div>
-                      <div className="qs-detail-kicker">{getCategoryName(selectedQuizSet)}</div>
-                      <h2>{selectedQuizSet.title}</h2>
-                      <p>{selectedQuizSet.description || 'No description yet.'}</p>
-                      <div className="qs-detail-meta">
-                        <span>{getQuestionCount(selectedQuizSet)} questions</span>
-                        <DifficultyBadge difficulty={getDifficultyLabel(selectedQuizSet)} />
-                        <StatusBadge isPublic={selectedQuizSet.isPublic} />
-                        <span>Creator: {getCreatorName(selectedQuizSet)}</span>
-                      </div>
-                    </div>
-                    <div className="qs-detail-actions">
-                      <button type="button" className="qs-btn qs-btn--primary" onClick={() => {
-                        startFlashcardPractice(selectedQuizSet, selectedQuizSetQuestions);
-                      }}>
-                        <span className="material-symbols-outlined">playing_cards</span>
-                        Practice
-                      </button>
-                      {selectedCanManage && (
-                        <>
-                          <button type="button" className="qs-btn qs-btn--ghost" onClick={() => openAddQuestion(selectedQuizSet)}>
-                            <span className="material-symbols-outlined">add</span>
-                            Add question
-                          </button>
-                          <button type="button" className="qs-btn qs-btn--ghost" onClick={() => openEditQuizSet(selectedQuizSet)}>
-                            <span className="material-symbols-outlined">edit</span>
-                            Edit set
-                          </button>
-                          <button type="button" className="qs-btn qs-btn--danger" onClick={() => void handleDeleteQuizSet(selectedQuizSet)}>
-                            <span className="material-symbols-outlined">delete</span>
-                            Delete set
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <QuestionList
-                    questions={selectedQuizSetQuestions}
-                    canManage={selectedCanManage}
-                    onEdit={openEditQuestion}
-                    onDelete={question => void handleDeleteQuestion(question)}
+            ) : activeQuizSets.length ? (
+              <div className="qs-grid">
+                {activeQuizSets.map(quizSet => (
+                  <QuizSetCard
+                    key={quizSet.id}
+                    quizSet={quizSet}
+                    canManage={canManageList}
+                    onPlay={() => navigate(`/quiz/${quizSet.id}`)}
+                    onManage={() => setManageQuizSet(quizSet)}
+                    onEdit={() => openEditQuizSet(quizSet)}
+                    onDelete={() => void handleDeleteQuizSet(quizSet)}
                   />
-                  {hasMoreRef.current.questions && (
-                    <div ref={sentinelRef} style={{ height: 1 }} />
-                  )}
-                  {isDetailLoading && (
-                    <div className="qs-skeleton-stack" style={{ marginTop: 8 }}>
-                      <div /><div />
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="qs-empty qs-empty--detail">
-                  <span className="material-symbols-outlined">view_list</span>
-                  <p>Select a quiz set to view questions.</p>
-                </div>
-              )}
-            </section>
+                ))}
+                <div ref={sentinelRef} style={{ height: 1 }} />
+                {isLoadingMore && (
+                  <div className="qs-loading-more">
+                    <span className="qs-pulse-dot" />
+                    Loading more quiz sets…
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="qs-empty">
+                <span className="material-symbols-outlined">folder_off</span>
+                <p>No quiz sets found. Try adjusting your search or filters.</p>
+              </div>
+            )}
           </div>
-        )}
-
-        {activeTab === 'practice' && (
-          <FlashcardPractice
-            quizSets={practiceQuizSets}
-            isLoadingQuizSets={isLoading}
-            onRefresh={() => void loadQuizSets()}
-          />
         )}
       </div>
 
@@ -1342,22 +1329,14 @@ export default function QuizSetsPage() {
         />
       )}
 
-      {flashcardPractice && (
-        <div className="qs-modal-overlay" role="dialog" aria-modal="true" style={{ zIndex: 1000 }}>
-          <div className="qs-modal" style={{ maxWidth: 700, minHeight: 500 }}>
-            <div className="qs-modal-header">
-              <h2>Practice: {flashcardPractice.title}</h2>
-              <button type="button" className="qs-icon-btn" onClick={() => setFlashcardPractice(null)} aria-label="Close">
-                <span className="material-symbols-outlined">close</span>
-              </button>
-            </div>
-            <FlashcardDeck
-              questions={flashcardPractice.questions}
-              initialIndex={flashcardPractice.initialIndex}
-              onClose={() => setFlashcardPractice(null)}
-            />
-          </div>
-        </div>
+      {manageQuizSet && (
+        <ManageQuizSetModal
+          quizSet={manageQuizSet}
+          categories={categories}
+          onEditSet={() => openEditQuizSet(manageQuizSet)}
+          onClose={() => setManageQuizSet(null)}
+          onChanged={() => void loadQuizSets()}
+        />
       )}
 
       <style>{quizSetPageCSS}</style>
@@ -1365,13 +1344,181 @@ export default function QuizSetsPage() {
   );
 }
 
+interface ManageQuizSetModalProps {
+  quizSet: QuizSetDto;
+  categories: CategoryDto[];
+  onEditSet: () => void;
+  onClose: () => void;
+  onChanged: () => void;
+}
+
+function ManageQuizSetModal({ quizSet, categories, onEditSet, onClose, onChanged }: ManageQuizSetModalProps) {
+  const [questions, setQuestions] = useState<QuestionDto[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [questionModal, setQuestionModal] = useState<{
+    title: string;
+    initialValue: QuestionFormState;
+    mode: 'add' | 'edit';
+  } | null>(null);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setError('');
+    try {
+      const detail = await quizSetApi.getQuizSetDetail(quizSet.id);
+      setQuestions(detail.questions ?? []);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [quizSet.id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const openAdd = () => {
+    setQuestionModal({
+      title: `Add question to ${quizSet.title}`,
+      initialValue: defaultQuestionForm(quizSet.categoryId ?? null, quizSet.id),
+      mode: 'add',
+    });
+  };
+
+  const openEdit = (question: QuestionDto) => {
+    setQuestionModal({
+      title: 'Edit question',
+      initialValue: questionToFormState(question, quizSet.categoryId ?? null, quizSet.id),
+      mode: 'edit',
+    });
+  };
+
+  const handleSave = async (form: QuestionFormState) => {
+    if (!questionModal) return;
+    setIsSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      if (questionModal.mode === 'edit') {
+        if (!form.id) throw new Error('Missing question id.');
+        await quizSetApi.updateQuestion(form.id, buildQuestionPayload(form, quizSet.id));
+      } else {
+        await quizSetApi.addQuestionToQuizSet(quizSet.id, buildQuestionPayload(form, quizSet.id));
+      }
+      setNotice(questionModal.mode === 'edit' ? 'Question updated.' : 'Question added.');
+      setQuestionModal(null);
+      await load();
+      void onChanged();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = async (question: QuestionDto) => {
+    if (!question.id) return;
+    if (!window.confirm(`Delete question "${question.questionText || 'Untitled'}"?`)) return;
+    setIsSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await quizSetApi.deleteQuestion(question.id);
+      setNotice('Question deleted.');
+      await load();
+      void onChanged();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="qs-modal-overlay" role="dialog" aria-modal="true">
+      <div className="qs-modal qs-modal--wide qs-manage-modal">
+        <div className="qs-modal-header qs-manage-header">
+          <div>
+            <h2>{quizSet.title}</h2>
+            <p className="qs-manage-sub">
+              {getQuestionCount(quizSet)} questions · {getCategoryName(quizSet)} ·{' '}
+              {quizSet.isPublic ? 'Public' : 'Private'}
+            </p>
+          </div>
+          <button type="button" className="qs-icon-btn" onClick={onClose} aria-label="Close">
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        {notice && <div className="qs-alert qs-alert--success">{notice}</div>}
+        {error && <div className="qs-alert qs-alert--error">{error}</div>}
+
+        <div className="qs-manage-actions">
+          <div className="qs-manage-actions-left">
+            <button type="button" className="qs-btn qs-btn--ghost" onClick={() => void load()} disabled={isLoading}>
+              <span className="material-symbols-outlined">refresh</span>
+              Reload
+            </button>
+            <button type="button" className="qs-btn qs-btn--ghost" onClick={onEditSet}>
+              <span className="material-symbols-outlined">edit</span>
+              Edit set
+            </button>
+          </div>
+          <button type="button" className="qs-btn qs-btn--primary" onClick={openAdd}>
+            <span className="material-symbols-outlined">add</span>
+            Add question
+          </button>
+        </div>
+
+        <div className="qs-manage-body">
+          {isLoading ? (
+            <div className="qs-skeleton-stack">
+              <div />
+              <div />
+              <div />
+            </div>
+          ) : questions.length ? (
+            <QuestionList
+              questions={questions}
+              canManage
+              onEdit={openEdit}
+              onDelete={question => void handleDelete(question)}
+            />
+          ) : (
+            <div className="qs-empty">
+              <span className="material-symbols-outlined">help_center</span>
+              <p>No questions yet. Add a first question to start practicing.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {questionModal && (
+        <QuestionModal
+          title={questionModal.title}
+          categories={categories}
+          initialValue={questionModal.initialValue}
+          isSaving={isSaving}
+          onClose={() => setQuestionModal(null)}
+          onSubmit={handleSave}
+        />
+      )}
+    </div>
+  );
+}
+
 interface FlashcardPracticeProps {
   quizSets: QuizSetDto[];
   isLoadingQuizSets: boolean;
   onRefresh: () => void;
+  initialSelectedId?: number | null;
 }
 
-function FlashcardPractice({ quizSets, isLoadingQuizSets, onRefresh }: FlashcardPracticeProps) {
+function FlashcardPractice({ quizSets, isLoadingQuizSets, onRefresh, initialSelectedId }: FlashcardPracticeProps) {
   const [step, setStep] = useState<'select' | 'practice' | 'results'>('select');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
@@ -1383,7 +1530,36 @@ function FlashcardPractice({ quizSets, isLoadingQuizSets, onRefresh }: Flashcard
   const [slideDir, setSlideDir] = useState<'left' | 'right' | null>(null);
   const [slideReady, setSlideReady] = useState(false);
   const [cardKey, setCardKey] = useState(0);
+  const [flash, setFlash] = useState<'known' | 'unknown' | null>(null);
   const animatingRef = useRef(false);
+  const lastAutoIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!initialSelectedId || initialSelectedId === lastAutoIdRef.current) return;
+    lastAutoIdRef.current = initialSelectedId;
+    let active = true;
+    setIsLoading(true);
+    quizSetApi
+      .getPracticeQuestions(initialSelectedId)
+      .then(data => {
+        if (!active) return;
+        const shuffled = [...data].sort(() => Math.random() - 0.5);
+        if (!shuffled.length) return;
+        setSelectedId(initialSelectedId);
+        setQuestions(shuffled);
+        setIndex(0);
+        setFlipped(false);
+        setAnswers([]);
+        setStep('practice');
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialSelectedId]);
 
   useEffect(() => {
     if (slideDir) {
@@ -1428,11 +1604,17 @@ function FlashcardPractice({ quizSets, isLoadingQuizSets, onRefresh }: Flashcard
   const handleAnswer = (known: boolean) => {
     if (animatingRef.current) return;
     setAnswers(prev => [...prev, known]);
+    setFlash(known ? 'known' : 'unknown');
     if (index < questions.length - 1) {
       animatingRef.current = true;
-      setSlideDir('left');
+      window.setTimeout(() => setSlideDir('left'), 300);
     } else {
-      setStep('results');
+      animatingRef.current = true;
+      window.setTimeout(() => {
+        setStep('results');
+        setFlash(null);
+        animatingRef.current = false;
+      }, 540);
     }
   };
 
@@ -1445,6 +1627,7 @@ function FlashcardPractice({ quizSets, isLoadingQuizSets, onRefresh }: Flashcard
   const handleSlideEnd = () => {
     if (!animatingRef.current || !slideDir) return;
     animatingRef.current = false;
+    setFlash(null);
     if (slideDir === 'left') {
       setIndex(i => i + 1);
     } else {
@@ -1486,14 +1669,14 @@ function FlashcardPractice({ quizSets, isLoadingQuizSets, onRefresh }: Flashcard
             <div className="qs-live-stats">
               <span className="qs-live-stat qs-live-stat--known">
                 <span className="material-symbols-outlined">check_circle</span>
-                {correctCount}
+                <span key={correctCount} className="qs-stat-pop">{correctCount}</span>
               </span>
               <span className="qs-live-stat qs-live-stat--unknown">
                 <span className="material-symbols-outlined">cancel</span>
-                {totalAnswered - correctCount}
+                <span key={totalAnswered - correctCount} className="qs-stat-pop">{totalAnswered - correctCount}</span>
               </span>
               {totalAnswered > 0 && (
-                <span className="qs-live-stat">{accuracy}%</span>
+                <span className="qs-live-stat qs-stat-pop">{accuracy}%</span>
               )}
             </div>
           </div>
@@ -1543,7 +1726,7 @@ function FlashcardPractice({ quizSets, isLoadingQuizSets, onRefresh }: Flashcard
               </div>
             </div>
           ) : (
-            <div key={cardKey} className="qs-slide-wrap qs-card-enter">
+            <div key={cardKey} className={`qs-slide-wrap qs-card-enter ${flash ? `qs-flash--${flash}` : ''}`}>
               <div className="qs-flashcard-wrap">
                 <div className={`qs-flashcard-scene ${flipped ? 'flipped' : ''}`} onClick={() => setFlipped(f => !f)}>
                   <div className="qs-flashcard-inner">
@@ -1721,125 +1904,6 @@ function FlashcardPractice({ quizSets, isLoadingQuizSets, onRefresh }: Flashcard
         </div>
       )}
     </section>
-  );
-}
-
-function FlashcardDeck({ questions, initialIndex, onClose }: {
-  questions: QuestionDto[];
-  initialIndex: number;
-  onClose: () => void;
-}) {
-  const [index, setIndex] = useState(initialIndex);
-  const [flipped, setFlipped] = useState(false);
-  const question = questions[index];
-
-  const goNext = () => {
-    if (index < questions.length - 1) {
-      setIndex(i => i + 1);
-      setFlipped(false);
-    }
-  };
-
-  const goPrev = () => {
-    if (index > 0) {
-      setIndex(i => i - 1);
-      setFlipped(false);
-    }
-  };
-
-  if (!question) {
-    return <div className="qs-detail-loading">No questions.</div>;
-  }
-
-  const correctOption = question.options?.find(o => o.isCorrect);
-  const options = question.options?.filter(o => o.text.trim()) ?? [];
-  const difficulty = DIFFICULTIES.find(d => d.value === question.difficulty)?.label ?? 'Easy';
-
-  return (
-    <div style={{ padding: '24px 0' }}>
-      <div style={{ textAlign: 'center', marginBottom: 16, color: 'rgba(255,255,255,0.4)', fontSize: 13 }}>
-        {index + 1} / {questions.length}
-      </div>
-
-      <div
-        onClick={() => setFlipped(f => !f)}
-        style={{
-          minHeight: 280,
-          background: 'linear-gradient(135deg, rgba(255,77,61,0.15), rgba(255,107,61,0.1))',
-          border: '1px solid rgba(255,77,61,0.25)',
-          borderRadius: 16,
-          padding: 32,
-          cursor: 'pointer',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          alignItems: 'center',
-          textAlign: 'center',
-          transition: 'all 0.3s',
-          userSelect: 'none',
-        }}
-      >
-        {!flipped ? (
-          <>
-            <span className="material-symbols-outlined" style={{ fontSize: 32, color: 'rgba(255,77,61,0.5)', marginBottom: 16 }}>
-              lightbulb
-            </span>
-            <p style={{ fontSize: 20, lineHeight: 1.5, fontWeight: 600, marginBottom: 8 }}>{question.questionText}</p>
-            {question.imageUrl && <img src={question.imageUrl} alt="" style={{ maxHeight: 150, borderRadius: 8, marginTop: 8 }} />}
-            <p style={{ marginTop: 16, fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>Tap to reveal answer</p>
-          </>
-        ) : (
-          <>
-            <span className="material-symbols-outlined" style={{ fontSize: 32, color: 'rgba(34,197,94,0.6)', marginBottom: 16 }}>
-              check_circle
-            </span>
-            <p style={{ fontSize: 20, lineHeight: 1.5, fontWeight: 600, color: '#22c55e', marginBottom: 16 }}>
-              {correctOption ? correctOption.text : 'No correct answer defined'}
-            </p>
-            {question.explanationText && (
-              <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5, maxWidth: 500 }}>
-                {question.explanationText}
-              </p>
-            )}
-            <div style={{ marginTop: 16, width: '100%', maxWidth: 400 }}>
-              {options.map((opt, i) => (
-                <div key={i} style={{
-                  padding: '8px 12px',
-                  marginBottom: 4,
-                  borderRadius: 8,
-                  fontSize: 14,
-                  background: opt.isCorrect ? 'rgba(34,197,94,0.15)' : 'rgba(255,255,255,0.05)',
-                  border: `1px solid ${opt.isCorrect ? 'rgba(34,197,94,0.3)' : 'rgba(255,255,255,0.08)'}`,
-                  color: opt.isCorrect ? '#22c55e' : 'rgba(255,255,255,0.5)',
-                }}>
-                  <span style={{ fontWeight: 700, marginRight: 8 }}>{opt.key}.</span>
-                  {opt.text}
-                  {opt.isCorrect && <span className="material-symbols-outlined" style={{ fontSize: 16, marginLeft: 8, verticalAlign: 'middle' }}>check</span>}
-                </div>
-              ))}
-            </div>
-            <span style={{ marginTop: 12, fontSize: 11, color: 'rgba(255,77,61,0.4)' }}>
-              Difficulty: {difficulty}
-            </span>
-          </>
-        )}
-      </div>
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 20 }}>
-        <button className="qs-btn qs-btn--ghost" onClick={goPrev} disabled={index === 0} style={{ minWidth: 100 }}>
-          <span className="material-symbols-outlined">chevron_left</span>
-          Previous
-        </button>
-        <button className="qs-btn qs-btn--primary" onClick={onClose} style={{ minWidth: 100 }}>
-          <span className="material-symbols-outlined">close</span>
-          Exit
-        </button>
-        <button className="qs-btn qs-btn--ghost" onClick={goNext} disabled={index >= questions.length - 1} style={{ minWidth: 100 }}>
-          Next
-          <span className="material-symbols-outlined">chevron_right</span>
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -2930,5 +2994,1174 @@ const quizSetPageCSS = `
   cursor: not-allowed;
   transform: none !important;
   box-shadow: none !important;
+}
+
+/* ═══════════════════ NEON KNOWLEDGE ARENA — v2 visual system ═══════════════════ */
+.qs-page {
+  --q-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+}
+/* ── Ambient animated background (20-30s slow drift) ── */
+.qs-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.qs-ambient::before,
+.qs-ambient::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+.qs-ambient::before {
+  top: -22vh;
+  left: -12vw;
+  width: 56vw;
+  height: 56vw;
+  background: radial-gradient(circle, rgba(255, 77, 61, 0.30), rgba(255, 46, 99, 0.12) 55%, transparent 72%);
+  filter: blur(105px);
+  animation: qsDriftA 27s ease-in-out infinite;
+}
+.qs-ambient::after {
+  bottom: -24vh;
+  right: -10vw;
+  width: 60vw;
+  height: 60vw;
+  background: radial-gradient(circle, rgba(255, 122, 69, 0.26), rgba(255, 77, 61, 0.10) 55%, transparent 74%);
+  filter: blur(115px);
+  animation: qsDriftB 33s ease-in-out infinite;
+}
+@keyframes qsDriftA {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(14vw, 10vh) scale(1.08); }
+}
+@keyframes qsDriftB {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-12vw, -9vh) scale(1.06); }
+}
+.qs-page > *:not(.qs-ambient) { position: relative; z-index: 1; }
+
+/* ── Hero header + red light streak ── */
+.qs-header,
+.qs-pane-header {
+  position: relative;
+  padding-bottom: 18px;
+  border-bottom: none;
+}
+.qs-header::after,
+.qs-pane-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 77, 61, 0.9) 30%, rgba(255, 122, 69, 0.7) 60%, transparent);
+  box-shadow: 0 0 18px rgba(255, 77, 61, 0.35);
+}
+.qs-header h1,
+.qs-pane-header h2 {
+  font-size: 32px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+.qs-header h1 {
+  background: linear-gradient(92deg, #fff, #ffd9d0 60%, #FF7A45);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.qs-header p,
+.qs-pane-header p { color: rgba(255, 255, 255, 0.42); }
+
+/* ── Segmented glass tab navigation + light beam ── */
+.qs-tabs {
+  gap: 4px;
+  flex-wrap: nowrap;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  backdrop-filter: blur(14px);
+  overflow-x: auto;
+}
+.qs-tabs button {
+  position: relative;
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.5);
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 16px;
+  font-size: 13px;
+  transition: color 0.25s var(--q-ease), background 0.25s var(--q-ease), box-shadow 0.25s var(--q-ease);
+}
+.qs-tabs button::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -3px;
+  height: 2px;
+  background: linear-gradient(90deg, #FF4D3D, #FF7A45);
+  box-shadow: 0 0 12px rgba(255, 77, 61, 0.8);
+  transform: scaleX(0);
+  opacity: 0;
+  transition: transform 0.35s var(--q-ease), opacity 0.35s var(--q-ease);
+}
+.qs-tabs button:hover { color: #fff; }
+.qs-tabs button.active {
+  color: #fff;
+  background: linear-gradient(135deg, rgba(255, 77, 61, 0.22), rgba(255, 122, 69, 0.08));
+  box-shadow: 0 0 30px rgba(255, 77, 61, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.qs-tabs button.active::after { transform: scaleX(1); opacity: 1; }
+@media (max-width: 760px) {
+  .qs-tabs { width: 100%; }
+  .qs-tabs button { flex: 1; justify-content: center; }
+}
+
+/* ── Panes deeper glass ── */
+.qs-list-pane,
+.qs-detail-pane,
+.qs-full-pane {
+  background: linear-gradient(165deg, rgba(14, 21, 36, 0.82), rgba(10, 13, 22, 0.62));
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.qs-layout { grid-template-columns: minmax(320px, 440px) 1fr; }
+@media (max-width: 1100px) {
+  .qs-layout { grid-template-columns: 1fr; }
+}
+
+/* ── Library pane head ── */
+.qs-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qs-pane-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.5);
+}
+.qs-pane-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 122, 69, 0.85);
+}
+
+/* ── Quiz set card: glass depth + hover lift + light sweep ── */
+.qs-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(160deg, rgba(16, 22, 41, 0.72), rgba(12, 17, 31, 0.6));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(12px);
+  transition: transform 0.25s var(--q-ease), box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+  will-change: transform;
+}
+.qs-card:hover {
+  transform: translateY(-3px) scale(1.01);
+  border-color: rgba(255, 77, 61, 0.5);
+  background: linear-gradient(160deg, rgba(24, 31, 54, 0.82), rgba(14, 18, 33, 0.66));
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.5), 0 0 34px rgba(255, 77, 61, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.qs-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -80%;
+  width: 45%;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02), transparent);
+  transform: skewX(-18deg);
+  pointer-events: none;
+  transition: left 0.6s var(--q-ease);
+}
+.qs-card:hover::after { left: 130%; }
+.qs-card--selected {
+  border-color: rgba(255, 77, 61, 0.65);
+  background: linear-gradient(160deg, rgba(30, 24, 42, 0.85), rgba(14, 11, 31, 0.7));
+  box-shadow: 0 0 30px rgba(255, 77, 61, 0.15);
+}
+
+/* ── Difficulty energy dots ── */
+.qs-difficulty {
+  position: relative;
+  padding-left: 17px;
+}
+.qs-difficulty::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.qs-difficulty--easy {
+  color: #35E6A5;
+  border-color: rgba(53, 230, 165, 0.32);
+  background: rgba(53, 230, 165, 0.08);
+}
+.qs-difficulty--easy::before { background: #35E6A5; box-shadow: 0 0 12px rgba(53, 230, 165, 0.8); }
+.qs-difficulty--medium {
+  color: #FFB547;
+  border-color: rgba(255, 181, 71, 0.32);
+  background: rgba(255, 181, 71, 0.08);
+}
+.qs-difficulty--medium::before { background: #FFB547; box-shadow: 0 0 12px rgba(255, 181, 71, 0.75); }
+.qs-difficulty--hard {
+  color: #FF5A76;
+  border-color: rgba(255, 90, 118, 0.34);
+  background: rgba(255, 90, 118, 0.08);
+}
+.qs-difficulty--hard::before { background: #FF5A76; box-shadow: 0 0 12px rgba(255, 46, 99, 0.8); }
+.qs-difficulty--mixed {
+  color: #FFC9A3;
+  border-color: rgba(255, 138, 92, 0.36);
+  background: linear-gradient(135deg, rgba(255, 77, 61, 0.14), rgba(255, 122, 69, 0.1));
+}
+.qs-difficulty--mixed::before {
+  background: linear-gradient(135deg, #FF4D3D, #FF7A45);
+  box-shadow: 0 0 10px rgba(255, 77, 61, 0.7);
+}
+.qs-option-view--correct { box-shadow: 0 0 18px rgba(53, 230, 165, 0.14); }
+
+/* ── Detail hero identity (category ambient) ── */
+.qs-detail-header {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  padding: 18px 24px 20px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+.qs-detail-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(180deg, rgba(5, 7, 13, 0.1), rgba(5, 7, 13, 0.38));
+}
+.qs-detail-header > * { position: relative; z-index: 1; }
+.qs-detail-kicker { color: #FF7A45; text-shadow: 0 0 16px rgba(255, 122, 69, 0.5); }
+.qs-detail-header h2 {
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.4);
+}
+
+/* ── Question knowledge modules ── */
+.qs-question-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(14, 19, 36, 0.7), rgba(10, 13, 24, 0.5));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.qs-question-card h3 {
+  position: relative;
+  z-index: 1;
+  padding-right: 46px;
+}
+.qs-question-head { position: relative; z-index: 1; }
+.qs-question-actions { position: relative; z-index: 2; }
+.qs-question-number {
+  position: absolute;
+  top: -2px;
+  right: 10px;
+  z-index: 0;
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(255, 77, 61, 0.07);
+  letter-spacing: 0;
+  pointer-events: none;
+}
+
+/* ── Command modal (fade + scale) ── */
+.qs-modal-overlay {
+  background: rgba(12, 15, 24, 0.72);
+  backdrop-filter: blur(12px);
+}
+.qs-modal {
+  border-radius: 18px;
+  background: linear-gradient(170deg, rgba(17, 24, 42, 0.97), rgba(9, 12, 24, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), 0 0 60px rgba(255, 77, 61, 0.07);
+  animation: qsModalIn 0.3s var(--q-ease);
+}
+@keyframes qsModalIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.965); }
+  to { opacity: 1; transform: none; }
+}
+.qs-modal-header h2 {
+  background: linear-gradient(92deg, #fff, #ffd9d0 60%, #FF7A45);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ── Micro-interactions ── */
+.qs-btn { border-radius: 10px; transition: all 0.2s var(--q-ease); }
+.qs-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(255, 77, 61, 0.35);
+}
+.qs-btn--ghost:hover:not(:disabled) { transform: translateY(-1px); }
+.qs-icon-btn { border-radius: 9px; transition: all 0.2s var(--q-ease); }
+.qs-icon-btn:hover { transform: translateY(-1px); }
+
+/* ── Practice Arena: progress bar living ── */
+.qs-practice-bar div {
+  background: linear-gradient(90deg, #FF2E63, #FF4D3D, #FF8A4D);
+  box-shadow: 0 0 12px rgba(255, 77, 61, 0.7);
+  position: relative;
+  overflow: hidden;
+}
+.qs-practice-bar div::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 60%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: qsBarSweep 2.2s linear infinite;
+}
+@keyframes qsBarSweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(230%); }
+}
+.qs-live-stats {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  padding: 8px 14px;
+  backdrop-filter: blur(8px);
+}
+.qs-stat-pop { display: inline-block; animation: qsStatPop 0.4s var(--q-ease); }
+@keyframes qsStatPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+/* ── 3D flip (rotateY) + arena faces ── */
+.qs-flashcard-scene { perspective: 1400px; }
+.qs-flashcard-inner { transform-style: preserve-3d; }
+.qs-flashcard-scene.flipped .qs-flashcard-inner { transform: rotateY(180deg); }
+.qs-flashcard-face { border-radius: 28px; }
+.qs-flashcard-front {
+  background: radial-gradient(120% 160% at 18% 0%, rgba(255, 77, 61, 0.16), rgba(16, 23, 41, 0.2) 46%, #0d1220 78%) !important;
+  border-color: rgba(255, 77, 61, 0.28);
+}
+.qs-flashcard-back {
+  transform: rotateY(180deg);
+  background: radial-gradient(120% 150% at 15% 0%, rgba(53, 230, 165, 0.1), rgba(10, 17, 30, 0.4) 45%, #0b1424 80%) !important;
+  border-color: rgba(53, 230, 165, 0.28);
+}
+.qs-flashcard-scene.flipped .qs-flashcard-back { animation: qsAnswerPulse 1.4s ease-out; }
+@keyframes qsAnswerPulse {
+  0% { text-shadow: none; }
+  30% { text-shadow: 0 0 34px rgba(53, 230, 165, 0.9); }
+  100% { text-shadow: 0 0 20px rgba(53, 230, 165, 0.2); }
+}
+.qs-practice-full { position: relative; }
+.qs-practice-full::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 25%, rgba(255, 77, 61, 0.08), transparent 60%);
+}
+
+/* ── Know / Don't Know flash ── */
+.qs-flash--known { animation: qsFlashKnown 0.3s ease; }
+.qs-flash--unknown { animation: qsFlashUnknown 0.3s ease; }
+@keyframes qsFlashKnown {
+  0% { box-shadow: 0 0 0 rgba(53, 230, 165, 0); }
+  30% { box-shadow: 0 0 60px rgba(53, 230, 165, 0.5); }
+  100% { box-shadow: 0 0 0 rgba(53, 230, 165, 0); }
+}
+@keyframes qsFlashUnknown {
+  0% { transform: translateX(0); }
+  20% { transform: translateX(-9px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(4px); }
+  100% { transform: translateX(0); }
+}
+
+/* ── Cinematic results ── */
+.qs-results { padding: 40px 20px 48px; }
+.qs-results-icon {
+  font-size: 76px;
+  color: rgba(255, 77, 61, 0.85);
+  filter: drop-shadow(0 0 30px rgba(255, 77, 61, 0.5));
+  animation: qsResultPop 0.8s var(--q-ease) both;
+}
+@keyframes qsResultPop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.qs-results-title {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  background: linear-gradient(92deg, #fff, #ffd9d0 60%, #FF7A45);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: qsFadeUp 0.7s var(--q-ease) 0.15s both;
+}
+.qs-results-stats { gap: 14px; }
+.qs-stat-card {
+  min-width: 140px;
+  padding: 20px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  animation: qsFadeUp 0.7s var(--q-ease) both;
+}
+.qs-stat-card:nth-child(2) { animation-delay: 0.25s; }
+.qs-stat-card:nth-child(3) { animation-delay: 0.4s; }
+.qs-stat-card--correct { border-color: rgba(53, 230, 165, 0.3); background: rgba(53, 230, 165, 0.06); }
+.qs-stat-card--wrong { border-color: rgba(255, 77, 61, 0.3); background: rgba(255, 46, 99, 0.06); }
+.qs-stat-value {
+  font-size: 44px;
+  font-weight: 900;
+  color: #fff;
+  display: block;
+}
+.qs-stat-card--correct .qs-stat-value { color: #35E6A5; text-shadow: 0 0 24px rgba(53, 230, 165, 0.4); }
+.qs-stat-card--wrong .qs-stat-value { color: #FF5A76; text-shadow: 0 0 24px rgba(255, 46, 99, 0.4); }
+.qs-stat-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.45);
+  margin-top: 4px;
+  display: block;
+}
+@keyframes qsFadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.qs-results .qs-btn { animation: qsFadeUp 0.6s var(--q-ease) 0.5s both; }
+
+/* ═══════════ v2.1 — breathing room + hierarchy (UI review) ═══════════ */
+.qs-page { gap: 16px; }
+.qs-header,
+.qs-pane-header { padding-bottom: 14px; }
+.qs-header h1 {
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+.qs-pane-header h2 { font-size: 20px; }
+.qs-header p { margin-top: 6px; }
+
+/* Tabs */
+.qs-tabs { padding: 6px; }
+.qs-tabs button { padding: 10px 18px; border-radius: 10px; }
+.qs-tabs button.active {
+  background: linear-gradient(135deg, rgba(255, 77, 61, 0.3), rgba(255, 122, 69, 0.12));
+  box-shadow: 0 0 34px rgba(255, 77, 61, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Left library */
+.qs-list-pane { padding: 18px; gap: 14px; }
+.qs-pane-head,
+.qs-toolbar { flex-shrink: 0; }
+.qs-card-list {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  gap: 12px;
+}
+.qs-card {
+  padding: 13px 15px;
+  flex-shrink: 0;
+  min-height: 0;
+}
+.qs-card h3 { font-size: 15px; font-weight: 700; }
+.qs-card p { line-height: 1.5; }
+.qs-card-meta { margin-top: 12px; }
+.qs-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.qs-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, #8B5CF6, #6366F1);
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.4);
+  text-transform: uppercase;
+}
+.qs-creator { font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.62); }
+.qs-card-actions {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.qs-category-pill {
+  color: #C4B5FD;
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(139, 92, 246, 0.3);
+}
+
+/* Detail: breathing room + stat chips */
+.qs-detail-pane { padding: 24px; }
+.qs-detail-header { padding: 26px 28px; margin-bottom: 20px; }
+.qs-detail-meta span:not(.qs-difficulty):not(.qs-status) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+/* Questions: refined number + aligned options + collapsible explain */
+.qs-question-list { gap: 14px; }
+.qs-question-card { padding: 16px 18px; }
+.qs-question-card h3 { padding-right: 0; }
+.qs-question-head { margin-bottom: 12px; }
+.qs-question-number {
+  position: static;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 77, 61, 0.62);
+  margin-bottom: 5px;
+}
+.qs-option-list { gap: 10px; }
+.qs-option-view {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+.qs-option-view--correct {
+  border-color: rgba(53, 230, 165, 0.38);
+  background: linear-gradient(135deg, rgba(53, 230, 165, 0.13), rgba(53, 230, 165, 0.04));
+  box-shadow: 0 0 18px rgba(53, 230, 165, 0.08);
+}
+.qs-option-view--correct p { color: #B5F7D6; }
+.qs-explanation {
+  margin-top: 14px;
+  border: 1px solid rgba(255, 77, 61, 0.18);
+  border-left: 2px solid rgba(255, 77, 61, 0.6);
+  border-radius: 10px;
+  background: rgba(255, 77, 61, 0.05);
+  padding: 10px 14px;
+}
+.qs-explanation summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 180, 150, 0.9);
+  user-select: none;
+}
+.qs-explanation summary::-webkit-details-marker { display: none; }
+.qs-explanation summary .material-symbols-outlined { font-size: 15px; }
+.qs-explanation[open] summary { color: #ff9d7a; }
+.qs-explanation p {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.6);
+  border: none;
+  padding: 0;
+}
+
+/* Infinite scroll indicator */
+.qs-loading-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.4);
+}
+.qs-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #FF4D3D;
+  box-shadow: 0 0 10px rgba(255, 77, 61, 0.8);
+  animation: qsPulse 1.2s ease-in-out infinite;
+}
+
+/* ============ v2.2 full-screen grid ============ */
+.qs-browse {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+}
+.qs-browse .qs-toolbar {
+  display: grid;
+  grid-template-columns: minmax(240px, 420px) 220px auto;
+  gap: 10px;
+  align-items: center;
+}
+.qs-browse .qs-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.42);
+  white-space: nowrap;
+  text-align: right;
+}
+.qs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  overflow-y: auto;
+  padding: 2px 4px 6px;
+  align-content: start;
+}
+.qs-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex-shrink: 0;
+  background: linear-gradient(170deg, rgba(18, 18, 18, 0.9), rgba(13, 13, 13, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.qs-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 77, 61, 0.45);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 77, 61, 0.12);
+}
+.qs-card-art {
+  position: relative;
+  height: 84px;
+  margin: 10px 10px 0;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+}
+.qs-card-art-overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(80% 120% at 20% 0%, rgba(255, 255, 255, 0.22), transparent 55%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.28));
+  z-index: -1;
+}
+.qs-art-rings {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  z-index: -1;
+}
+.qs-art-rings span {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  opacity: 0.7;
+}
+.qs-art-rings span:nth-child(2) {
+  width: 30px;
+  height: 30px;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.qs-card-play {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease, box-shadow 0.22s ease;
+  margin-left: auto;
+  margin-right: 14px;
+}
+.qs-card-play .material-symbols-outlined { font-size: 24px; }
+.qs-card-play:hover {
+  transform: scale(1.12);
+  background: rgba(255, 77, 61, 0.92);
+  box-shadow: 0 0 26px rgba(255, 77, 61, 0.55);
+}
+.qs-status-pill {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.qs-status-pill.qs-status--public {
+  color: #4ade80;
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+}
+.qs-status-pill.qs-status--private {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+}
+.qs-status-pill .material-symbols-outlined { font-size: 12px; }
+.qs-art-cat {
+  position: absolute;
+  bottom: 8px;
+  left: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.qs-card-body {
+  padding: 12px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+.qs-card-body h3 {
+  font-size: 15px;
+  font-weight: 500;
+  color: #ffffff;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.qs-card-body p {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.5);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 39px;
+}
+.qs-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.qs-card-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.qs-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.qs-card-actions button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.qs-card-actions button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.qs-card-actions button.qs-danger-link {
+  color: rgba(255, 120, 108, 0.85);
+}
+.qs-card-actions button.qs-danger-link:hover {
+  color: #ff8a7c;
+  background: rgba(255, 77, 61, 0.12);
+  border-color: rgba(255, 77, 61, 0.35);
+}
+.qs-card-actions .material-symbols-outlined { font-size: 16px; }
+
+/* Manage modal */
+.qs-manage-modal {
+  max-height: 88vh;
+}
+.qs-manage-header h2 { font-size: 20px; }
+.qs-manage-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.45);
+}
+.qs-manage-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 20px 0;
+  flex-wrap: wrap;
+}
+.qs-manage-actions-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qs-manage-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 20px 20px;
+}
+
+/* Practice page shell */
+.qs-page--practice {
+  padding-top: 8px;
+}
+.qs-practice-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.qs-practice-bar-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+@media (max-width: 768px) {
+  .qs-browse .qs-toolbar {
+    grid-template-columns: 1fr;
+  }
+  .qs-browse .qs-count {
+    text-align: left;
+  }
+  .qs-manage-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Theme sync overrides (drop navy tint, adopt app dark palette) */
+.qs-full-pane,
+.qs-detail-pane {
+  background:
+    radial-gradient(120% 160% at 15% 0%, rgba(255, 77, 61, 0.06), transparent 50%),
+    rgba(15, 15, 15, 0.92) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+}
+.qs-modal,
+.qs-form {
+  background-color: #141414 !important;
+}
+.qs-toolbar select option,
+.qs-form select option {
+  background-color: #111111;
+  color: #e5e5e5;
+}
+
+/* ============ v2.3 sync with /home (app-wide fonts + type scale) ============ */
+.qs-page,
+.qs-page input,
+.qs-page select,
+.qs-page textarea,
+.qs-page button {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+.qs-page h1,
+.qs-page h2,
+.qs-page h3,
+.qs-pane-title,
+.qs-btn,
+.qs-tabs button,
+.qs-card-actions button,
+.qs-manage-link,
+.qs-art-cat,
+.qs-status-pill {
+  font-family: 'Space Grotesk', sans-serif;
+}
+.qs-header h1 {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #ffffff;
+}
+.qs-header p {
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.5);
+}
+.qs-header h1::after {
+  content: '';
+  display: block;
+  width: 42px;
+  height: 3px;
+  margin-top: 10px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #FF4D3D, #FF8A5E);
+  box-shadow: 0 0 14px rgba(255, 77, 61, 0.6);
+}
+.qs-avatar {
+  background: linear-gradient(135deg, #FF4D3D, #FF8A5E) !important;
+  box-shadow: 0 0 12px rgba(255, 77, 61, 0.4) !important;
+}
+.qs-tabs,
+.qs-tabs button {
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+/* ============ v2.4 cards + controls match /home palette ============ */
+.qs-grid .qs-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  backdrop-filter: blur(16px);
+  box-shadow: none;
+}
+.qs-grid .qs-card::after { display: none; }
+.qs-grid .qs-card:hover {
+  transform: translateY(-6px);
+  border-color: rgba(255, 77, 61, 0.4);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 20px 44px rgba(255, 77, 61, 0.15);
+}
+.qs-card-art {
+  height: 108px;
+  margin: 12px 12px 0;
+  border-radius: 14px;
+}
+.qs-card-art .qs-card-play {
+  width: 50px;
+  height: 50px;
+}
+.qs-card-body h3 { color: #ffffff; }
+.qs-card-body p { color: rgba(255, 255, 255, 0.5); }
+.qs-card-meta .qs-difficulty--easy {
+  color: #22C55E;
+  background: rgba(34, 197, 94, 0.08);
+  border-color: rgba(74, 222, 128, 0.3);
+}
+.qs-card-meta .qs-difficulty--easy::before {
+  background: #22C55E;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.6);
+}
+.qs-card-meta .qs-difficulty--medium {
+  color: #FBBF24;
+  background: rgba(251, 191, 36, 0.08);
+  border-color: rgba(251, 191, 36, 0.3);
+}
+.qs-card-meta .qs-difficulty--medium::before {
+  background: #FBBF24;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.6);
+}
+.qs-card-meta .qs-difficulty--hard {
+  color: #F87171;
+  background: rgba(248, 113, 113, 0.08);
+  border-color: rgba(248, 113, 113, 0.3);
+}
+.qs-card-meta .qs-difficulty--hard::before {
+  background: #F87171;
+  box-shadow: 0 0 10px rgba(248, 113, 113, 0.6);
+}
+.qs-card-meta .qs-difficulty--mixed {
+  color: #FFB4A6;
+  background: linear-gradient(135deg, rgba(255, 77, 61, 0.16), rgba(255, 122, 69, 0.1));
+}
+.qs-browse .qs-search input {
+  background: #161616;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  color: #ffffff;
+  padding: 9px 14px 9px 38px;
+}
+.qs-browse .qs-search input::placeholder { color: rgba(255, 255, 255, 0.35); }
+.qs-browse .qs-search input:focus {
+  border-color: rgba(255, 77, 61, 0.6);
+  box-shadow: 0 0 0 1px rgba(255, 77, 61, 0.4), 0 0 15px rgba(255, 77, 61, 0.2);
+}
+.qs-browse .qs-toolbar select {
+  background: #161616;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  color: #e5e5e5;
+  padding: 9px 12px;
+}
+.qs-browse .qs-toolbar select:focus {
+  border-color: rgba(255, 77, 61, 0.6);
+  outline: none;
+}
+.qs-browse .qs-toolbar select option { background: #161616; color: #ffffff; }
+.qs-browse .qs-card-actions button {
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.7);
+}
+.qs-browse .qs-card-actions button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+/* ============ v2.5 page background matches /home exactly ============ */
+.qs-page {
+  background: transparent;
+}
+.qs-ambient {
+  display: none;
+}
+
+/* ============ v2.6 clean card layout (art band + compact play) ============ */
+.qs-card-art {
+  height: 56px;
+  margin: 12px 12px 0;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+}
+.qs-art-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+}
+.qs-art-icon .material-symbols-outlined {
+  font-size: 18px;
+  font-variation-settings: 'FILL' 1;
+}
+.qs-art-cat {
+  position: static;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qs-card-art .qs-status-pill {
+  position: static;
+  flex-shrink: 0;
+}
+.qs-card-play {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  margin: 0 0 0 auto;
+  background: linear-gradient(135deg, #FF4D3D, #FF6B3D);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 14px rgba(255, 77, 61, 0.35);
+}
+.qs-card-play:hover {
+  transform: scale(1.1);
+  background: linear-gradient(135deg, #FF5A45, #FF7A45);
+  box-shadow: 0 6px 22px rgba(255, 77, 61, 0.55);
+}
+.qs-card-foot {
+  padding-top: 10px;
+  margin-top: auto;
+}
+.qs-card-foot .qs-creator {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 `;

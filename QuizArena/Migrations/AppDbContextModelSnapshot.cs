@@ -275,6 +275,133 @@ namespace QuizArena.Migrations
                     b.ToTable("QuestionOption");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.QuickMatchAnswer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AnsweredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("MatchQuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ResponseTime")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SelectedOptionKey")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatchQuestionId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("MatchId", "UserId", "MatchQuestionId")
+                        .IsUnique();
+
+                    b.ToTable("QuickMatchAnswers");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.QuickMatchMatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CurrentQuestionIndex")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PlayerAId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlayerAScore")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlayerBId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlayerBScore")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("QuestionSentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RatingDeltaA")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RatingDeltaB")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("TopicId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayerAId");
+
+                    b.HasIndex("PlayerBId");
+
+                    b.HasIndex("TopicId");
+
+                    b.ToTable("QuickMatchMatches");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.QuickMatchMatchQuestion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QuestionOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("MatchId", "QuestionOrder")
+                        .IsUnique();
+
+                    b.ToTable("QuickMatchMatchQuestions");
+                });
+
             modelBuilder.Entity("QuizArena.Models.QuizSet", b =>
                 {
                     b.Property<int>("Id")
@@ -474,6 +601,9 @@ namespace QuizArena.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<int>("BattleStreak")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -485,12 +615,18 @@ namespace QuizArena.Migrations
                     b.Property<bool>("IsBanned")
                         .HasColumnType("bit");
 
+                    b.Property<int>("LearningStreak")
+                        .HasColumnType("int");
+
                     b.Property<int>("MatchesPlayed")
                         .HasColumnType("int");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("int");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -505,12 +641,39 @@ namespace QuizArena.Migrations
                     b.Property<int>("Wins")
                         .HasColumnType("int");
 
+                    b.Property<int>("Xp")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.UserQuestionHistory", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CorrectCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LastSeenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("WrongCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId", "QuestionId");
+
+                    b.HasIndex("QuestionId");
+
+                    b.ToTable("UserQuestionHistories");
                 });
 
             modelBuilder.Entity("QuizArena.Models.BookmarkedQuestion", b =>
@@ -606,6 +769,79 @@ namespace QuizArena.Migrations
                     b.Navigation("Question");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.QuickMatchAnswer", b =>
+                {
+                    b.HasOne("QuizArena.Models.QuickMatchMatch", "Match")
+                        .WithMany("Answers")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.QuickMatchMatchQuestion", "MatchQuestion")
+                        .WithMany()
+                        .HasForeignKey("MatchQuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.User", "User")
+                        .WithMany("QuickMatchAnswers")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Match");
+
+                    b.Navigation("MatchQuestion");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.QuickMatchMatch", b =>
+                {
+                    b.HasOne("QuizArena.Models.User", "PlayerA")
+                        .WithMany("QuickMatchMatchesAsPlayerA")
+                        .HasForeignKey("PlayerAId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.User", "PlayerB")
+                        .WithMany("QuickMatchMatchesAsPlayerB")
+                        .HasForeignKey("PlayerBId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.Category", "Topic")
+                        .WithMany("QuickMatchMatches")
+                        .HasForeignKey("TopicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PlayerA");
+
+                    b.Navigation("PlayerB");
+
+                    b.Navigation("Topic");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.QuickMatchMatchQuestion", b =>
+                {
+                    b.HasOne("QuizArena.Models.QuickMatchMatch", "Match")
+                        .WithMany("MatchQuestions")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.Question", "Question")
+                        .WithMany("QuickMatchMatchQuestions")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Match");
+
+                    b.Navigation("Question");
+                });
+
             modelBuilder.Entity("QuizArena.Models.QuizSet", b =>
                 {
                     b.HasOne("QuizArena.Models.Category", "Category")
@@ -684,9 +920,30 @@ namespace QuizArena.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.UserQuestionHistory", b =>
+                {
+                    b.HasOne("QuizArena.Models.Question", "Question")
+                        .WithMany("QuestionHistory")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.User", "User")
+                        .WithMany("QuestionHistory")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("QuizArena.Models.Category", b =>
                 {
                     b.Navigation("Questions");
+
+                    b.Navigation("QuickMatchMatches");
 
                     b.Navigation("QuizSets");
                 });
@@ -698,6 +955,17 @@ namespace QuizArena.Migrations
                     b.Navigation("Options");
 
                     b.Navigation("PlayerAnswers");
+
+                    b.Navigation("QuestionHistory");
+
+                    b.Navigation("QuickMatchMatchQuestions");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.QuickMatchMatch", b =>
+                {
+                    b.Navigation("Answers");
+
+                    b.Navigation("MatchQuestions");
                 });
 
             modelBuilder.Entity("QuizArena.Models.QuizSet", b =>
@@ -729,6 +997,14 @@ namespace QuizArena.Migrations
                     b.Navigation("PasswordResetTokens");
 
                     b.Navigation("PlayerAnswers");
+
+                    b.Navigation("QuestionHistory");
+
+                    b.Navigation("QuickMatchAnswers");
+
+                    b.Navigation("QuickMatchMatchesAsPlayerA");
+
+                    b.Navigation("QuickMatchMatchesAsPlayerB");
 
                     b.Navigation("Results");
 
