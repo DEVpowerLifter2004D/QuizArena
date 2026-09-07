@@ -161,6 +161,8 @@ namespace QuizArena
                 builder.Services.AddScoped<IQuizSetService, QuizSetService>();
                 builder.Services.AddSignalR();
                 builder.Services.AddSingleton<IQuickMatchService, QuickMatchService>();
+                builder.Services.AddScoped<IAiBattleService, AiBattleService>();
+                builder.Services.AddHttpClient("AiBattle");
                 builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
                 {
                     options.Events = new JwtBearerEvents

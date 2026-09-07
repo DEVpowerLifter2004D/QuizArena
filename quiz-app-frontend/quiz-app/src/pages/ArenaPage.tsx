@@ -197,7 +197,7 @@ export default function ArenaPage() {
         setDialog('create');
         break;
       case 'ai':
-        navigate('/ai-quiz');
+        navigate('/ai-battle');
         break;
     }
   };

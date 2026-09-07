@@ -13,7 +13,7 @@ const mainLinks = [
   { href: '/dashboard', icon: 'dashboard', label: 'Dashboard' },
   { href: '/arena', icon: 'sports_esports', label: 'Arena' },
   { href: '/quiz-sets', icon: 'category', label: 'Quiz Sets' },
-  { href: '/ai-quiz', icon: 'smart_toy', label: 'AI Quiz Gen', badge: 'BETA' },
+  { href: '/ai-battle', icon: 'smart_toy', label: 'AI Battle', badge: 'BETA' },
 ];
 
 const communityLinks = [

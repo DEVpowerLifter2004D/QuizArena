@@ -15,6 +15,7 @@ const QuizSetsPage  = lazy(() => import('../pages/QuizSetsPage'));
 const QuizPlayPage  = lazy(() => import('../pages/QuizPlayPage'));
 const ArenaPage     = lazy(() => import('../pages/ArenaPage'));
 const QuickMatchPage = lazy(() => import('../features/quickmatch/pages/QuickMatchPage'));
+const AiBattlePage   = lazy(() => import('../features/aibattle/pages/AiBattlePage'));
 const FlashcardPage = lazy(() => import('../pages/FlashcardPage'));
 const TestPage      = lazy(() => import('../pages/TestPage'));
 const SmartPracticePage = lazy(() => import('../pages/SmartPracticePage'));
@@ -40,6 +41,7 @@ const AppRouter = () => {
           <Route path="/quiz/:quizSetId" element={<QuizPlayPage />} />
           <Route path="/arena"     element={<ArenaPage />} />
           <Route path="/quick-match" element={<QuickMatchPage />} />
+          <Route path="/ai-battle" element={<AiBattlePage />} />
           <Route path="/room/:roomCode" element={<RoomPage />} />
           <Route path="/flashcard/:quizSetId" element={<FlashcardPage />} />
           <Route path="/test/:quizSetId" element={<TestPage />} />
