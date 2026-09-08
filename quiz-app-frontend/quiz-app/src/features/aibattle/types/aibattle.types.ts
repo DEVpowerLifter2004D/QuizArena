@@ -64,6 +64,7 @@ export interface AiOption {
 export interface AiBattleQuestion {
   index: number;
   questionText: string;
+  statement?: string | null;
   imageUrl?: string | null;
   difficulty: number;
   questionType: string;
@@ -105,6 +106,7 @@ export interface AiInsights {
 export interface AiReviewItem {
   questionIndex: number;
   questionText: string;
+  statement?: string | null;
   explanationText?: string | null;
   chosenOptionKey: string;
   correctOptionKey: string;

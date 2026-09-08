@@ -954,6 +954,9 @@ export default function AiBattlePage() {
             <div className={styles.questionBody}>
               <span className={styles.difficultyBadge}>{getDifficultyLabel(currentQuestion.difficulty)}</span>
               <h1>{currentQuestion.questionText}</h1>
+              {currentQuestion.statement && (
+                <p className={styles.statementLine}>{currentQuestion.statement}</p>
+              )}
               {feedback && (
                 <div className={`${styles.feedbackBubble} ${feedback.isCorrect ? styles.feedbackCorrect : styles.feedbackWrong}`}>
                   <span className={styles.feedbackIcon}>{feedback.isCorrect ? '✓' : '✗'}</span>
@@ -1218,6 +1221,7 @@ export default function AiBattlePage() {
                   </strong>
                 </div>
                 <h2>{item.questionText}</h2>
+                {item.statement && <p className={styles.statementLine}>{item.statement}</p>}
                 <div className={styles.reviewOptions}>
                   {item.allOptions.map(option => {
                     const isChosen = option.key === item.chosenOptionKey;

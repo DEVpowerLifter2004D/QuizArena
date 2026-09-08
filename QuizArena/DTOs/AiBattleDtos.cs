@@ -90,6 +90,8 @@ namespace QuizArena.DTOs
     {
         public int Index { get; set; }
         public string QuestionText { get; set; } = string.Empty;
+        /// <summary>Nội dung statement của câu True/False (hiển thị cho người chơi đọc để chọn True/False).</summary>
+        public string? Statement { get; set; }
         public string? ImageUrl { get; set; }
         public int Difficulty { get; set; } = 2;
         public string QuestionType { get; set; } = "MultipleChoice";
@@ -124,6 +126,8 @@ namespace QuizArena.DTOs
     {
         public int QuestionIndex { get; set; }
         public string QuestionText { get; set; } = string.Empty;
+        /// <summary>Nội dung statement của câu True/False (hiển thị ở review để người chơi đối chiếu).</summary>
+        public string? Statement { get; set; }
         public string? ExplanationText { get; set; }
         public string ChosenOptionKey { get; set; } = string.Empty;
         public string CorrectOptionKey { get; set; } = string.Empty;

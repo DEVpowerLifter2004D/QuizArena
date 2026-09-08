@@ -178,6 +178,57 @@ public class AiBattleTests
         };
     }
 
+    private class ManifestQuestion
+    {
+        public string QuestionText { get; set; } = string.Empty;
+        public string? Statement { get; set; }
+        public string QuestionType { get; set; } = string.Empty;
+        public List<ManifestOption> Options { get; set; } = new();
+    }
+
+    private class ManifestOption
+    {
+        public string Key { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+        public bool IsCorrect { get; set; }
+    }
+
+    private static List<ManifestQuestion> DecodeManifestQuestions(string manifest)
+    {
+        var payload = manifest.Split('.')[0];
+        var json = Encoding.UTF8.GetString(Convert.FromBase64String(payload));
+        using var doc = JsonDocument.Parse(json);
+        var list = new List<ManifestQuestion>();
+        if (doc.RootElement.TryGetProperty("Questions", out var arr))
+        {
+            foreach (var el in arr.EnumerateArray())
+            {
+                var q = new ManifestQuestion
+                {
+                    QuestionText = el.GetProperty("QuestionText").GetString() ?? string.Empty,
+                    Statement = el.TryGetProperty("DerivedStatement", out var st) ? st.GetString() : null,
+                    QuestionType = el.GetProperty("QuestionType").GetString() ?? string.Empty,
+                    Options = el.GetProperty("Options").EnumerateArray()
+                        .Select(o => new ManifestOption
+                        {
+                            Key = o.GetProperty("Key").GetString() ?? string.Empty,
+                            Text = o.GetProperty("Text").GetString() ?? string.Empty,
+                            IsCorrect = o.GetProperty("IsCorrect").GetBoolean()
+                        })
+                        .ToList()
+                };
+                list.Add(q);
+            }
+        }
+        return list;
+    }
+
+    private static string CorrectKeyFor(string manifest, int index)
+        => DecodeManifestQuestions(manifest)[index].Options.First(o => o.IsCorrect).Key;
+
+    private static string WrongKeyFor(string manifest, int index)
+        => DecodeManifestQuestions(manifest)[index].Options.First(o => !o.IsCorrect).Key;
+
     // ── Analyze ──────────────────────────────────────────────
 
     [Fact]
@@ -279,16 +330,43 @@ public class AiBattleTests
     }
 
     [Fact]
-    public async Task Challenge_AiDisabled_CustomText_ReturnsTrueFalseFallback()
+    public async Task Challenge_AiDisabled_CustomText_TrueFalseMode_ReturnsTrueFalseFallback()
+    {
+        var (service, _) = CreateService(aiEnabled: false);
+
+        var bundle = await service.GenerateChallengeAsync(1, new AiChallengeRequest
+        {
+            Source = AiMaterialSource.Custom,
+            CustomText = CustomTextContent,
+            Settings = new AiBattleSettingsDto
+            {
+                QuestionCount = 5,
+                QuestionTypes = new List<string> { "TrueFalse" }
+            }
+        });
+
+        Assert.Equal(5, bundle.QuestionCount);
+        Assert.All(bundle.Questions, q => Assert.Equal("TrueFalse", q.QuestionType));
+        Assert.All(bundle.Questions, q => Assert.Equal(2, q.Options.Count));
+        // Mỗi câu có statement KHÁC NHAU được hiển thị (không lặp cùng source content).
+        Assert.Equal(bundle.Questions.Count, bundle.Questions.Select(q => q.Statement).Distinct().Count());
+        Assert.All(bundle.Questions, q => Assert.False(string.IsNullOrWhiteSpace(q.Statement)));
+        Assert.False(string.IsNullOrWhiteSpace(bundle.Manifest));
+    }
+
+    [Fact]
+    public async Task Challenge_AiDisabled_CustomText_DefaultsToMultipleChoice_DiverseContent()
     {
         var (service, _) = CreateService(aiEnabled: false);
 
         var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
 
         Assert.Equal(5, bundle.QuestionCount);
-        Assert.All(bundle.Questions, q => Assert.Equal("TrueFalse", q.QuestionType));
-        Assert.All(bundle.Questions, q => Assert.Equal(2, q.Options.Count));
-        Assert.False(string.IsNullOrWhiteSpace(bundle.Manifest));
+        Assert.All(bundle.Questions, q => Assert.Equal("MultipleChoice", q.QuestionType));
+        // Không trùng nội dung — mỗi câu khai thác một statement KHÁC NHAU của material.
+        Assert.Equal(bundle.Questions.Count, bundle.Questions.Select(q => q.Statement).Distinct().Count());
+        var graded = DecodeManifestQuestions(bundle.Manifest);
+        Assert.All(graded, q => Assert.Single(q.Options.Where(o => o.IsCorrect)));
     }
 
     [Fact]
@@ -314,7 +392,40 @@ public class AiBattleTests
         var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
 
         Assert.Equal(5, bundle.QuestionCount);
-        Assert.All(bundle.Questions, q => Assert.Equal("TrueFalse", q.QuestionType));
+        Assert.False(bundle.Questions.All(q => q.QuestionType == "TrueFalse"));
+        Assert.Equal(bundle.Questions.Count, bundle.Questions.Select(q => q.Statement).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Challenge_AiEnabled_DuplicateQuestionText_FallsBack()
+    {
+        var dup = new
+        {
+            topic = "LLM Challenge Topic",
+            focusAreas = new[] { "Area A" },
+            questions = Enumerable.Range(0, 5).Select(i => new
+            {
+                questionText = "Same question twice?", // duplicate question text
+                explanation = "Explanation for duplicate text.",
+                difficulty = 2,
+                questionType = "MultipleChoice",
+                focusArea = "Area A",
+                sourceRef = "a phrase from the material",
+                options = new[]
+                {
+                    new { key = "A", text = "Correct value", isCorrect = true, displayOrder = 0 },
+                    new { key = "B", text = "Distractor", isCorrect = false, displayOrder = 1 }
+                }
+            })
+        };
+        var handler = new FakeHandler(ChatResponse(JsonSerializer.Serialize(dup, CamelCase)));
+        var (service, _) = CreateService(aiEnabled: true, handler: handler);
+
+        var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
+
+        // LLM trả duplicate → validation reject → fallback tạo bộ hợp lệ, không reuse duplicate output.
+        Assert.Equal(5, bundle.QuestionCount);
+        Assert.Equal(bundle.Questions.Count, bundle.Questions.Select(q => q.Statement).Distinct().Count());
     }
 
     [Fact]
@@ -326,7 +437,8 @@ public class AiBattleTests
         var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
 
         Assert.Equal(5, bundle.QuestionCount);
-        Assert.All(bundle.Questions, q => Assert.Equal("TrueFalse", q.QuestionType));
+        Assert.False(bundle.Questions.All(q => q.QuestionType == "TrueFalse"));
+        Assert.Equal(bundle.Questions.Count, bundle.Questions.Select(q => q.Statement).Distinct().Count());
     }
 
     [Fact]
@@ -338,7 +450,8 @@ public class AiBattleTests
         var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
 
         Assert.Equal(5, bundle.QuestionCount);
-        Assert.All(bundle.Questions, q => Assert.Equal("TrueFalse", q.QuestionType));
+        Assert.False(bundle.Questions.All(q => q.QuestionType == "TrueFalse"));
+        Assert.Equal(bundle.Questions.Count, bundle.Questions.Select(q => q.Statement).Distinct().Count());
     }
 
     [Fact]
@@ -350,7 +463,55 @@ public class AiBattleTests
         var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
 
         Assert.Equal(5, bundle.QuestionCount);
+        Assert.False(bundle.Questions.All(q => q.QuestionType == "TrueFalse"));
+        Assert.Equal(bundle.Questions.Count, bundle.Questions.Select(q => q.Statement).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Challenge_AiDisabled_CustomText_MixedTypes_WhenRequested()
+    {
+        var (service, _) = CreateService(aiEnabled: false);
+
+        var bundle = await service.GenerateChallengeAsync(1, new AiChallengeRequest
+        {
+            Source = AiMaterialSource.Custom,
+            CustomText = CustomTextContent,
+            Settings = new AiBattleSettingsDto
+            {
+                QuestionCount = 6,
+                QuestionTypes = new List<string> { "MultipleChoice", "TrueFalse" }
+            }
+        });
+
+        Assert.Equal(10, bundle.QuestionCount);
+        Assert.Contains(bundle.Questions, q => q.QuestionType == "MultipleChoice");
+        Assert.Contains(bundle.Questions, q => q.QuestionType == "TrueFalse");
+        Assert.Equal(bundle.Questions.Count, bundle.Questions.Select(q => q.Statement).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Challenge_AiDisabled_CustomText_TrueFalseMode_IncludesFalsePolarityStatements()
+    {
+        var (service, _) = CreateService(aiEnabled: false);
+
+        var bundle = await service.GenerateChallengeAsync(1, new AiChallengeRequest
+        {
+            Source = AiMaterialSource.Custom,
+            CustomText = CustomTextContent,
+            Settings = new AiBattleSettingsDto
+            {
+                QuestionCount = 10,
+                QuestionTypes = new List<string> { "TrueFalse" }
+            }
+        });
+
+        Assert.Equal(10, bundle.QuestionCount);
         Assert.All(bundle.Questions, q => Assert.Equal("TrueFalse", q.QuestionType));
+        Assert.Equal(bundle.Questions.Count, bundle.Questions.Select(q => q.Statement).Distinct().Count());
+        // Ít nhất một câu là phủ định (đáp án đúng = False, không phải toàn bộ đều "True").
+        var graded = DecodeManifestQuestions(bundle.Manifest);
+        Assert.Contains(graded, q => q.Statement != null && q.Statement.Contains(" not ")
+                                     && q.Options.First(o => o.IsCorrect).Text == "False");
     }
 
     [Fact]
@@ -394,7 +555,7 @@ public class AiBattleTests
         var (service, _) = CreateService(aiEnabled: false);
         var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
 
-        var record = new AiAnswerRecordDto { QuestionIndex = 0, ChosenOptionKey = "A", TimeSpent = 3 };
+        var record = new AiAnswerRecordDto { QuestionIndex = 0, ChosenOptionKey = CorrectKeyFor(bundle.Manifest, 0), TimeSpent = 3 };
         var result = await service.GradeAnswerAsync(new AiAnswerRequest
         {
             BattleId = bundle.BattleId,
@@ -419,7 +580,7 @@ public class AiBattleTests
         {
             BattleId = bundle.BattleId,
             Manifest = bundle.Manifest,
-            Answers = new List<AiAnswerRecordDto> { new() { QuestionIndex = 0, ChosenOptionKey = "B", TimeSpent = 3 } },
+            Answers = new List<AiAnswerRecordDto> { new() { QuestionIndex = 0, ChosenOptionKey = WrongKeyFor(bundle.Manifest, 0), TimeSpent = 3 } },
             QuestionIndex = 0
         });
 
@@ -471,7 +632,7 @@ public class AiBattleTests
         var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
 
         var answers = Enumerable.Range(0, 5)
-            .Select(i => new AiAnswerRecordDto { QuestionIndex = i, ChosenOptionKey = "A", TimeSpent = 3 })
+            .Select(i => new AiAnswerRecordDto { QuestionIndex = i, ChosenOptionKey = CorrectKeyFor(bundle.Manifest, i), TimeSpent = 3 })
             .ToList();
 
         var result = await service.FinishAsync(new AiFinishRequest

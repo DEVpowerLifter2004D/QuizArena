@@ -298,7 +298,7 @@ namespace QuizArena.Services
             if (material.SourceQuestions is { Count: > 0 })
                 return BuildFallbackFromQuizSet(material, settings, seed);
 
-            return BuildTrueFalseFallback(material.Text, material.TopicHint, settings, seed);
+            return BuildFallbackFromText(material.Text, material.TopicHint, settings, seed);
         }
 
         private static List<AiInternalQuestion> BuildFallbackFromQuizSet(AiMaterial material, AiBattleSettingsDto settings, int seed)
@@ -331,49 +331,173 @@ namespace QuizArena.Services
                 .ToList();
 
             if (pool.Count == 0)
-                return BuildTrueFalseFallback(material.Text, material.TopicHint, settings, seed);
+                return BuildFallbackFromText(material.Text, material.TopicHint, settings, seed);
 
             Shuffle(pool, seed);
             return pool.Take(settings.QuestionCount).ToList();
         }
 
-        private static List<AiInternalQuestion> BuildTrueFalseFallback(string material, string topic, AiBattleSettingsDto settings, int seed)
+        private static List<AiInternalQuestion> BuildFallbackFromText(string material, string topic, AiBattleSettingsDto settings, int seed)
         {
-            var sentences = material
-                .Split(new[] { '.', '!', '?' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => s.Trim().Trim('"'))
-                .Where(s => s.Length >= 25 && s.Length <= 500)
-                .Distinct()
-                .ToList();
+            var wantMc = settings.QuestionTypes.Contains("MultipleChoice");
+            var wantTf = settings.QuestionTypes.Contains("TrueFalse");
+            if (!wantMc && !wantTf) wantMc = true;
 
-            Shuffle(sentences, seed);
-            var count = Math.Min(Math.Max(settings.QuestionCount, 0), Math.Max(sentences.Count, 1));
+            var statements = ExtractStatements(material);
+            if (statements.Count == 0)
+                statements.Add(string.IsNullOrWhiteSpace(topic) ? material : topic);
+
+            Shuffle(statements, seed);
+
+            var requested = Math.Max(settings.QuestionCount, 0);
             var result = new List<AiInternalQuestion>();
+            var usedStatement = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            for (var i = 0; i < count; i++)
+            foreach (var st in statements)
             {
-                var sentence = i < sentences.Count
-                    ? sentences[i]
-                    : $"The material covers: {topic}.";
-                result.Add(new AiInternalQuestion
+                if (result.Count >= requested) break;
+
+                // MultipleChoice: đúng = câu gốc verbatim; nhiễu = câu khác bị phủ định (Sai theo material).
+                if (wantMc && result.Count < requested)
                 {
-                    Index = 0,
-                    QuestionText = "According to the provided material, is the following statement true or false?",
-                    Explanation = $"The statement is taken from your material about \"{topic}\".",
-                    Difficulty = 1,
-                    QuestionType = "TrueFalse",
-                    FocusArea = topic,
-                    SourceRef = $"Material·{commitKey(sentence)}",
-                    Options = new List<AiInternalOption>
+                    var distractors = statements
+                        .Where(o => !string.Equals(o, st, StringComparison.OrdinalIgnoreCase))
+                        .Select(NegateStatement)
+                        .Where(n => n != null
+                                    && !usedStatement.Contains(n)
+                                    && !statements.Any(s => string.Equals(s, n, StringComparison.OrdinalIgnoreCase)))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Take(3)
+                        .ToList();
+                    if (distractors.Count > 0)
                     {
-                        new() { Key = "A", Text = "True", DisplayOrder = 0, IsCorrect = true },
-                        new() { Key = "B", Text = "False", DisplayOrder = 1, IsCorrect = false },
-                    },
-                    DerivedStatement = sentence,
-                });
+                        usedStatement.Add(st);
+                        var options = new List<AiInternalOption>
+                        {
+                            new() { Key = NormalizeKey(null, 0), Text = st, DisplayOrder = 0, IsCorrect = true },
+                        };
+                        for (var d = 0; d < distractors.Count; d++)
+                            options.Add(new AiInternalOption
+                            {
+                                Key = NormalizeKey(null, d + 1),
+                                Text = distractors[d]!,
+                                DisplayOrder = d + 1,
+                                IsCorrect = false,
+                            });
+                        Shuffle(options, seed + result.Count);
+                        result.Add(BuildFallbackQuestion(
+                            result.Count,
+                            "Based on your material, which of these statements is TRUE?",
+                            $"Only one of these statements is supported by your material about \"{topic}\".",
+                            topic,
+                            st,
+                            "MultipleChoice",
+                            2,
+                            options));
+                    }
+                }
+
+                // TrueFalse: statement verbatim (Đúng) + phiên bản phủ định (Sai) để khai thác cùng ý theo hướng khác.
+                if (wantTf && result.Count < requested && usedStatement.Add(st))
+                {
+                    result.Add(BuildFallbackQuestion(
+                        result.Count,
+                        "According to the provided material, is the following statement true or false?",
+                        $"The statement is taken from your material about \"{topic}\".",
+                        topic,
+                        st,
+                        "TrueFalse",
+                        1,
+                        BuildTrueFalseOptions(true)));
+                }
+
+                if (wantTf && result.Count < requested)
+                {
+                    var negated = NegateStatement(st);
+                    if (negated != null
+                        && usedStatement.Add(negated)
+                        && !statements.Any(s => string.Equals(s, negated, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        result.Add(BuildFallbackQuestion(
+                            result.Count,
+                            "According to the provided material, is the following statement true or false?",
+                            $"The statement is taken from your material about \"{topic}\" — re-check this detail.",
+                            topic,
+                            negated,
+                            "TrueFalse",
+                            2,
+                            BuildTrueFalseOptions(false)));
+                    }
+                }
             }
 
             return result;
+        }
+
+        private static List<string> ExtractStatements(string material)
+        {
+            return material
+                .Split(new[] { '.', '!', '?', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Trim().Trim('"', ' ', '-', '*', '•', '#', '\t'))
+                .Where(s => s.Length >= 25 && s.Length <= 500)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        /// <summary>Phủ định một câu để tạo statement SAI một cách xác định — không chạm vào câu đã phủ định.</summary>
+        private static string? NegateStatement(string s)
+        {
+            var lower = s.ToLowerInvariant();
+            if (lower.Contains("không phải là")
+                || lower.Contains(" is not ")
+                || lower.Contains(" are not ")
+                || lower.Contains(" was not ")
+                || lower.Contains(" were not ")
+                || lower.Contains(" không "))
+                return null;
+
+            if (s.Contains(" là "))
+                return s.Replace(" là ", " không phải là ");
+            if (lower.Contains(" is ")) return ReplaceAnchored(s, " is ", " is not ");
+            if (lower.Contains(" are ")) return ReplaceAnchored(s, " are ", " are not ");
+            if (lower.Contains(" was ")) return ReplaceAnchored(s, " was ", " was not ");
+            if (lower.Contains(" were ")) return ReplaceAnchored(s, " were ", " were not ");
+
+            return null;
+        }
+
+        private static string ReplaceAnchored(string s, string from, string to)
+        {
+            var idx = s.IndexOf(from, StringComparison.OrdinalIgnoreCase);
+            if (idx < 0) return s;
+            return s[..idx] + to + s[(idx + from.Length)..];
+        }
+
+        private static AiInternalQuestion BuildFallbackQuestion(
+            int index, string questionText, string explanation, string topic, string statement,
+            string questionType, int difficulty, List<AiInternalOption> options)
+        {
+            return new AiInternalQuestion
+            {
+                Index = index,
+                QuestionText = questionText,
+                Explanation = explanation,
+                Difficulty = difficulty,
+                QuestionType = questionType,
+                FocusArea = topic,
+                SourceRef = $"Material·{commitKey(statement)}",
+                Options = options,
+                DerivedStatement = statement,
+            };
+        }
+
+        private static List<AiInternalOption> BuildTrueFalseOptions(bool statementIsTrue)
+        {
+            return new List<AiInternalOption>
+            {
+                new() { Key = "A", Text = "True", DisplayOrder = 0, IsCorrect = statementIsTrue },
+                new() { Key = "B", Text = "False", DisplayOrder = 1, IsCorrect = !statementIsTrue },
+            };
         }
 
         // ── LLM communication ──
@@ -475,6 +599,7 @@ namespace QuizArena.Services
                 SourceRef = q.SourceRef?.Trim(),
                 Difficulty = q.Difficulty is >= 1 and <= 3 ? q.Difficulty : 2,
                 Options = options,
+                DerivedStatement = q.DerivedStatement?.Trim(),
             };
         }
 
@@ -501,12 +626,20 @@ namespace QuizArena.Services
                 return false;
             }
 
+            var seenText = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenStatement = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             for (var i = 0; i < questions.Count; i++)
             {
                 var q = questions[i];
                 if (string.IsNullOrWhiteSpace(q.QuestionText) || q.QuestionText.Length > 1000)
                 {
                     errors.Add($"Question {i + 1}: question text missing or too long.");
+                    return false;
+                }
+                if (!seenText.Add(q.QuestionText))
+                {
+                    errors.Add($"Question {i + 1}: duplicate question text.");
                     return false;
                 }
                 if (string.IsNullOrWhiteSpace(q.Explanation) || q.Explanation.Length > 2000)
@@ -527,6 +660,16 @@ namespace QuizArena.Services
                 if (!IsValidOptionSet(q.Options, q.QuestionType == "TrueFalse"))
                 {
                     errors.Add($"Question {i + 1}: options are invalid.");
+                    return false;
+                }
+                if (q.Options.Select(o => o.Text).Distinct(StringComparer.OrdinalIgnoreCase).Count() != q.Options.Count)
+                {
+                    errors.Add($"Question {i + 1}: duplicate option text.");
+                    return false;
+                }
+                if (!string.IsNullOrWhiteSpace(q.DerivedStatement) && !seenStatement.Add(q.DerivedStatement))
+                {
+                    errors.Add($"Question {i + 1}: duplicate statement content.");
                     return false;
                 }
             }
@@ -734,6 +877,7 @@ namespace QuizArena.Services
                 {
                     QuestionIndex = q.Index,
                     QuestionText = q.QuestionText,
+                    Statement = q.DerivedStatement,
                     ExplanationText = q.Explanation,
                     ChosenOptionKey = g?.ChosenOptionKey ?? string.Empty,
                     CorrectOptionKey = correctKey,
@@ -869,6 +1013,7 @@ namespace QuizArena.Services
             {
                 Index = q.Index,
                 QuestionText = q.QuestionText,
+                Statement = q.DerivedStatement,
                 ImageUrl = null,
                 Difficulty = q.Difficulty,
                 QuestionType = q.QuestionType,

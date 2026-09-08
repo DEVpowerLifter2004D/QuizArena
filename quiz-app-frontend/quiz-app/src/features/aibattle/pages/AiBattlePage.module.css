@@ -858,6 +858,16 @@
   padding: 4px 10px;
   border-radius: 999px;
 }
+.statementLine {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--ab-accent-soft);
+  background: rgba(109, 91, 255, 0.08);
+  color: var(--ab-text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.55;
+}
 .answerGrid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
