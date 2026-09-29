@@ -192,6 +192,10 @@ namespace QuizArena
                 builder.Services.AddScoped<IPlayerAnswerRepository, PlayerAnswerRepository>();
                 builder.Services.AddScoped<IStudySessionService, StudySessionService>();
                 builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
+                // Phase 2B: knowledge taxonomy + deterministic mastery foundation.
+                builder.Services.AddScoped<ITaxonomyRepository, TaxonomyRepository>();
+                builder.Services.AddScoped<ITaxonomyService, TaxonomyService>();
+                builder.Services.AddScoped<IUserConceptMasteryService, UserConceptMasteryService>();
                 // CORS Configuration
                 builder.Services.AddCors(options =>
                 {

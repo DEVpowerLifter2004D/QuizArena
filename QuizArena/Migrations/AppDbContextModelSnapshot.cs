@@ -194,6 +194,40 @@ namespace QuizArena.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.Concept", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SubTopicId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubTopicId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Concepts");
+                });
+
             modelBuilder.Entity("QuizArena.Models.EmailVerification", b =>
                 {
                     b.Property<int>("Id")
@@ -224,6 +258,40 @@ namespace QuizArena.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("EmailVerifications");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.KnowledgePoint", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConceptId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConceptId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("KnowledgePoints");
                 });
 
             modelBuilder.Entity("QuizArena.Models.LearningEvent", b =>
@@ -375,6 +443,9 @@ namespace QuizArena.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CalibratedDifficulty")
+                        .HasColumnType("int");
+
                     b.Property<int?>("CategoryId")
                         .HasColumnType("int");
 
@@ -420,6 +491,41 @@ namespace QuizArena.Migrations
                     b.HasIndex("QuizSetId");
 
                     b.ToTable("Questions");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.QuestionConcept", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConceptId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Confidence")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConceptId");
+
+                    b.HasIndex("QuestionId", "ConceptId")
+                        .IsUnique();
+
+                    b.ToTable("QuestionConcepts");
                 });
 
             modelBuilder.Entity("QuizArena.Models.QuestionOption", b =>
@@ -873,6 +979,40 @@ namespace QuizArena.Migrations
                     b.ToTable("StudySessions");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.SubTopic", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("SubTopics");
+                });
+
             modelBuilder.Entity("QuizArena.Models.User", b =>
                 {
                     b.Property<int>("Id")
@@ -934,6 +1074,56 @@ namespace QuizArena.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.UserConceptMastery", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConceptId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CorrectCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastCorrectAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LastWrongAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double?>("MasteryScore")
+                        .HasColumnType("float");
+
+                    b.Property<int>("SeenCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WrongCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConceptId");
+
+                    b.HasIndex("UserId", "ConceptId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "UpdatedAt");
+
+                    b.ToTable("UserConceptMasteries");
                 });
 
             modelBuilder.Entity("QuizArena.Models.UserQuestionHistory", b =>
@@ -1019,6 +1209,28 @@ namespace QuizArena.Migrations
                     b.Navigation("Question");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.Concept", b =>
+                {
+                    b.HasOne("QuizArena.Models.SubTopic", "SubTopic")
+                        .WithMany("Concepts")
+                        .HasForeignKey("SubTopicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("SubTopic");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.KnowledgePoint", b =>
+                {
+                    b.HasOne("QuizArena.Models.Concept", "Concept")
+                        .WithMany("KnowledgePoints")
+                        .HasForeignKey("ConceptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Concept");
                 });
 
             modelBuilder.Entity("QuizArena.Models.LearningEvent", b =>
@@ -1109,6 +1321,25 @@ namespace QuizArena.Migrations
                     b.Navigation("Creator");
 
                     b.Navigation("QuizSet");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.QuestionConcept", b =>
+                {
+                    b.HasOne("QuizArena.Models.Concept", "Concept")
+                        .WithMany("QuestionConcepts")
+                        .HasForeignKey("ConceptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.Question", "Question")
+                        .WithMany("QuestionConcepts")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Concept");
+
+                    b.Navigation("Question");
                 });
 
             modelBuilder.Entity("QuizArena.Models.QuestionOption", b =>
@@ -1317,6 +1548,36 @@ namespace QuizArena.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.SubTopic", b =>
+                {
+                    b.HasOne("QuizArena.Models.Category", "Category")
+                        .WithMany("SubTopics")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.UserConceptMastery", b =>
+                {
+                    b.HasOne("QuizArena.Models.Concept", "Concept")
+                        .WithMany()
+                        .HasForeignKey("ConceptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Concept");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("QuizArena.Models.UserQuestionHistory", b =>
                 {
                     b.HasOne("QuizArena.Models.Question", "Question")
@@ -1348,6 +1609,15 @@ namespace QuizArena.Migrations
                     b.Navigation("QuickMatchMatches");
 
                     b.Navigation("QuizSets");
+
+                    b.Navigation("SubTopics");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.Concept", b =>
+                {
+                    b.Navigation("KnowledgePoints");
+
+                    b.Navigation("QuestionConcepts");
                 });
 
             modelBuilder.Entity("QuizArena.Models.Question", b =>
@@ -1357,6 +1627,8 @@ namespace QuizArena.Migrations
                     b.Navigation("Options");
 
                     b.Navigation("PlayerAnswers");
+
+                    b.Navigation("QuestionConcepts");
 
                     b.Navigation("QuestionHistory");
 
@@ -1389,6 +1661,11 @@ namespace QuizArena.Migrations
             modelBuilder.Entity("QuizArena.Models.StudySession", b =>
                 {
                     b.Navigation("Answers");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.SubTopic", b =>
+                {
+                    b.Navigation("Concepts");
                 });
 
             modelBuilder.Entity("QuizArena.Models.User", b =>

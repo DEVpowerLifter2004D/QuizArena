@@ -45,6 +45,15 @@ namespace QuizArena.Models
         [Range(1, 3)]
         public int Difficulty { get; set; } = 1;
 
+        /// <summary>
+        /// Phase 2B: calibrated difficulty 1-3 derived deterministically from
+        /// actual LearningEvent history (see mastery service). Null = insufficient
+        /// evidence. Never overwrites <see cref="Difficulty"/> (self-declared) and
+        /// never rewrites historical LearningEvent.DifficultySnapshot rows.
+        /// </summary>
+        [Range(1, 3)]
+        public int? CalibratedDifficulty { get; set; }
+
         // "MultipleChoice" | "TrueFalse" | "MultipleCorrect" (mo rong sau)
         [Required]
         [MaxLength(30)]
@@ -59,6 +68,7 @@ namespace QuizArena.Models
 
         // Navigation
         public List<QuestionOption> Options { get; set; } = new();
+        [JsonIgnore] public List<QuestionConcept> QuestionConcepts { get; set; } = new();
         [JsonIgnore] public List<PlayerAnswer> PlayerAnswers { get; set; } = new();
         [JsonIgnore] public List<BookmarkedQuestion> BookmarkedByUsers { get; set; } = new();
         // Quick Match

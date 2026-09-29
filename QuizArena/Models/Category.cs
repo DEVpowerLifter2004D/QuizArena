@@ -36,5 +36,9 @@ namespace QuizArena.Models
         // Quick Match
         [JsonIgnore]
         public List<QuickMatchMatch> QuickMatchMatches { get; set; } = new();
+
+        // Phase 2B: knowledge taxonomy root (Category 1──N SubTopic).
+        [JsonIgnore]
+        public List<SubTopic> SubTopics { get; set; } = new();
     }
 }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using QuizArena.Data;
 using QuizArena.DTOs;
 using QuizArena.Exceptions;
@@ -54,10 +55,17 @@ namespace QuizArena.Services
         private static readonly TimeSpan FutureSkew = TimeSpan.FromMinutes(5);
 
         private readonly AppDbContext _context;
+        private readonly IUserConceptMasteryService? _masteryService;
+        private readonly ILogger<StudySessionService> _logger;
 
-        public StudySessionService(AppDbContext context)
+        public StudySessionService(
+            AppDbContext context,
+            IUserConceptMasteryService? masteryService = null,
+            ILogger<StudySessionService>? logger = null)
         {
             _context = context;
+            _masteryService = masteryService;
+            _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<StudySessionService>.Instance;
         }
 
         public async Task<StudySessionResultDto> FinishSessionAsync(int userId, FinishStudySessionRequestDto request)
@@ -312,8 +320,30 @@ namespace QuizArena.Services
                 continue;
             }
 
+            await RefreshMasteryQuietlyAsync(userId);
             return ToResult(session, wasAlreadyRecorded: false);
             } // end commit-retry loop
+        }
+
+        /// <summary>
+        /// Phase 2B: refreshes the caller's concept mastery after a fresh commit.
+        /// Derived data only — failures are logged and swallowed so the learning
+        /// write path (frozen since Phase 2A) never breaks; the next fresh finish
+        /// or an explicit POST /api/mastery/rebuild heals it deterministically.
+        /// Idempotent replays skip this: nothing new happened.
+        /// </summary>
+        private async Task RefreshMasteryQuietlyAsync(int userId)
+        {
+            if (_masteryService == null) return;
+            try
+            {
+                await _masteryService.RebuildUserAsync(userId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "StudySession::Mastery refresh failed for user {UserId}; heals on next rebuild.", userId);
+            }
         }
 
         /// <summary>

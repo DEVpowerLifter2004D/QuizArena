@@ -35,6 +35,13 @@ namespace QuizArena.Data
         // Phase 2A: unified append-only learning event stream.
         public DbSet<LearningEvent> LearningEvents { get; set; } = null!;
 
+        // Phase 2B: knowledge taxonomy + mastery foundation.
+        public DbSet<SubTopic> SubTopics { get; set; } = null!;
+        public DbSet<Concept> Concepts { get; set; } = null!;
+        public DbSet<KnowledgePoint> KnowledgePoints { get; set; } = null!;
+        public DbSet<QuestionConcept> QuestionConcepts { get; set; } = null!;
+        public DbSet<UserConceptMastery> UserConceptMasteries { get; set; } = null!;
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -342,6 +349,81 @@ namespace QuizArena.Data
                 .HasOne(e => e.Session)
                 .WithMany()
                 .HasForeignKey(e => e.SessionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ── Phase 2B: knowledge taxonomy (Category → SubTopic → Concept → KnowledgePoint) ──
+
+            // Names are unique per parent (case-insensitivity follows the DB collation).
+            modelBuilder.Entity<SubTopic>()
+                .HasIndex(s => new { s.CategoryId, s.Name })
+                .IsUnique();
+            modelBuilder.Entity<Concept>()
+                .HasIndex(c => new { c.SubTopicId, c.Name })
+                .IsUnique();
+            modelBuilder.Entity<KnowledgePoint>()
+                .HasIndex(k => new { k.ConceptId, k.Name })
+                .IsUnique();
+
+            // Strict hierarchy, required parents. Restrict (never cascade): deleting
+            // taxonomy must never silently wipe concepts, mappings, or mastery rows.
+            modelBuilder.Entity<SubTopic>()
+                .HasOne(s => s.Category)
+                .WithMany(c => c.SubTopics)
+                .HasForeignKey(s => s.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Concept>()
+                .HasOne(c => c.SubTopic)
+                .WithMany(s => s.Concepts)
+                .HasForeignKey(c => c.SubTopicId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<KnowledgePoint>()
+                .HasOne(k => k.Concept)
+                .WithMany(c => c.KnowledgePoints)
+                .HasForeignKey(k => k.ConceptId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ── Phase 2B: Question ↔ Concept link ──
+
+            modelBuilder.Entity<QuestionConcept>()
+                .HasIndex(qc => new { qc.QuestionId, qc.ConceptId })
+                .IsUnique();
+            modelBuilder.Entity<QuestionConcept>()
+                .HasIndex(qc => qc.ConceptId);
+
+            // Join rows are links, not history: they follow their endpoints.
+            modelBuilder.Entity<QuestionConcept>()
+                .HasOne(qc => qc.Question)
+                .WithMany(q => q.QuestionConcepts)
+                .HasForeignKey(qc => qc.QuestionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<QuestionConcept>()
+                .HasOne(qc => qc.Concept)
+                .WithMany(c => c.QuestionConcepts)
+                .HasForeignKey(qc => qc.ConceptId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ── Phase 2B: user concept mastery (derived, rebuildable) ──
+
+            modelBuilder.Entity<UserConceptMastery>()
+                .HasIndex(m => new { m.UserId, m.ConceptId })
+                .IsUnique();
+            modelBuilder.Entity<UserConceptMastery>()
+                .HasIndex(m => new { m.UserId, m.UpdatedAt });
+
+            // Mastery is derived history: never cascade-delete it.
+            modelBuilder.Entity<UserConceptMastery>()
+                .HasOne(m => m.User)
+                .WithMany()
+                .HasForeignKey(m => m.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<UserConceptMastery>()
+                .HasOne(m => m.Concept)
+                .WithMany()
+                .HasForeignKey(m => m.ConceptId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }
