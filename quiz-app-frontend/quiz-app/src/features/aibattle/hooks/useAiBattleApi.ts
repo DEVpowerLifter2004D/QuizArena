@@ -10,8 +10,10 @@ import type {
   AiMaterialAnalysis,
 } from '../types/aibattle.types';
 
+const AI_BATTLE_TIMEOUT_MS = 600_000;
+
 function post<T>(url: string, payload: unknown): Promise<T> {
-  return axiosClient.post(url, payload).then(response => response.data as T);
+  return axiosClient.post(url, payload, { timeout: AI_BATTLE_TIMEOUT_MS }).then(response => response.data as T);
 }
 
 export const useAiBattleApi = () => {

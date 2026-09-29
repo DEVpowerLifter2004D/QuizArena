@@ -22,6 +22,123 @@ namespace QuizArena.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("QuizArena.Models.AiBattle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<float>("Accuracy")
+                        .HasColumnType("real");
+
+                    b.Property<int>("AiScore")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BestStreak")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CorrectCount")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Draw")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GenerationMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("QuestionCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("QuizSetId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Won")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("XpGained")
+                        .HasColumnType("int");
+
+                    b.Property<int>("YourScore")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("QuizSetId");
+
+                    b.HasIndex("UserId", "FinishedAt");
+
+                    b.ToTable("AiBattles");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.AiBattleAnswer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AnsweredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("BattleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ChosenOptionKey")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<string>("FocusArea")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Gained")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("QuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QuestionIndex")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TimeSpent")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BattleId");
+
+                    b.HasIndex("QuestionId");
+
+                    b.ToTable("AiBattleAnswers");
+                });
+
             modelBuilder.Entity("QuizArena.Models.BookmarkedQuestion", b =>
                 {
                     b.Property<int>("Id")
@@ -107,6 +224,74 @@ namespace QuizArena.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("EmailVerifications");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.LearningEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AnsweredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("AttemptNo")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CategoryIdSnapshot")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DifficultySnapshot")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("IsCorrect")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("QuizSetId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TimeSpentSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId", "AnsweredAt");
+
+                    b.HasIndex("UserId", "AnsweredAt");
+
+                    b.HasIndex("SessionId", "QuestionId", "AttemptNo")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "QuestionId", "Mode");
+
+                    b.HasIndex("UserId", "QuestionId", "Mode", "AttemptNo")
+                        .IsUnique();
+
+                    b.ToTable("LearningEvents");
                 });
 
             modelBuilder.Entity("QuizArena.Models.PasswordResetToken", b =>
@@ -589,6 +774,105 @@ namespace QuizArena.Migrations
                     b.ToTable("RoomPlayers");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.StudyAnswer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AnsweredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("AttemptNo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ChosenOptionKey")
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<bool?>("IsCorrect")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TimeSpentSeconds")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("SessionId");
+
+                    b.ToTable("StudyAnswers");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.StudySession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ClientKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CorrectCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("QuizSetId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TotalQuestions")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("ClientKey")
+                        .IsUnique();
+
+                    b.HasIndex("QuizSetId");
+
+                    b.HasIndex("UserId", "StartedAt");
+
+                    b.HasIndex("UserId", "CategoryId", "StartedAt");
+
+                    b.ToTable("StudySessions");
+                });
+
             modelBuilder.Entity("QuizArena.Models.User", b =>
                 {
                     b.Property<int>("Id")
@@ -676,6 +960,48 @@ namespace QuizArena.Migrations
                     b.ToTable("UserQuestionHistories");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.AiBattle", b =>
+                {
+                    b.HasOne("QuizArena.Models.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("QuizArena.Models.QuizSet", "QuizSet")
+                        .WithMany()
+                        .HasForeignKey("QuizSetId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("QuizArena.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("QuizSet");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.AiBattleAnswer", b =>
+                {
+                    b.HasOne("QuizArena.Models.AiBattle", "Battle")
+                        .WithMany("Answers")
+                        .HasForeignKey("BattleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId");
+
+                    b.Navigation("Battle");
+
+                    b.Navigation("Question");
+                });
+
             modelBuilder.Entity("QuizArena.Models.BookmarkedQuestion", b =>
                 {
                     b.HasOne("QuizArena.Models.Question", "Question")
@@ -691,6 +1017,33 @@ namespace QuizArena.Migrations
                         .IsRequired();
 
                     b.Navigation("Question");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.LearningEvent", b =>
+                {
+                    b.HasOne("QuizArena.Models.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.StudySession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+
+                    b.Navigation("Session");
 
                     b.Navigation("User");
                 });
@@ -920,6 +1273,50 @@ namespace QuizArena.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.StudyAnswer", b =>
+                {
+                    b.HasOne("QuizArena.Models.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.StudySession", "Session")
+                        .WithMany("Answers")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.StudySession", b =>
+                {
+                    b.HasOne("QuizArena.Models.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("QuizArena.Models.QuizSet", "QuizSet")
+                        .WithMany()
+                        .HasForeignKey("QuizSetId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("QuizArena.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("QuizSet");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("QuizArena.Models.UserQuestionHistory", b =>
                 {
                     b.HasOne("QuizArena.Models.Question", "Question")
@@ -937,6 +1334,11 @@ namespace QuizArena.Migrations
                     b.Navigation("Question");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.AiBattle", b =>
+                {
+                    b.Navigation("Answers");
                 });
 
             modelBuilder.Entity("QuizArena.Models.Category", b =>
@@ -982,6 +1384,11 @@ namespace QuizArena.Migrations
                     b.Navigation("Players");
 
                     b.Navigation("Results");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.StudySession", b =>
+                {
+                    b.Navigation("Answers");
                 });
 
             modelBuilder.Entity("QuizArena.Models.User", b =>

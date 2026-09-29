@@ -27,7 +27,10 @@ namespace QuizArena.Mappers
                 .ForMember(dest => dest.QuizSet, opt => opt.Ignore())
                 .ForMember(dest => dest.PlayerAnswers, opt => opt.Ignore())
                 .ForMember(dest => dest.BookmarkedByUsers, opt => opt.Ignore())
-                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore());
+                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore())
+                // Phase 1 governance: approval state is server-controlled.
+                // Client-supplied IsApproved is NEVER mapped; the service sets it explicitly.
+                .ForMember(dest => dest.IsApproved, opt => opt.Ignore());
             CreateMap<Category, CategoryDto>().ReverseMap();
 
             // 🔥 MAPPING CHO ROOM

@@ -182,6 +182,17 @@ export const quizSetApi = {
     await axiosClient.delete(`/api/Questions/${questionId}`);
   },
 
+  // Phase 1 governance: admin-only approval workflow.
+  approveQuestion: async (questionId: number): Promise<QuestionDto> => {
+    const { data } = await axiosClient.post(`/api/Questions/${questionId}/approve`);
+    return data;
+  },
+
+  rejectQuestion: async (questionId: number): Promise<QuestionDto> => {
+    const { data } = await axiosClient.post(`/api/Questions/${questionId}/reject`);
+    return data;
+  },
+
   getRandomQuestions: async (params: RandomQuestionParams): Promise<QuestionDto[]> => {
     const { data } = await axiosClient.get('/api/Questions/random', {
       params: cleanParams({

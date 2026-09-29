@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import ReactMarkdown from 'react-markdown';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
 import {
   ArrowLeft,
   AlertTriangle,
@@ -14,12 +18,15 @@ import {
   Flame,
   GraduationCap,
   LogOut,
+  Pencil,
+  Plus,
   RotateCcw,
   Settings2,
   Sparkles,
   Swords,
   Target,
   WifiOff,
+  X,
   Zap,
 } from 'lucide-react';
 import type { RootState } from '../../../store';
@@ -121,6 +128,62 @@ function getDifficultyLabel(difficulty: number) {
   return 'Easy';
 }
 
+/* ── Math / Markdown rendering (KaTeX) ────────────────────────────── */
+const KATEX_OPTIONS = { throwOnError: false, strict: false };
+
+const MATH_KEYWORDS = new Set(['sqrt', 'sin', 'cos', 'tan', 'cot', 'log', 'ln', 'exp', 'lim', 'sum', 'prod', 'max', 'min', 'frac', 'dfrac']);
+const MATH_KEYWORD_RE = /[A-Za-zÀ-ỹ]{4,}/g;
+
+function isProseWord(word: string) {
+  return word.length >= 4 && !MATH_KEYWORDS.has(word.toLowerCase());
+}
+
+function looksLikeMathExpression(s: string) {
+  const t = s.trim();
+  if (!t || t.length > 260) return false;
+  if (t.includes('\n')) return false;
+  if (/\$|\\\(|\\\[|\\begin/.test(t)) return false;
+  const words = t.match(MATH_KEYWORD_RE) ?? [];
+  if (words.some(isProseWord)) return false;
+  return /sqrt\(|[=≠≤≥×·°²³√]|[\dA-Za-z)\]]\^\{?[\dA-Za-z{}]+|_\{|<=|>=/.test(t);
+}
+
+function toLatexExpression(s: string) {
+  return s
+    .replace(/sqrt\(([^()]*)\)/g, '\\sqrt{$1}')
+    .replace(/([A-Za-z0-9)\]])\^([A-Za-z0-9])/g, '$1^{$2}')
+    .replace(/<=/g, '\\le ')
+    .replace(/>=/g, '\\ge ');
+}
+
+function normalizeMathMarkdown(text: string) {
+  if (!text) return text;
+  if (/\$|\\\(|\\\[|\\begin/.test(text)) return text;
+  if (looksLikeMathExpression(text)) return `$${toLatexExpression(text.trim())}$`;
+  return text;
+}
+
+function MathMarkdown({ text, inline = false }: { text: string; inline?: boolean }) {
+  const source = normalizeMathMarkdown(text);
+  const hasMath = source !== text || /\$|\\\(|\\\[|\\begin/.test(source);
+  if (!hasMath) return <>{text}</>;
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkMath]}
+      rehypePlugins={[[rehypeKatex, KATEX_OPTIONS]]}
+      components={
+        inline
+          ? {
+              p: ({ children }) => <span>{children}</span>,
+            }
+          : undefined
+      }
+    >
+      {source}
+    </ReactMarkdown>
+  );
+}
+
 function getErrorMessage(error: unknown) {
   const err = error as {
     message?: string;
@@ -142,7 +205,7 @@ const FALLBACK_ERRORS = {
   analyze: 'NOVA couldn’t read the material. Please try again.',
   challenge: 'NOVA couldn’t prepare the battle. Please try again.',
   finish: 'NOVA lost the final tally. Please try again.',
-  answer: 'NOVA lost the signal — your answer is still recorded.',
+  answer: 'Answer sync failed. Your answer is saved locally and will be verified when the battle finishes.',
 };
 
 interface SettingsEditorProps {
@@ -262,6 +325,15 @@ export default function AiBattlePage() {
   const [settings, setSettings] = useState<AiBattleSettings>(DEFAULT_AI_BATTLE_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  // Editable understanding (seeded from /analyze, sent as guidance to /challenge)
+  const [editedTopic, setEditedTopic] = useState('');
+  const [editingTopic, setEditingTopic] = useState(false);
+  const [editedFocusAreas, setEditedFocusAreas] = useState<string[]>([]);
+  const [addingFocus, setAddingFocus] = useState(false);
+  const [addingFocusValue, setAddingFocusValue] = useState('');
+  const [editingFocusIndex, setEditingFocusIndex] = useState<number | null>(null);
+  const [editingFocusValue, setEditingFocusValue] = useState('');
+
   // Battle
   const [bundle, setBundle] = useState<AiBattleBundle | null>(null);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -270,15 +342,21 @@ export default function AiBattlePage() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<AiAnswerResult | null>(null);
   const [novaLine, setNovaLine] = useState<string | null>(null);
-  const [answerNote, setAnswerNote] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [countdownNum, setCountdownNum] = useState(3);
+  const [novaScore, setNovaScore] = useState(0);
+  const [answerSyncFailed, setAnswerSyncFailed] = useState(false);
+  const [degradedMode, setDegradedMode] = useState(false);
 
   // Result
   const [result, setResult] = useState<AiBattleResult | null>(null);
   const [resultLoading, setResultLoading] = useState(false);
   const [resultError, setResultError] = useState(false);
   const [resultRevealed, setResultRevealed] = useState(false);
+
+  // Generating phase elapsed time (UX: never let the screen sit silently)
+  const [generatingAt, setGeneratingAt] = useState<number | null>(null);
+  const [generatingElapsed, setGeneratingElapsed] = useState(0);
 
   // Refs
   const phaseRef = useRef<Phase>('intro');
@@ -292,6 +370,14 @@ export default function AiBattlePage() {
     customText: '',
   });
   const settingsUsedRef = useRef<AiBattleSettings>(DEFAULT_AI_BATTLE_SETTINGS);
+  const editedTopicRef = useRef('');
+  const editedFocusAreasRef = useRef<string[]>([]);
+  const novaScoreRef = useRef(0);
+  const leaderRef = useRef<'you' | 'nova' | null>(null);
+  const nearEndShownRef = useRef(false);
+  const streakMilestoneShownRef = useRef(0);
+  // Analytics (Phase 2B): battle start for DurationSeconds. Set at countdown→battle transition.
+  const battleStartedAtRef = useRef<string | null>(null);
 
   const setPhaseAndRef = (next: Phase) => {
     phaseRef.current = next;
@@ -301,13 +387,20 @@ export default function AiBattlePage() {
   const resetBattleState = useCallback(() => {
     lockedRef.current = false;
     recordsRef.current = [];
+    battleStartedAtRef.current = null;
     scoreRef.current = 0;
+    novaScoreRef.current = 0;
+    leaderRef.current = null;
+    nearEndShownRef.current = false;
+    streakMilestoneShownRef.current = 0;
     setBundle(null);
     setScore(0);
+    setNovaScore(0);
     setSelectedKey(null);
     setFeedback(null);
     setNovaLine(null);
-    setAnswerNote(null);
+    setAnswerSyncFailed(false);
+    setDegradedMode(false);
     setQuestionIndex(0);
     setResult(null);
     setResultLoading(false);
@@ -365,6 +458,16 @@ export default function AiBattlePage() {
         throw new Error('bad-analyze');
       }
       setAnalysis(result);
+      // Seed the editable understanding so the player can tweak NOVA's read before generating.
+      editedTopicRef.current = result.topic;
+      editedFocusAreasRef.current = [...result.focusAreas];
+      setEditedTopic(result.topic);
+      setEditedFocusAreas([...result.focusAreas]);
+      setAddingFocus(false);
+      setAddingFocusValue('');
+      setEditingFocusIndex(null);
+      setEditingFocusValue('');
+      setEditingTopic(false);
       setPhaseAndRef('scope');
     } catch (err) {
       setError(getErrorMessage(err) || FALLBACK_ERRORS.analyze);
@@ -373,11 +476,21 @@ export default function AiBattlePage() {
     }
   };
 
+  useEffect(() => {
+    if (phase !== 'generating') return;
+    const id = window.setInterval(() => {
+      setGeneratingElapsed(generatingAt ? Math.floor((Date.now() - generatingAt) / 1000) : 0);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [phase, generatingAt]);
+
   const runChallenge = async () => {
     const material = materialRef.current;
     const activeSettings = { ...settingsUsedRef.current };
     setError('');
     setErrorContext(null);
+    setGeneratingAt(Date.now());
+    setGeneratingElapsed(0);
     setPhaseAndRef('generating');
 
     try {
@@ -386,11 +499,16 @@ export default function AiBattlePage() {
         quizSetId: material.quizSetId,
         customText: material.customText || null,
         settings: activeSettings,
+        // Player-edited understanding — guidance only; the server keeps grounding in the material.
+        topic: editedTopicRef.current.trim() || null,
+        focusAreas:
+          editedFocusAreasRef.current.length > 0 ? [...editedFocusAreasRef.current] : null,
       });
       if (!isAiBattleBundle(nextBundle)) {
         throw new Error('invalid-bundle');
       }
       setBundle(nextBundle);
+      setDegradedMode(nextBundle.generationMode === 'fallback');
       setQuestionIndex(0);
       setTimeLimit(nextBundle.timePerQuestion);
       setTimeLeft(nextBundle.timePerQuestion);
@@ -402,6 +520,55 @@ export default function AiBattlePage() {
       setErrorContext('challenge');
       setPhaseAndRef('error');
     }
+  };
+
+  const commitTopic = (value: string) => {
+    const trimmed = value.trim();
+    if (trimmed) {
+      editedTopicRef.current = trimmed;
+      setEditedTopic(trimmed);
+    }
+    setEditingTopic(false);
+  };
+
+  const startEditFocus = (index: number) => {
+    setEditingFocusIndex(index);
+    setEditingFocusValue(editedFocusAreasRef.current[index] ?? '');
+  };
+
+  const commitFocusEdit = (value: string) => {
+    const trimmed = value.trim();
+    if (editingFocusIndex !== null) {
+      if (trimmed) {
+        const next = [...editedFocusAreasRef.current];
+        next[editingFocusIndex] = trimmed;
+        editedFocusAreasRef.current = next;
+        setEditedFocusAreas(next);
+      }
+      setEditingFocusIndex(null);
+      setEditingFocusValue('');
+    }
+  };
+
+  const removeFocus = (index: number) => {
+    const next = editedFocusAreasRef.current.filter((_, i) => i !== index);
+    editedFocusAreasRef.current = next;
+    setEditedFocusAreas(next);
+    if (editingFocusIndex === index) {
+      setEditingFocusIndex(null);
+      setEditingFocusValue('');
+    }
+  };
+
+  const commitAddFocus = () => {
+    const trimmed = addingFocusValue.trim();
+    if (trimmed && !editedFocusAreasRef.current.includes(trimmed)) {
+      const next = [...editedFocusAreasRef.current, trimmed];
+      editedFocusAreasRef.current = next;
+      setEditedFocusAreas(next);
+    }
+    setAddingFocus(false);
+    setAddingFocusValue('');
   };
 
   const handleGenerate = () => {
@@ -432,8 +599,9 @@ export default function AiBattlePage() {
       lockedRef.current = false;
       setSelectedKey(null);
       setFeedback(null);
-      setAnswerNote(null);
+      setAnswerSyncFailed(false);
       setTimeLeft(timeLimit);
+      battleStartedAtRef.current = new Date().toISOString();
       setPhaseAndRef('battle');
     }, 450);
     return () => window.clearTimeout(t);
@@ -484,11 +652,34 @@ export default function AiBattlePage() {
         setFeedback(answer);
         setScore(answer.totalScore);
         scoreRef.current = answer.totalScore;
-        setNovaLine(answer.reaction || novaFallbackReaction(answer.isCorrect, answer.streak));
+        // Track NOVA's running score (same seed as /finish) so the player sees a live opponent.
+        if (typeof answer.aiScore === 'number') {
+          novaScoreRef.current = answer.aiScore;
+          setNovaScore(answer.aiScore);
+        }
+        // Pick the NOVA line: leader change > streak milestone > server reaction.
+        const prevLeader = leaderRef.current;
+        const nextLeader =
+          scoreRef.current > novaScoreRef.current
+            ? 'you'
+            : novaScoreRef.current > scoreRef.current
+            ? 'nova'
+            : null;
+        leaderRef.current = nextLeader;
+        if (nextLeader && nextLeader !== prevLeader) {
+          setNovaLine(nextLeader === 'you' ? novaSpeech.takeLead() : novaSpeech.novaLead());
+        } else if (answer.streak >= 3 && answer.streak > streakMilestoneShownRef.current) {
+          streakMilestoneShownRef.current = answer.streak;
+          setNovaLine(novaSpeech.streakMilestone(answer.streak));
+        } else {
+          setNovaLine(answer.reaction || novaFallbackReaction(answer.isCorrect, answer.streak));
+        }
         if (answer.isCorrect) playCorrect();
         else playWrong();
       } catch {
-        setAnswerNote(FALLBACK_ERRORS.answer);
+        // Never trap the player: the answer is already recorded locally and the
+        // server recomputes it at /finish, so unlock the flow with a warning.
+        setAnswerSyncFailed(true);
         setNovaLine('Answer recorded — connection hiccup, carry on.');
       }
     },
@@ -527,6 +718,7 @@ export default function AiBattlePage() {
         battleId: bundle.battleId,
         manifest: bundle.manifest,
         answers: recordsRef.current,
+        startedAt: battleStartedAtRef.current,
       });
       if (!finalResult || typeof finalResult.yourScore !== 'number') {
         throw new Error('bad-result');
@@ -557,12 +749,16 @@ export default function AiBattlePage() {
   const handleNext = useCallback(() => {
     if (!bundle) return;
     const nextIdx = questionIndex + 1;
+    setAnswerSyncFailed(false);
     if (nextIdx < bundle.questions.length) {
       setQuestionIndex(nextIdx);
       setSelectedKey(null);
       setFeedback(null);
-      setAnswerNote(null);
       lockedRef.current = false;
+      if (nextIdx === bundle.questions.length - 1 && !nearEndShownRef.current) {
+        nearEndShownRef.current = true;
+        setNovaLine(novaSpeech.nearEnd());
+      }
     } else {
       void finalizeBattle();
     }
@@ -581,6 +777,7 @@ export default function AiBattlePage() {
   const timerDashOffset = 176 - (176 * timerPercent) / 100;
   const locked = selectedKey !== null || timeLeft <= 0;
   const youName = user?.username ?? 'You';
+  const scopeNovaLine = useMemo(() => (analysis ? novaSpeech.scopeReady() : null), [analysis]);
 
   /* ── Screens ──────────────────────────────────────────────────────── */
 
@@ -791,24 +988,116 @@ export default function AiBattlePage() {
           <p className={styles.kicker}>STEP 2 OF 3</p>
           <h1 className={styles.screenTitle}>Battle scope</h1>
 
-          <div className={styles.scopeRow}>
-            <span className={styles.scopeLabel}>Topic</span>
-            <strong className={styles.scopeTopic}>{analysis.topic}</strong>
+          <div className={styles.novaBubble}>
+            <Bot className={styles.novaBubbleIcon} />
+            {scopeNovaLine}
           </div>
 
-          {analysis.focusAreas.length > 0 && (
-            <div className={styles.scopeRow}>
-              <span className={styles.scopeLabel}>Focus areas</span>
-              <div className={styles.chipRow}>
-                {analysis.focusAreas.map(area => (
-                  <span key={area} className={styles.chipStatic}>
+          <div className={styles.scopeRow}>
+            <span className={styles.scopeLabel}>Topic</span>
+            {editingTopic ? (
+              <input
+                className={styles.scopeEditInput}
+                value={editedTopic}
+                onChange={e => setEditedTopic(e.target.value)}
+                onBlur={() => commitTopic(editedTopic)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') commitTopic(editedTopic);
+                  if (e.key === 'Escape') {
+                    setEditedTopic(editedTopicRef.current);
+                    setEditingTopic(false);
+                  }
+                }}
+                autoFocus
+                aria-label="Edit topic"
+              />
+            ) : (
+              <div className={styles.scopeTopicRow}>
+                <strong className={styles.scopeTopic}>{editedTopic}</strong>
+                <button
+                  type="button"
+                  className={styles.miniIconButton}
+                  onClick={() => setEditingTopic(true)}
+                  aria-label="Edit topic"
+                >
+                  <Pencil />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className={styles.scopeRow}>
+            <span className={styles.scopeLabel}>Focus areas</span>
+            <div className={styles.chipRow}>
+              {editedFocusAreas.map((area, index) =>
+                editingFocusIndex === index ? (
+                  <input
+                    key={`edit-${index}`}
+                    className={styles.scopeEditInput}
+                    value={editingFocusValue}
+                    onChange={e => setEditingFocusValue(e.target.value)}
+                    onBlur={() => commitFocusEdit(editingFocusValue)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') commitFocusEdit(editingFocusValue);
+                      if (e.key === 'Escape') {
+                        setEditingFocusIndex(null);
+                        setEditingFocusValue('');
+                      }
+                    }}
+                    autoFocus
+                    aria-label="Edit focus area"
+                  />
+                ) : (
+                  <span key={`${area}-${index}`} className={styles.chipStatic}>
                     <Target className={styles.chipStaticIcon} />
                     {area}
+                    <button
+                      type="button"
+                      className={styles.chipEditIcon}
+                      onClick={() => startEditFocus(index)}
+                      aria-label={`Edit focus area: ${area}`}
+                    >
+                      <Pencil />
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.chipRemoveIcon}
+                      onClick={() => removeFocus(index)}
+                      aria-label={`Remove focus area: ${area}`}
+                    >
+                      <X />
+                    </button>
                   </span>
-                ))}
-              </div>
+                ),
+              )}
+              {addingFocus ? (
+                <input
+                  className={styles.scopeEditInput}
+                  value={addingFocusValue}
+                  onChange={e => setAddingFocusValue(e.target.value)}
+                  onBlur={commitAddFocus}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') commitAddFocus();
+                    if (e.key === 'Escape') {
+                      setAddingFocus(false);
+                      setAddingFocusValue('');
+                    }
+                  }}
+                  placeholder="Add a focus area"
+                  autoFocus
+                  aria-label="Add focus area"
+                />
+              ) : (
+                <button type="button" className={styles.chipAdd} onClick={() => setAddingFocus(true)}>
+                  <Plus />
+                  Add focus area
+                </button>
+              )}
             </div>
-          )}
+            <p className={styles.muted}>
+              Your edits steer emphasis — NOVA still grounds questions in your material.
+            </p>
+          </div>
 
           <div className={styles.scopeRow}>
             <span className={styles.scopeLabel}>Quality</span>
@@ -843,25 +1132,48 @@ export default function AiBattlePage() {
     );
   };
 
-  const renderGenerating = () => (
-    <main className={styles.stage}>
-      <div className={styles.progressWrap}>
-        <NovaAvatar size="lg" />
-        <div className={styles.scanner}>
-          <div className={styles.scanLine} />
+  const renderGenerating = () => {
+    const elapsed = generatingElapsed;
+    const minutes = Math.floor(elapsed / 60);
+    const seconds = elapsed % 60;
+    const elapsedLabel = minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+    const status = elapsed < 15
+      ? 'NOVA is drafting your questions…'
+      : elapsed < 60
+        ? 'Still going — the harder the set, the longer NOVA thinks…'
+        : 'NOVA is still writing — most sets finish within 1–3 minutes.';
+    return (
+      <main className={styles.stage}>
+        <div className={styles.progressWrap}>
+          <NovaAvatar size="lg" />
+          <div className={styles.scanner}>
+            <div className={styles.scanLine} />
+          </div>
+          <h1 className={styles.screenTitle}>{novaLoadingLine('generate')}</h1>
+          <p className={styles.muted}>{status}</p>
+          <p className={styles.generatingElapsed} role="status">
+            Taking longer than usual? NOVA is still working — {elapsedLabel} elapsed.
+          </p>
         </div>
-        <h1 className={styles.screenTitle}>{novaLoadingLine('generate')}</h1>
-        <p className={styles.muted}>Compiling questions…</p>
-      </div>
-    </main>
-  );
+      </main>
+    );
+  };
 
   const renderCountdown = () => {
     if (!bundle) return renderGenerating();
     return (
       <div className={styles.countdownOverlay}>
         <div className={styles.countdownRadial} />
-        <div className={styles.countdownContent}>
+        {degradedMode && (
+          <div className={`${styles.degradedBanner} ${styles.degradedBannerOverlay}`} role="status">
+            <WifiOff className={styles.degradedBannerIcon} />
+            <p>
+              <strong>Offline mode.</strong> NOVA couldn’t reach the AI engine, so this battle was
+              generated from the built-in engine.
+            </p>
+          </div>
+        )}
+        <div className={styles.countdownContent} aria-live="assertive" role="status">
           {countdownNum > 0 ? (
             <div key={countdownNum} className={styles.countdownNumber}>{countdownNum}</div>
           ) : (
@@ -896,7 +1208,7 @@ export default function AiBattlePage() {
             </svg>
             <span>{timeLeft}</span>
           </div>
-          <div className={styles.scoreCluster}>
+          <div className={styles.scoreCluster} aria-live="polite">
             <small>Score</small>
             <strong>{formatScore(score)}</strong>
           </div>
@@ -906,7 +1218,7 @@ export default function AiBattlePage() {
           <div
             className={styles.progressFill}
             style={{
-              width: `${totalQuestions > 0 ? ((questionIndex + (feedback ? 1 : 0)) / totalQuestions) * 100 : 0}%`,
+              width: `${totalQuestions > 0 ? ((questionIndex + (feedback || answerSyncFailed ? 1 : 0)) / totalQuestions) * 100 : 0}%`,
             }}
           />
         </section>
@@ -915,7 +1227,10 @@ export default function AiBattlePage() {
           <div className={styles.vsChip}>
             <span className={styles.youAvatar}>YOU</span>
             <span>{youName}</span>
-            <em>{formatScore(score)}</em>
+            <em className={leaderRef.current === 'you' ? styles.vsYouLead : undefined}>
+              {formatScore(score)}
+            </em>
+            {leaderRef.current === 'you' && <span className={styles.leadTag}>AHEAD</span>}
           </div>
           <div className={styles.stripStatus}>
             <span className={styles.qIndicator}>
@@ -926,16 +1241,32 @@ export default function AiBattlePage() {
                 {feedback.isCorrect ? `✓ CORRECT +${feedback.gained}` : '✗ WRONG'}
               </span>
             )}
-            {answerNote && (
-              <span className={styles.stripNote}><WifiOff /> {answerNote}</span>
+            {answerSyncFailed && (
+              <span className={styles.stripNote}><WifiOff /> {FALLBACK_ERRORS.answer}</span>
             )}
           </div>
           <div className={`${styles.vsChip} ${styles.vsChipNova}`}>
             <span className={styles.novaChipAvatar}>{NOVA.avatarEmoji}</span>
             <span>{NOVA.name}</span>
-            <em>{bundle.difficulty}</em>
+            <em className={leaderRef.current === 'nova' ? styles.vsNovaLead : undefined}>
+              {formatScore(novaScore)}
+            </em>
+            {leaderRef.current === 'nova' && <span className={styles.leadTag}>AHEAD</span>}
+            {leaderRef.current === 'you' && <span className={styles.leadTag}>BEHIND</span>}
+            {!leaderRef.current && <span className={styles.leadTag}>TIED</span>}
           </div>
         </header>
+
+        {degradedMode && (
+          <div className={styles.degradedBanner} role="status">
+            <WifiOff className={styles.degradedBannerIcon} />
+            <p>
+              <strong>Offline mode.</strong> NOVA couldn’t reach the AI engine, so this battle was
+              generated from the built-in engine. It’s still grounded in your material and graded
+              normally.
+            </p>
+          </div>
+        )}
 
         {novaLine && (
           <div className={styles.novaBubble}>
@@ -953,10 +1284,12 @@ export default function AiBattlePage() {
             )}
             <div className={styles.questionBody}>
               <span className={styles.difficultyBadge}>{getDifficultyLabel(currentQuestion.difficulty)}</span>
-              <h1>{currentQuestion.questionText}</h1>
-              {currentQuestion.statement && (
-                <p className={styles.statementLine}>{currentQuestion.statement}</p>
-              )}
+              <h1><MathMarkdown text={currentQuestion.questionText} inline /></h1>
+              {currentQuestion.statement &&
+                currentQuestion.statement.trim().toLowerCase() !==
+                  currentQuestion.questionText.trim().toLowerCase() && (
+                  <p className={styles.statementLine}><MathMarkdown text={currentQuestion.statement} inline /></p>
+                )}
               {feedback && (
                 <div className={`${styles.feedbackBubble} ${feedback.isCorrect ? styles.feedbackCorrect : styles.feedbackWrong}`}>
                   <span className={styles.feedbackIcon}>{feedback.isCorrect ? '✓' : '✗'}</span>
@@ -967,9 +1300,14 @@ export default function AiBattlePage() {
                   )}
                 </div>
               )}
-              {!feedback && timeLeft <= 0 && <p className={styles.muted}>Time expired…</p>}
-              {!feedback && selectedKey !== null && timeLeft > 0 && (
+              {!feedback && timeLeft <= 0 && !answerSyncFailed && <p className={styles.muted}>Time expired…</p>}
+              {!feedback && !answerSyncFailed && selectedKey !== null && timeLeft > 0 && (
                 <p className={styles.muted}>Locked in — NOVA is grading…</p>
+              )}
+              {answerSyncFailed && (
+                <p className={styles.muted}>
+                  Your answer was saved locally and will be graded when the battle finishes.
+                </p>
               )}
             </div>
           </section>
@@ -986,7 +1324,7 @@ export default function AiBattlePage() {
                   disabled={locked}
                 >
                   <span className={styles.answerKey}>{option.key}</span>
-                  <span className={styles.answerText}>{option.text}</span>
+                  <span className={styles.answerText}><MathMarkdown text={option.text} inline /></span>
                   {selected && <span className={styles.answerCheck}>✓</span>}
                 </button>
               );
@@ -994,7 +1332,7 @@ export default function AiBattlePage() {
           </section>
 
           <section className={styles.statusRow}>
-            {feedback && (
+            {(feedback || answerSyncFailed) && (
               <button type="button" className={styles.continueButton} onClick={handleNext} autoFocus>
                 {questionIndex + 1 < totalQuestions ? (
                   <>Next Question <ChevronRight className={styles.btnIcon} /></>
@@ -1003,7 +1341,7 @@ export default function AiBattlePage() {
                 )}
               </button>
             )}
-            {!feedback && locked && timeLeft <= 0 && <p className={styles.muted}>Grading this one…</p>}
+            {!feedback && !answerSyncFailed && locked && timeLeft <= 0 && <p className={styles.muted}>Grading this one…</p>}
           </section>
         </main>
       </>
@@ -1220,8 +1558,12 @@ export default function AiBattlePage() {
                     {!isAnswered ? 'Skipped' : isCorrect ? 'Correct' : 'Missed'}
                   </strong>
                 </div>
-                <h2>{item.questionText}</h2>
-                {item.statement && <p className={styles.statementLine}>{item.statement}</p>}
+                <h2><MathMarkdown text={item.questionText} inline /></h2>
+                {item.statement &&
+                  item.statement.trim().toLowerCase() !==
+                    item.questionText.trim().toLowerCase() && (
+                    <p className={styles.statementLine}><MathMarkdown text={item.statement} inline /></p>
+                  )}
                 <div className={styles.reviewOptions}>
                   {item.allOptions.map(option => {
                     const isChosen = option.key === item.chosenOptionKey;
@@ -1232,12 +1574,12 @@ export default function AiBattlePage() {
                         className={`${styles.reviewOption} ${isCorrectKey ? styles.reviewOptionCorrect : ''} ${isChosen && !isCorrectKey ? styles.reviewOptionWrong : ''}`}
                       >
                         <span>{option.key}</span>
-                        <p>{option.text}</p>
+                        <p><MathMarkdown text={option.text} inline /></p>
                       </div>
                     );
                   })}
                 </div>
-                {item.explanationText && <p className={styles.explanation}>{item.explanationText}</p>}
+                {item.explanationText && <p className={styles.explanation}><MathMarkdown text={item.explanationText} inline /></p>}
                 <small>Answered in {item.timeSpent}s{item.sourceRef ? ` · ${item.sourceRef}` : ''}</small>
               </article>
             );

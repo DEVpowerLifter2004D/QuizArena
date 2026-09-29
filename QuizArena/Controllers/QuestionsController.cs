@@ -87,6 +87,36 @@ namespace QuizArena.Controllers
             });
         }
 
+        // Phase 1 governance: dedicated approval workflow.
+        // Anonymous -> 401 (class [Authorize]); authenticated non-admin -> 403
+        // via [Authorize(Roles = "Admin")]; the service re-checks the role as backstop.
+        [Authorize(Roles = "Admin")]
+        [HttpPost("{questionId}/approve")]
+        public async Task<ActionResult<QuestionDto>> ApproveQuestion(int questionId)
+        {
+            return await HandleActionWithErrorLoggingAsync<QuestionDto>(async () =>
+            {
+                var adminUserId = GetCurrentUserId();
+                var approved = await _questionService.ApproveQuestionAsync(
+                    questionId, adminUserId, User.IsInRole("Admin"));
+                return Ok(approved);
+            });
+        }
+
+        // Phase 1 governance: reject/unapprove never deletes the question.
+        [Authorize(Roles = "Admin")]
+        [HttpPost("{questionId}/reject")]
+        public async Task<ActionResult<QuestionDto>> RejectQuestion(int questionId)
+        {
+            return await HandleActionWithErrorLoggingAsync<QuestionDto>(async () =>
+            {
+                var adminUserId = GetCurrentUserId();
+                var rejected = await _questionService.RejectQuestionAsync(
+                    questionId, adminUserId, User.IsInRole("Admin"));
+                return Ok(rejected);
+            });
+        }
+
         [HttpGet("random")]
         public async Task<ActionResult<List<QuestionDto>>> GetRandomQuestions(
      [FromQuery] int? categoryId,

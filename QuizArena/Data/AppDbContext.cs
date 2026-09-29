@@ -26,6 +26,15 @@ namespace QuizArena.Data
         public DbSet<QuickMatchAnswer> QuickMatchAnswers { get; set; } = null!;
         public DbSet<UserQuestionHistory> UserQuestionHistories { get; set; } = null!;
 
+        // Solo study + AI Battle analytics persistence (Phase 1)
+        public DbSet<StudySession> StudySessions { get; set; } = null!;
+        public DbSet<StudyAnswer> StudyAnswers { get; set; } = null!;
+        public DbSet<AiBattle> AiBattles { get; set; } = null!;
+        public DbSet<AiBattleAnswer> AiBattleAnswers { get; set; } = null!;
+
+        // Phase 2A: unified append-only learning event stream.
+        public DbSet<LearningEvent> LearningEvents { get; set; } = null!;
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -211,6 +220,128 @@ namespace QuizArena.Data
                 .HasOne(qh => qh.Question)
                 .WithMany(q => q.QuestionHistory)
                 .HasForeignKey(qh => qh.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ── StudySession / StudyAnswer / AiBattle analytics persistence (Phase 1) ──
+
+            // StudySession.ClientKey — unique (idempotent finish POST, no double-count on retry)
+            modelBuilder.Entity<StudySession>()
+                .HasIndex(s => s.ClientKey)
+                .IsUnique();
+
+            // StudySession per-user range + topic queries
+            modelBuilder.Entity<StudySession>()
+                .HasIndex(s => new { s.UserId, s.StartedAt });
+            modelBuilder.Entity<StudySession>()
+                .HasIndex(s => new { s.UserId, s.CategoryId, s.StartedAt });
+
+            // StudySession → User (analytics history must survive; never cascade)
+            modelBuilder.Entity<StudySession>()
+                .HasOne(s => s.User)
+                .WithMany()
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // StudySession → QuizSet (keep the session, null the ref on set delete)
+            modelBuilder.Entity<StudySession>()
+                .HasOne(s => s.QuizSet)
+                .WithMany()
+                .HasForeignKey(s => s.QuizSetId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // StudySession → Category (never cascade-delete analytics on category delete)
+            modelBuilder.Entity<StudySession>()
+                .HasOne(s => s.Category)
+                .WithMany()
+                .HasForeignKey(s => s.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // StudyAnswer → Session (child answers cascade from their parent session)
+            modelBuilder.Entity<StudyAnswer>()
+                .HasOne(a => a.Session)
+                .WithMany(s => s.Answers)
+                .HasForeignKey(a => a.SessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // StudyAnswer → Question (never cascade-delete analytics on question delete)
+            modelBuilder.Entity<StudyAnswer>()
+                .HasOne(a => a.Question)
+                .WithMany()
+                .HasForeignKey(a => a.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // AiBattle → User (analytics history must survive; never cascade)
+            modelBuilder.Entity<AiBattle>()
+                .HasOne(b => b.User)
+                .WithMany()
+                .HasForeignKey(b => b.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // AiBattle → QuizSet (keep the battle, null the ref on set delete)
+            modelBuilder.Entity<AiBattle>()
+                .HasOne(b => b.QuizSet)
+                .WithMany()
+                .HasForeignKey(b => b.QuizSetId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // AiBattle → Category (never cascade-delete analytics on category delete)
+            modelBuilder.Entity<AiBattle>()
+                .HasOne(b => b.Category)
+                .WithMany()
+                .HasForeignKey(b => b.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // AiBattleAnswer → Battle (child answers cascade from their parent battle)
+            modelBuilder.Entity<AiBattleAnswer>()
+                .HasOne(a => a.Battle)
+                .WithMany(b => b.Answers)
+                .HasForeignKey(a => a.BattleId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // AiBattle per-user recency queries
+            modelBuilder.Entity<AiBattle>()
+                .HasIndex(b => new { b.UserId, b.FinishedAt });
+
+            // ── Phase 2A: LearningEvent (unified append-only event stream) ──
+
+            // 1:1 grain with the sibling StudyAnswer inside one session commit.
+            modelBuilder.Entity<LearningEvent>()
+                .HasIndex(e => new { e.SessionId, e.QuestionId, e.AttemptNo })
+                .IsUnique();
+
+            // Final audit: makes the server-sequenced AttemptNo race-safe.
+            // Concurrent finishes read the same MAX(AttemptNo); without this index
+            // both would insert the same number silently. With it, the loser gets
+            // a constraint violation and the service recomputes (bounded retry).
+            modelBuilder.Entity<LearningEvent>()
+                .HasIndex(e => new { e.UserId, e.QuestionId, e.Mode, e.AttemptNo })
+                .IsUnique();
+
+            // Future analytics access paths: recency, per-question history, per-mode history.
+            modelBuilder.Entity<LearningEvent>()
+                .HasIndex(e => new { e.UserId, e.AnsweredAt });
+            modelBuilder.Entity<LearningEvent>()
+                .HasIndex(e => new { e.UserId, e.QuestionId, e.Mode });
+            modelBuilder.Entity<LearningEvent>()
+                .HasIndex(e => new { e.QuestionId, e.AnsweredAt });
+
+            // Analytics history must survive; never cascade-delete events.
+            modelBuilder.Entity<LearningEvent>()
+                .HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<LearningEvent>()
+                .HasOne(e => e.Question)
+                .WithMany()
+                .HasForeignKey(e => e.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<LearningEvent>()
+                .HasOne(e => e.Session)
+                .WithMany()
+                .HasForeignKey(e => e.SessionId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }

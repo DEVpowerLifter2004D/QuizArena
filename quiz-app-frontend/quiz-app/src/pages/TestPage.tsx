@@ -1,6 +1,11 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { quizSetApi, type QuestionDto } from '../api/quizSetApi';
+import {
+  newStudyClientKey,
+  trackStudySessionFinish,
+  type StudyAnswerInput,
+} from '../api/studySessionApi';
 import StudyShell from './StudyShell';
 import StudySidebar, { studySidebarCSS, type StudyNavState } from './StudySidebar';
 
@@ -27,13 +32,22 @@ export default function TestPage() {
   const [timeLeft, setTimeLeft] = useState(600);
   const mainRef = useRef<HTMLElement>(null);
 
+  // ── Analytics tracking (Phase 2A): fire-and-forget, never blocks the result UI ──
+  const startedAtRef = useRef<string | null>(null);
+  const clientKeyRef = useRef<string | null>(null);
+  const trackSentRef = useRef(false);
+  const dataRef = useRef<{ questions: QuestionDto[]; records: Map<number, AnswerRecord> }>({
+    questions: [],
+    records: new Map(),
+  });
+
   const total = questions.length;
-  const question = questions[index];
-  const record = question ? records.get(index) : undefined;
+  const question = questions[index];  const record = question ? records.get(index) : undefined;
   const answeredCount = records.size;
   const unansweredCount = total - answeredCount;
   const isLowTime = timeLeft <= 60;
   const isLast = index >= total - 1;
+  dataRef.current = { questions, records };
 
   useEffect(() => {
     let active = true;
@@ -53,6 +67,7 @@ export default function TestPage() {
         if (!active) return;
         setQuestions(data);
         setSetTitle(detail?.title || 'Bộ đề');
+        startedAtRef.current = new Date().toISOString();
         const timeLimit = Math.min(Math.max(data.length * 60, 300), 1800);
         setTimeLeft(timeLimit);
       })
@@ -91,10 +106,41 @@ export default function TestPage() {
     });
   }, [index, phase]);
 
+  const trackTestFinish = useCallback(() => {
+    if (trackSentRef.current) return;
+    const startedAt = startedAtRef.current;
+    const setId = Number(quizSetId);
+    if (!startedAt || !Number.isFinite(setId) || setId <= 0) return;
+    if (!clientKeyRef.current) clientKeyRef.current = newStudyClientKey();
+    const { questions: qs, records: recs } = dataRef.current;
+    const answers: StudyAnswerInput[] = [];
+    qs.forEach((q, i) => {
+      if (!q.id) return;
+      const keys = recs.get(i)?.chosenKeys ?? [];
+      answers.push({
+        questionId: q.id,
+        attemptNo: 1,
+        chosenOptionKey: keys[0] ?? null,
+        chosenOptionKeys: keys,
+        timeSpentSeconds: null,
+      });
+    });
+    if (answers.length === 0) return;
+    trackSentRef.current = true;
+    trackStudySessionFinish({
+      clientKey: clientKeyRef.current,
+      mode: 'TEST',
+      quizSetId: setId,
+      startedAt,
+      answers,
+    });
+  }, [quizSetId]);
+
   const handleSubmit = useCallback(() => {
     setShowSubmitModal(false);
     setPhase('result');
-  }, []);
+    trackTestFinish();
+  }, [trackTestFinish]);
 
   const correctCount = useMemo(() => {
     let count = 0;

@@ -21,6 +21,9 @@ namespace QuizArena.DTOs
         public int? QuizSetId { get; set; }
         public string? CustomText { get; set; }
         public AiBattleSettingsDto? Settings { get; set; }
+        /// <summary>Scope do người chơi chỉnh sửa sau bước analyze — CHỈ LÀ guidance cho generation, không phải nguồn sự thật.</summary>
+        public string? Topic { get; set; }
+        public List<string>? FocusAreas { get; set; }
     }
 
     /// <summary>Cài đặt trận đấu — ẩn sau "⚙ Battle Settings", có giới hạn server-side.</summary>
@@ -55,6 +58,8 @@ namespace QuizArena.DTOs
         public Guid BattleId { get; set; }
         public string Manifest { get; set; } = string.Empty;
         public List<AiAnswerRecordDto> Answers { get; set; } = new();
+        /// <summary>Client-observed battle start (for DurationSeconds). Optional; server falls back to SUM(TimeSpent).</summary>
+        public DateTime? StartedAt { get; set; }
     }
 
     // ── Analyze ────────────────────────────────────────────
@@ -79,6 +84,8 @@ namespace QuizArena.DTOs
         public int QuestionCount { get; set; }
         public int TimePerQuestion { get; set; }
         public string Difficulty { get; set; } = "Adaptive";
+        /// <summary>"ai" khi câu hỏi do LLM sinh và pass validation; "fallback" khi dùng deterministic generator.</summary>
+        public string GenerationMode { get; set; } = "ai";
         public List<string> Sources { get; set; } = new();
         /// <summary>Câu hỏi KHÔNG kèm đáp án đúng (tương tự QuestionForGameDto).</summary>
         public List<AiBattleQuestionDto> Questions { get; set; } = new();
@@ -111,6 +118,8 @@ namespace QuizArena.DTOs
         public int StreakBonus { get; set; }
         public int Streak { get; set; }
         public int TotalScore { get; set; }
+        /// <summary>Điểm NOVA chạy theo prefix (0..current question) — xác định, cùng seed như /finish.</summary>
+        public int AiScore { get; set; }
         public string Reaction { get; set; } = string.Empty;
         public string AiStatus { get; set; } = "answered";
     }

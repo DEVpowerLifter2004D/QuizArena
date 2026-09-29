@@ -44,7 +44,7 @@ interface UseGameHubOptions {
   resolveAvatarUrl?: (userId: number) => string | undefined;
 }
 
-const HUB_URL = `${import.meta.env.VITE_API_BASE_URL ?? 'https://localhost:7219'}/gamehub`;
+const HUB_URL = `${import.meta.env.VITE_API_BASE_URL || 'https://localhost:7219'}/gamehub`;
 
 export function useGameHub(roomCode: string | undefined, options: UseGameHubOptions = {}) {
   const connectionRef = useRef<signalR.HubConnection | null>(null);

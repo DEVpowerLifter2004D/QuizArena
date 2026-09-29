@@ -51,6 +51,34 @@ export const novaSpeech = {
       'Not the answer I planted. Tsk.',
     ]),
 
+  streakMilestone: (streak: number) =>
+    fill(pick([
+      'Okay... you’re getting serious.',
+      '{streak} straight? I felt that one.',
+      'Fine. Worth re-aiming my questions.',
+    ]), { streak }),
+
+  takeLead: () =>
+    pick([
+      'Don’t get comfortable.',
+      'Nice — the lead is borrowed.',
+      'Enjoy it. I’m re-aiming.',
+    ]),
+
+  novaLead: () =>
+    pick([
+      'Your move.',
+      'I’m ahead. Catch up.',
+      'The gap is mine to lose.',
+    ]),
+
+  nearEnd: () =>
+    pick([
+      'This is getting close.',
+      'One more question decides this.',
+      'It all comes down to this.',
+    ]),
+
   slow: () =>
     pick([
       'Too slow. The timer doesn’t respect you.',
@@ -85,6 +113,14 @@ export const novaSpeech = {
       'Battlefield ready.',
       'Questions locked in.',
       'Arena configured.',
+    ]),
+
+  scopeReady: () =>
+    pick([
+      'I mapped your material. Adjust the scope — I’ll steer without inventing facts.',
+      'Here’s my read. Tweak the focus and I’ll build around your notes.',
+      'Scope drafted from your material — edit freely, I stay grounded in the source.',
+      'Got it. Fine-tune the topic if you want; the questions stay true to your material.',
     ]),
 };
 

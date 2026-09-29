@@ -89,12 +89,19 @@ namespace QuizArena.Repositories
         public async Task<bool> CategoryExistsAsync(int categoryId)
             => await _context.Categories.AnyAsync(c => c.Id == categoryId);
 
-        public async Task<CursorResult<Question>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit)
+        public Task<CursorResult<Question>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit)
+            => GetQuestionsByQuizSetCursorAsync(quizSetId, cursor, limit, approvedOnly: false);
+
+        public async Task<CursorResult<Question>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit, bool approvedOnly)
         {
             var query = _context.Questions
                 .Include(q => q.Options)
                 .Where(q => q.QuizSetId == quizSetId)
                 .AsQueryable();
+
+            // Phase 1 governance: public/learning reads see approved questions only.
+            if (approvedOnly)
+                query = query.Where(q => q.IsApproved);
 
             if (cursor.HasValue)
                 query = query.Where(q => q.Id < cursor.Value);
@@ -122,6 +129,31 @@ namespace QuizArena.Repositories
                 .Where(q => q.QuizSetId == quizSetId)
                 .OrderBy(q => q.CreatedAt)
                 .ToListAsync();
+
+        /// <summary>
+        /// Phase 1 governance: duplicate detection scoped to the same QuizSet
+        /// (questions without a QuizSet form their own shared pool scope).
+        /// Comparison is done in memory on normalized text because normalization
+        /// (lowercase + whitespace collapsing) is not index-friendly; scopes are
+        /// small (one quiz set), so this stays cheap. Race-condition backstop
+        /// (DB unique index) is deferred to Phase 2 by design.
+        /// </summary>
+        public async Task<bool> ExistsNormalizedDuplicateAsync(int? quizSetId, string normalizedText, int? excludeQuestionId = null)
+        {
+            if (string.IsNullOrEmpty(normalizedText)) return false;
+
+            var candidates = await _context.Questions
+                .Where(q => q.QuizSetId == quizSetId)
+                .Where(q => !excludeQuestionId.HasValue || q.Id != excludeQuestionId.Value)
+                .Select(q => q.QuestionText)
+                .ToListAsync();
+
+            return candidates.Any(text =>
+                string.Equals(
+                    Services.QuestionGovernance.NormalizeQuestionText(text),
+                    normalizedText,
+                    StringComparison.Ordinal));
+        }
 
         public async Task<List<Question>> GetRandomQuestionsAsync(int? categoryId, int? difficulty, int count)
         {

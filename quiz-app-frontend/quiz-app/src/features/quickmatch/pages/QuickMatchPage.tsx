@@ -792,7 +792,7 @@ export default function QuickMatchPage() {
             <section className={styles.playerCompare}>
               {/* YOU */}
               <div className={`${styles.playerCard} ${yourIsWinner ? styles.playerWinner : oppIsWinner ? styles.playerLoser : ''}`}>
-                {yourIsWinner && <span className={styles.crownBadge}>🏆</span>}
+                {yourIsWinner && <span className={styles.winnerBadge}>WINNER</span>}
                 <div className={`${styles.resultAvatarWrap} ${yourIsWinner ? styles.avatarWinnerGlow : ''}`}>
                   {renderAvatar(ownInitials, profile?.avatarUrl, styles.resultAvatar)}
                 </div>
@@ -818,7 +818,7 @@ export default function QuickMatchPage() {
 
               {/* OPPONENT */}
               <div className={`${styles.playerCard} ${oppIsWinner ? styles.playerWinner : yourIsWinner ? styles.playerLoser : ''}`}>
-                {oppIsWinner && <span className={styles.crownBadge}>🏆</span>}
+                {oppIsWinner && <span className={styles.winnerBadge}>WINNER</span>}
                 <div className={`${styles.resultAvatarWrap} ${oppIsWinner ? styles.avatarWinnerGlow : ''}`}>
                   {renderAvatar(opponentInitials, match.opponent.avatarUrl, styles.resultAvatar)}
                 </div>

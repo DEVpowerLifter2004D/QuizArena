@@ -42,6 +42,10 @@ namespace QuizArena.Controllers
             {
                 return NotFound(new { error = ex.Message });
             }
+            if (ex is ConflictException)
+            {
+                return StatusCode(409, new { error = ex.Message });
+            }
             if (ex is UnauthorizedException)
             {
                 return Unauthorized(new { error = ex.Message });
@@ -59,6 +63,10 @@ namespace QuizArena.Controllers
             if (ex is NotFoundException)
             {
                 return NotFound(new { error = ex.Message });
+            }
+            if (ex is ConflictException)
+            {
+                return StatusCode(409, new { error = ex.Message });
             }
             if (ex is UnauthorizedException)
             {

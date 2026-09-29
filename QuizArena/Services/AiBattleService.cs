@@ -1,6 +1,10 @@
+using Microsoft.EntityFrameworkCore;
+using QuizArena.Data;
 using QuizArena.DTOs;
 using QuizArena.Exceptions;
 using QuizArena.Interfaces;
+using QuizArena.Models;
+using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -29,17 +33,23 @@ namespace QuizArena.Services
         private readonly IConfiguration _config;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IQuizSetService _quizSetService;
+        private readonly ILogger<AiBattleService> _logger;
+        private readonly AppDbContext _context;
         private readonly bool _aiEnabled;
         private readonly string _signingKey;
 
         public AiBattleService(
             IConfiguration config,
             IHttpClientFactory httpClientFactory,
-            IQuizSetService quizSetService)
+            IQuizSetService quizSetService,
+            ILogger<AiBattleService> logger,
+            AppDbContext context)
         {
             _config = config;
             _httpClientFactory = httpClientFactory;
             _quizSetService = quizSetService;
+            _logger = logger;
+            _context = context;
             _aiEnabled = bool.TryParse(_config["AI:Enabled"], out var e) && e;
             _signingKey = _config["Jwt:Key"] ?? "QuizArena-AiBattle-SigningKey";
         }
@@ -80,11 +90,25 @@ namespace QuizArena.Services
 
         public async Task<AiBattleBundleDto> GenerateChallengeAsync(int userId, AiChallengeRequest request)
         {
+            var swChallenge = Stopwatch.StartNew();
+            var model = _config["AI:Model"] ?? "unknown";
+            var logBase = new
+            {
+                Model = model,
+                UserId = userId,
+                QuestionCount = request.Settings?.QuestionCount ?? 0,
+                QuestionTypes = request.Settings?.QuestionTypes != null ? string.Join(",", request.Settings.QuestionTypes) : "",
+            };
+            _logger.LogInformation("AiBattle::GenerateChallenge start {LogBase}", logBase);
+
             var settings = NormalizeSettings(request.Settings ?? new AiBattleSettingsDto());
             var material = await BuildMaterialAsync(userId, request.Source, request.QuizSetId, request.CustomText);
+            _logger.LogInformation("AiBattle::GenerateChallenge material ready {ElapsedMs}ms materialLen={MaterialLen}",
+                swChallenge.ElapsedMilliseconds, material.Text.Length);
 
             var battleId = Guid.NewGuid();
             var seed = SeedFromGuid(battleId);
+            var usedFallback = false;
 
             var questions = (List<AiInternalQuestion>?)null;
             var topic = material.TopicHint;
@@ -92,13 +116,26 @@ namespace QuizArena.Services
 
             if (_aiEnabled)
             {
+                var swLlm = Stopwatch.StartNew();
                 try
                 {
-                    var (system, userPrompt) = AiPromptProvider.BuildChallengePrompts(material.Text, settings);
+                    var (system, userPrompt) = AiPromptProvider.BuildChallengePrompts(
+                        material.Text, settings, request.Topic, request.FocusAreas);
+                    _logger.LogInformation("AiBattle::GenerateChallenge prompt built {ElapsedMs}ms promptLen={PromptLen}",
+                        swLlm.ElapsedMilliseconds, userPrompt.Length);
+
                     var raw = await SendChatAsync(system, userPrompt);
+                    swLlm.Stop();
+                    _logger.LogInformation("AiBattle::GenerateChallenge OpenRouter response received {LlmMs}ms bodyLen={BodyLen}",
+                        swLlm.ElapsedMilliseconds, raw.Length);
+
                     var parsed = TryParseChallenge(raw);
+                    _logger.LogInformation("AiBattle::GenerateChallenge parsed json {ElapsedMs}ms parsedOk={ParsedOk}",
+                    swChallenge.ElapsedMilliseconds, parsed != null);
+
+                    var validationErrors = new List<string>();
                     if (parsed != null &&
-                        ValidateGeneratedQuestions(parsed.Questions, settings, out _))
+                        ValidateGeneratedQuestions(parsed.Questions, settings, out var vErrors))
                     {
                         questions = parsed.Questions;
                         topic = string.IsNullOrWhiteSpace(parsed.Topic) ? material.TopicHint : parsed.Topic;
@@ -107,15 +144,33 @@ namespace QuizArena.Services
                             .Distinct(StringComparer.OrdinalIgnoreCase)
                             .Take(12)
                             .ToList();
+                        _logger.LogInformation("AiBattle::GenerateChallenge validated {ElapsedMs}ms questionCount={QuestionCount}",
+                            swChallenge.ElapsedMilliseconds, questions.Count);
+                    }
+                    else
+                    {
+                        usedFallback = true;
+                        var reasons = validationErrors.Count > 0 ? string.Join(" | ", validationErrors) : "llm json/parse failed";
+                        _logger.LogWarning("AiBattle::GenerateChallenge validation failed, falling back {ElapsedMs}ms reasons={Reasons}",
+                            swChallenge.ElapsedMilliseconds, reasons);
                     }
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
                     questions = null;
+                    usedFallback = true;
+                    swLlm.Stop();
+                    _logger.LogWarning(ex, "AiBattle::GenerateChallenge exception, falling back {ElapsedMs}ms", swLlm.ElapsedMilliseconds);
                 }
+            }
+            else
+            {
+                usedFallback = true;
             }
 
             questions ??= BuildFallbackQuestions(material, settings, seed);
+            _logger.LogInformation("AiBattle::GenerateChallenge fallback decision {ElapsedMs}ms usedFallback={UsedFallback} questionCount={QuestionCount}",
+                swChallenge.ElapsedMilliseconds, usedFallback, questions.Count);
 
             // Gán index 0-based cho từng câu.
             for (var i = 0; i < questions.Count; i++) questions[i].Index = i;
@@ -124,11 +179,15 @@ namespace QuizArena.Services
             {
                 BattleId = battleId,
                 TimePerQuestion = settings.TimePerQuestion,
+                // Analytics provenance (additive; grading ignores these fields).
+                Source = request.Source,
+                QuizSetId = request.QuizSetId,
+                GenerationMode = usedFallback ? "fallback" : "ai",
                 Questions = questions,
             };
             var manifest = SignManifest(JsonSerializer.Serialize(envelope));
 
-            return new AiBattleBundleDto
+            var bundle = new AiBattleBundleDto
             {
                 BattleId = battleId,
                 Topic = topic,
@@ -136,10 +195,14 @@ namespace QuizArena.Services
                 QuestionCount = questions.Count,
                 TimePerQuestion = settings.TimePerQuestion,
                 Difficulty = settings.Difficulty,
+                GenerationMode = usedFallback ? "fallback" : "ai",
                 Sources = material.Sources,
                 Questions = questions.Select(ToClientQuestion).ToList(),
                 Manifest = manifest,
             };
+            _logger.LogInformation("AiBattle::GenerateChallenge complete total={TotalMs}ms usedFallback={UsedFallback} questionCount={QuestionCount}",
+                swChallenge.ElapsedMilliseconds, usedFallback, bundle.QuestionCount);
+            return bundle;
         }
 
         public Task<AiAnswerResultDto> GradeAnswerAsync(AiAnswerRequest request)
@@ -156,6 +219,10 @@ namespace QuizArena.Services
                              ChosenOptionKey = string.Empty,
                          };
 
+            var aiScore = record.QuestionIndex >= 0
+                ? ComputeAiScore(envelope.Questions, envelope.TimePerQuestion, SeedFromGuid(envelope.BattleId), record.QuestionIndex + 1).Score
+                : 0;
+
             return Task.FromResult(new AiAnswerResultDto
             {
                 BattleId = request.BattleId,
@@ -167,12 +234,13 @@ namespace QuizArena.Services
                 StreakBonus = record.StreakBonus,
                 Streak = record.Streak,
                 TotalScore = record.TotalScore,
+                AiScore = aiScore,
                 Reaction = ReactionFor(record.IsCorrect, record.Streak, record.QuestionIndex),
                 AiStatus = "answered",
             });
         }
 
-        public Task<AiBattleResultDto> FinishAsync(AiFinishRequest request)
+        public async Task<AiBattleResultDto> FinishAsync(int userId, AiFinishRequest request)
         {
             var envelope = VerifyAndParseManifest(request.Manifest, request.BattleId);
             var questions = envelope.Questions;
@@ -192,7 +260,7 @@ namespace QuizArena.Services
             var insights = BuildInsights(questions, graded);
             var review = BuildReview(questions, graded, envelope.TimePerQuestion);
 
-            return Task.FromResult(new AiBattleResultDto
+            var result = new AiBattleResultDto
             {
                 BattleId = envelope.BattleId,
                 Won = won,
@@ -206,7 +274,115 @@ namespace QuizArena.Services
                 AiPerformance = BuildAiPerformance(insights),
                 Insights = insights,
                 Review = review,
-            });
+            };
+
+            // Analytics persistence only — computed result above is authoritative and already final.
+            // Any persistence failure is logged and swallowed so scoring/result behavior never changes.
+            // XpGained is recorded, intentionally NOT applied to User (no behavior change).
+            await TryPersistBattleAsync(userId, request, envelope, graded, result);
+
+            return result;
+        }
+
+        /// <summary>
+        /// Persists one AiBattle + AiBattleAnswer rows. Idempotent on BattleId (natural key):
+        /// a repeated finish returns without inserting duplicates. Never throws — analytics
+        /// is secondary to returning the authoritative battle result. No LLM calls here.
+        /// </summary>
+        private async Task TryPersistBattleAsync(
+            int userId,
+            AiFinishRequest request,
+            AiManifestEnvelope envelope,
+            List<AiGradedRecord> graded,
+            AiBattleResultDto result)
+        {
+            try
+            {
+                var battleId = envelope.BattleId;
+                if (await _context.AiBattles.AnyAsync(b => b.Id == battleId))
+                    return;
+
+                var finishedAt = DateTime.UtcNow;
+
+                // CategoryId: server-resolved from QuizSet; null for Custom material or deleted sets.
+                int? categoryId = null;
+                if (envelope.QuizSetId.HasValue)
+                {
+                    var quizSet = await _context.QuizSets.FindAsync(envelope.QuizSetId.Value);
+                    categoryId = quizSet?.CategoryId;
+                }
+
+                // DurationSeconds: elapsed battle time from client-reported start when sane,
+                // otherwise active answering time. Never trusted blindly — always clamped.
+                int durationSeconds;
+                if (request.StartedAt.HasValue
+                    && request.StartedAt.Value <= finishedAt + TimeSpan.FromMinutes(5))
+                {
+                    durationSeconds = (int)Math.Clamp((finishedAt - request.StartedAt.Value).TotalSeconds, 0, 12 * 3600);
+                }
+                else
+                {
+                    durationSeconds = graded.Sum(g => Math.Max(0, g.TimeSpent));
+                }
+
+                var focusByIndex = envelope.Questions.ToDictionary(q => q.Index, q => q.FocusArea);
+
+                var battle = new AiBattle
+                {
+                    Id = battleId,
+                    UserId = userId,
+                    Source = string.IsNullOrWhiteSpace(envelope.Source) ? AiMaterialSource.Custom : envelope.Source,
+                    QuizSetId = envelope.QuizSetId,
+                    CategoryId = categoryId,
+                    GenerationMode = envelope.GenerationMode,
+                    QuestionCount = envelope.Questions.Count,
+                    CorrectCount = graded.Count(g => g.IsCorrect),
+                    Accuracy = result.Accuracy,
+                    YourScore = result.YourScore,
+                    AiScore = result.AiScore,
+                    Won = result.Won,
+                    Draw = result.Draw,
+                    BestStreak = result.BestStreak,
+                    XpGained = result.XpGained,
+                    StartedAt = request.StartedAt,
+                    FinishedAt = finishedAt,
+                    DurationSeconds = durationSeconds,
+                };
+                _context.AiBattles.Add(battle);
+
+                // One row per answered question. Defensive first-wins dedupe by QuestionIndex:
+                // a well-formed battle answers each question once, so every row is AttemptNo = 1.
+                var seen = new HashSet<int>();
+                foreach (var record in graded)
+                {
+                    if (!seen.Add(record.QuestionIndex))
+                        continue;
+                    focusByIndex.TryGetValue(record.QuestionIndex, out var focusArea);
+                    _context.AiBattleAnswers.Add(new AiBattleAnswer
+                    {
+                        Battle = battle,
+                        QuestionIndex = record.QuestionIndex,
+                        QuestionId = null, // AI-generated questions are not DB rows.
+                        FocusArea = string.IsNullOrWhiteSpace(focusArea) ? null : focusArea.Trim(),
+                        ChosenOptionKey = record.ChosenOptionKey ?? string.Empty,
+                        TimeSpent = Math.Max(0, record.TimeSpent),
+                        IsCorrect = record.IsCorrect,
+                        Gained = Math.Max(0, record.Gained),
+                        AnsweredAt = finishedAt,
+                    });
+                }
+
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex)
+            {
+                // Unique-key race: a concurrent finish won — the battle is already recorded.
+                _logger.LogWarning(ex, "AiBattle::Finish persist race for battle {BattleId}", envelope.BattleId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "AiBattle::Finish persist failed for battle {BattleId}", envelope.BattleId);
+            }
         }
 
         // ───────────────────────────── Helpers ─────────────────────────────
@@ -261,10 +437,13 @@ namespace QuizArena.Services
         {
             var hasRealQuestions = material.SourceQuestions is { Count: > 0 };
             var quality = hasRealQuestions && material.SourceQuestions!.Count >= 3 ? "rich" : "limited";
+            var vn = IsVietnameseText(material.Text);
             var messages = new List<string>();
             if (!hasRealQuestions)
             {
-                messages.Add("I found only a small amount of material. I can create a basic challenge from it, but the questions may be limited.");
+                messages.Add(vn
+                    ? "Tôi chỉ tìm thấy một lượng nhỏ tài liệu. Tôi có thể tạo thử thách cơ bản từ đó, nhưng số câu hỏi có thể bị hạn chế."
+                    : "I found only a small amount of material. I can create a basic challenge from it, but the questions may be limited.");
             }
 
             var areas = new List<string>();
@@ -273,11 +452,13 @@ namespace QuizArena.Services
                 var set = material.SourceQuestions;
                 var difficultyCount = set.GroupBy(q => q.Difficulty).Count();
                 areas.Add(material.TopicHint);
-                areas.Add(difficultyCount > 1 ? "Mixed difficulty" : "Core concepts");
+                areas.Add(difficultyCount > 1
+                    ? (vn ? "Độ khó đa dạng" : "Mixed difficulty")
+                    : (vn ? "Khái niệm cốt lõi" : "Core concepts"));
             }
             else
             {
-                areas = new List<string> { material.TopicHint, "General understanding" };
+                areas = new List<string> { material.TopicHint, vn ? "Hiểu biết chung" : "General understanding" };
             }
 
             return new AiMaterialAnalysisDto
@@ -343,6 +524,35 @@ namespace QuizArena.Services
             var wantTf = settings.QuestionTypes.Contains("TrueFalse");
             if (!wantMc && !wantTf) wantMc = true;
 
+            var vn = IsVietnameseText(material);
+            var mcStems = vn
+                ? new[]
+                {
+                    "Dựa vào tài liệu của bạn, câu nào sau đây là ĐÚNG?",
+                    "Theo tài liệu của bạn, phát biểu nào sau đây đúng?",
+                    "Dựa vào nội dung được cung cấp, khẳng định nào dưới đây chính xác?",
+                    "Xem lại tài liệu của bạn — hãy chọn phát biểu ĐÚNG.",
+                }
+                : new[]
+                {
+                    "Based on your material, which of these statements is TRUE?",
+                    "According to your material, which statement is correct?",
+                    "Review your material — which of the following is an accurate statement?",
+                    "Which statement below is TRUE according to the provided material?",
+                };
+            var mcExplanation = vn
+                ? $"Chỉ duy nhất một trong những câu sau được hỗ trợ bởi tài liệu của bạn về \"{topic}\"."
+                : $"Only one of these statements is supported by your material about \"{topic}\".";
+            var tfStem = vn
+                ? "Theo tài liệu được cung cấp, khẳng định sau đây đúng hay sai?"
+                : "According to the provided material, is the following statement true or false?";
+            var tfExplanation = vn
+                ? $"Khẳng định được trích từ tài liệu của bạn về \"{topic}\"."
+                : $"The statement is taken from your material about \"{topic}\".";
+            var tfRecheckExplanation = vn
+                ? $"Khẳng định được trích từ tài liệu của bạn về \"{topic}\" — hãy kiểm tra lại chi tiết này."
+                : $"The statement is taken from your material about \"{topic}\" — re-check this detail.";
+
             var statements = ExtractStatements(material);
             if (statements.Count == 0)
                 statements.Add(string.IsNullOrWhiteSpace(topic) ? material : topic);
@@ -352,24 +562,26 @@ namespace QuizArena.Services
             var requested = Math.Max(settings.QuestionCount, 0);
             var result = new List<AiInternalQuestion>();
             var usedStatement = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var mcIndex = 0;
 
             foreach (var st in statements)
             {
                 if (result.Count >= requested) break;
 
                 // MultipleChoice: đúng = câu gốc verbatim; nhiễu = câu khác bị phủ định (Sai theo material).
+                // Mỗi MCQ phải có đủ 3 nhiễu (→ tổng 4 options); thiếu nhiễu thì bỏ qua để không tạo MCQ "không đủ đáp án".
                 if (wantMc && result.Count < requested)
                 {
                     var distractors = statements
                         .Where(o => !string.Equals(o, st, StringComparison.OrdinalIgnoreCase))
                         .Select(NegateStatement)
                         .Where(n => n != null
-                                    && !usedStatement.Contains(n)
+                                    && !string.Equals(n, st, StringComparison.OrdinalIgnoreCase)
                                     && !statements.Any(s => string.Equals(s, n, StringComparison.OrdinalIgnoreCase)))
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .Take(3)
                         .ToList();
-                    if (distractors.Count > 0)
+                    if (distractors.Count == 3)
                     {
                         usedStatement.Add(st);
                         var options = new List<AiInternalOption>
@@ -387,13 +599,14 @@ namespace QuizArena.Services
                         Shuffle(options, seed + result.Count);
                         result.Add(BuildFallbackQuestion(
                             result.Count,
-                            "Based on your material, which of these statements is TRUE?",
-                            $"Only one of these statements is supported by your material about \"{topic}\".",
+                            mcStems[mcIndex % mcStems.Length],
+                            mcExplanation,
                             topic,
                             st,
                             "MultipleChoice",
                             2,
                             options));
+                        mcIndex++;
                     }
                 }
 
@@ -402,8 +615,8 @@ namespace QuizArena.Services
                 {
                     result.Add(BuildFallbackQuestion(
                         result.Count,
-                        "According to the provided material, is the following statement true or false?",
-                        $"The statement is taken from your material about \"{topic}\".",
+                        tfStem,
+                        tfExplanation,
                         topic,
                         st,
                         "TrueFalse",
@@ -420,8 +633,8 @@ namespace QuizArena.Services
                     {
                         result.Add(BuildFallbackQuestion(
                             result.Count,
-                            "According to the provided material, is the following statement true or false?",
-                            $"The statement is taken from your material about \"{topic}\" — re-check this detail.",
+                            tfStem,
+                            tfRecheckExplanation,
                             topic,
                             negated,
                             "TrueFalse",
@@ -447,21 +660,80 @@ namespace QuizArena.Services
         /// <summary>Phủ định một câu để tạo statement SAI một cách xác định — không chạm vào câu đã phủ định.</summary>
         private static string? NegateStatement(string s)
         {
-            var lower = s.ToLowerInvariant();
+            var trimmed = (s ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(trimmed)) return null;
+
+            var end = trimmed.Length;
+            while (end > 0 && (trimmed[end - 1] == '.' || trimmed[end - 1] == '!' || trimmed[end - 1] == '?' || trimmed[end - 1] == ';'))
+                end--;
+            var trailingPunct = trimmed[end..];
+            var body = " " + trimmed[..end].TrimEnd() + " ";
+
+            var lower = body.ToLowerInvariant();
             if (lower.Contains("không phải là")
+                || lower.Contains(" không ")
+                || lower.StartsWith("không ")
+                || lower.Contains(" not ")
                 || lower.Contains(" is not ")
                 || lower.Contains(" are not ")
                 || lower.Contains(" was not ")
                 || lower.Contains(" were not ")
-                || lower.Contains(" không "))
+                || lower.Contains(" has not ")
+                || lower.Contains(" have not ")
+                || lower.Contains(" cannot ")
+                || lower.Contains(" can't ")
+                || lower.Contains(" isn't ")
+                || lower.Contains(" aren't ")
+                || lower.Contains(" wasn't ")
+                || lower.Contains(" weren't ")
+                || lower.Contains(" doesn't ")
+                || lower.Contains(" don't ")
+                || lower.Contains(" must not ")
+                || lower.Contains(" won't "))
                 return null;
 
-            if (s.Contains(" là "))
-                return s.Replace(" là ", " không phải là ");
-            if (lower.Contains(" is ")) return ReplaceAnchored(s, " is ", " is not ");
-            if (lower.Contains(" are ")) return ReplaceAnchored(s, " are ", " are not ");
-            if (lower.Contains(" was ")) return ReplaceAnchored(s, " was ", " was not ");
-            if (lower.Contains(" were ")) return ReplaceAnchored(s, " were ", " were not ");
+            var negated = NegateBody(body, lower);
+            return negated == null ? null : negated.Trim() + trailingPunct;
+        }
+
+        private static string? NegateBody(string body, string lower)
+        {
+            // Tiếng Việt — kiểm tra token cụ thể trước, "được" làm fallback chung sau.
+            if (lower.Contains(" được sử dụng để ")) return ReplaceAnchored(body, " được sử dụng để ", " không được sử dụng để ");
+            if (lower.Contains(" được dùng để ")) return ReplaceAnchored(body, " được dùng để ", " không được dùng để ");
+            if (lower.Contains(" được gọi là ")) return ReplaceAnchored(body, " được gọi là ", " không được gọi là ");
+            if (lower.Contains(" được chia thành ")) return ReplaceAnchored(body, " được chia thành ", " không được chia thành ");
+            if (lower.Contains(" cho biết ")) return ReplaceAnchored(body, " cho biết ", " không cho biết ");
+            if (lower.Contains(" trả về ")) return ReplaceAnchored(body, " trả về ", " không trả về ");
+            if (lower.Contains(" chứa ")) return ReplaceAnchored(body, " chứa ", " không chứa ");
+            if (lower.Contains(" gồm ")) return ReplaceAnchored(body, " gồm ", " không gồm ");
+            if (lower.Contains(" nằm ")) return ReplaceAnchored(body, " nằm ", " không nằm ");
+            if (lower.Contains(" dùng ")) return ReplaceAnchored(body, " dùng ", " không dùng ");
+            if (lower.Contains(" sử dụng ")) return ReplaceAnchored(body, " sử dụng ", " không sử dụng ");
+            if (lower.Contains(" được ")) return ReplaceAnchored(body, " được ", " không được ");
+            if (lower.Contains(" có ")) return ReplaceAnchored(body, " có ", " không có ");
+            if (lower.Contains(" là ")) return ReplaceAnchored(body, " là ", " không phải là ");
+
+            // Tiếng Anh
+            if (lower.Contains(" is used to ")) return ReplaceAnchored(body, " is used to ", " is not used to ");
+            if (lower.Contains(" are used to ")) return ReplaceAnchored(body, " are used to ", " are not used to ");
+            if (lower.Contains(" is ")) return ReplaceAnchored(body, " is ", " is not ");
+            if (lower.Contains(" are ")) return ReplaceAnchored(body, " are ", " are not ");
+            if (lower.Contains(" was ")) return ReplaceAnchored(body, " was ", " was not ");
+            if (lower.Contains(" were ")) return ReplaceAnchored(body, " were ", " were not ");
+            if (lower.Contains(" returns ")) return ReplaceAnchored(body, " returns ", " does not return ");
+            if (lower.Contains(" contains ")) return ReplaceAnchored(body, " contains ", " does not contain ");
+            if (lower.Contains(" includes ")) return ReplaceAnchored(body, " includes ", " does not include ");
+            if (lower.Contains(" requires ")) return ReplaceAnchored(body, " requires ", " does not require ");
+            if (lower.Contains(" provides ")) return ReplaceAnchored(body, " provides ", " does not provide ");
+            if (lower.Contains(" supports ")) return ReplaceAnchored(body, " supports ", " does not support ");
+            if (lower.Contains(" uses ")) return ReplaceAnchored(body, " uses ", " does not use ");
+            if (lower.Contains(" allows ")) return ReplaceAnchored(body, " allows ", " does not allow ");
+            if (lower.Contains(" has ")) return ReplaceAnchored(body, " has ", " does not have ");
+            if (lower.Contains(" have ")) return ReplaceAnchored(body, " have ", " do not have ");
+            if (lower.Contains(" can ")) return ReplaceAnchored(body, " can ", " cannot ");
+            if (lower.Contains(" must ")) return ReplaceAnchored(body, " must ", " must not ");
+            if (lower.Contains(" will ")) return ReplaceAnchored(body, " will ", " will not ");
 
             return null;
         }
@@ -471,6 +743,15 @@ namespace QuizArena.Services
             var idx = s.IndexOf(from, StringComparison.OrdinalIgnoreCase);
             if (idx < 0) return s;
             return s[..idx] + to + s[(idx + from.Length)..];
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex VietnameseDiacritics = new(
+            "[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđĐ]");
+
+        /// <summary>Heuristic nhẹ: có ký tự dấu tiếng Việt → coi material/giao diện là tiếng Việt.</summary>
+        private static bool IsVietnameseText(string? text)
+        {
+            return !string.IsNullOrWhiteSpace(text) && VietnameseDiacritics.IsMatch(text);
         }
 
         private static AiInternalQuestion BuildFallbackQuestion(
@@ -513,11 +794,17 @@ namespace QuizArena.Services
 
             using var client = _httpClientFactory.CreateClient(ClientName);
 
+            var maxTokensRaw = ai["MaxTokens"];
+            var maxTokens = string.IsNullOrWhiteSpace(maxTokensRaw)
+                ? null
+                : int.TryParse(maxTokensRaw, out var mt) && mt > 0 ? (int?)mt : null;
+
             var body = new
             {
                 model,
                 temperature = 0.7,
                 response_format = new { type = "json_object" },
+                max_tokens = maxTokens,
                 messages = new object[]
                 {
                     new { role = "system", content = system },
@@ -529,10 +816,18 @@ namespace QuizArena.Services
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
             request.Content = JsonContent.Create(body);
 
+            var swLlm = Stopwatch.StartNew();
             using var response = await client.SendAsync(request);
+            swLlm.Stop();
+            _logger.LogInformation("AiBattle::LlmCall completed model={Model} status={(int)response.StatusCode} llmMs={LlmMs}",
+                model, (int)response.StatusCode, swLlm.ElapsedMilliseconds);
             response.EnsureSuccessStatusCode();
 
+            var swRead = Stopwatch.StartNew();
             var responseJson = await response.Content.ReadAsStringAsync();
+            _logger.LogInformation("AiBattle::LlmCall body read readMs={ReadMs} bodyLen={BodyLen}",
+                swRead.ElapsedMilliseconds, responseJson.Length);
+
             using var doc = JsonDocument.Parse(responseJson);
             return doc.RootElement
                 .GetProperty("choices")[0]
@@ -578,6 +873,12 @@ namespace QuizArena.Services
 
         private static AiInternalQuestion NormalizeQuestion(AiInternalQuestion q)
         {
+            var questionText = q.QuestionText?.Trim() ?? string.Empty;
+            var statement = q.DerivedStatement?.Trim();
+            var questionType = NormalizeQuestionType(q.QuestionType);
+            if (string.IsNullOrWhiteSpace(statement) && questionType == "TrueFalse")
+                statement = questionText;
+
             var options = (q.Options ?? new List<AiInternalOption>())
                 .OrderBy(o => o.DisplayOrder)
                 .ThenBy(o => o.Key)
@@ -592,14 +893,14 @@ namespace QuizArena.Services
 
             return new AiInternalQuestion
             {
-                QuestionText = q.QuestionText?.Trim() ?? string.Empty,
+                QuestionText = questionText,
                 Explanation = q.Explanation?.Trim() ?? string.Empty,
-                QuestionType = NormalizeQuestionType(q.QuestionType),
+                QuestionType = questionType,
                 FocusArea = q.FocusArea?.Trim() ?? string.Empty,
                 SourceRef = q.SourceRef?.Trim(),
                 Difficulty = q.Difficulty is >= 1 and <= 3 ? q.Difficulty : 2,
                 Options = options,
-                DerivedStatement = q.DerivedStatement?.Trim(),
+                DerivedStatement = statement,
             };
         }
 
@@ -679,8 +980,16 @@ namespace QuizArena.Services
 
         private static bool IsValidOptionSet(List<AiInternalOption>? options, bool trueFalse = false)
         {
-            if (options == null || options.Count < 2 || options.Count > 8) return false;
-            if (trueFalse && options.Count != 2) return false;
+            if (options == null) return false;
+            if (trueFalse)
+            {
+                if (options.Count != 2) return false;
+            }
+            else
+            {
+                // MultipleChoice phải có đúng 4-5 options (1 đúng + 3-4 sai) — không chấp nhận MCQ 2-3 options nữa.
+                if (options.Count is < 4 or > 5) return false;
+            }
             if (options.Any(o => string.IsNullOrWhiteSpace(o.Key) || o.Key.Length > 5 || string.IsNullOrWhiteSpace(o.Text) || o.Text.Length > 500))
                 return false;
             if (options.Select(o => o.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Count)
@@ -807,7 +1116,7 @@ namespace QuizArena.Services
 
         // ── AI opponent score (deterministic) ──
         private static (int Score, int BestStreak, int CorrectCount) ComputeAiScore(
-            IReadOnlyList<AiInternalQuestion> questions, int timePerQuestion, int seed)
+            IReadOnlyList<AiInternalQuestion> questions, int timePerQuestion, int seed, int? prefixCount = null)
         {
             var rng = new Random(seed);
             var score = 0;
@@ -815,8 +1124,13 @@ namespace QuizArena.Services
             var best = 0;
             var correct = 0;
 
-            foreach (var q in questions)
+            var limit = prefixCount.HasValue && prefixCount.Value > 0
+                ? Math.Min(prefixCount.Value, questions.Count)
+                : questions.Count;
+
+            for (var i = 0; i < limit; i++)
             {
+                var q = questions[i];
                 var p = q.Difficulty switch { 1 => 0.90, 2 => 0.78, _ => 0.60 };
                 if (rng.NextDouble() < p)
                 {
@@ -1091,6 +1405,11 @@ namespace QuizArena.Services
         {
             public Guid BattleId { get; set; }
             public int TimePerQuestion { get; set; } = 15;
+            /// <summary>Material source ("QuizSet" | "Custom") — analytics only, carried for finish-time persistence.</summary>
+            public string Source { get; set; } = string.Empty;
+            public int? QuizSetId { get; set; }
+            /// <summary>"ai" | "fallback" — analytics only.</summary>
+            public string? GenerationMode { get; set; }
             public List<AiInternalQuestion> Questions { get; set; } = new();
         }
 

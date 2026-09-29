@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { quizSetApi, type QuestionDto } from '../api/quizSetApi';
+import { persistStudySession, newStudyClientKey, type FlashcardOutcome } from '../api/studySessionApi';
 import StudyShell from './StudyShell';
 
 type CardPhase = 'front' | 'back';
@@ -17,6 +18,13 @@ export default function FlashcardPage() {
   const [retryQueue, setRetryQueue] = useState<QuestionDto[]>([]);
   const [roundDone, setRoundDone] = useState(false);
   const [sessionComplete, setSessionComplete] = useState(false);
+  // Phase 2A: persistence bookkeeping (no UX impact). One self-assessment per
+  // card per round; the round buffer is POSTed once when the round ends and
+  // then cleared (re-renders/retries can never duplicate it).
+  const roundActionsRef = useRef(new Map<number, FlashcardOutcome>());
+  const roundStartedAtRef = useRef<string | null>(null);
+  // Final audit: in-flight persist promise for await-before-navigate (see below).
+  const pendingPersistRef = useRef<Promise<void> | null>(null);
   const allQuestions = questions;
   const currentQueue = retryQueue.length > 0 ? retryQueue : allQuestions;
   const total = allQuestions.length;
@@ -43,6 +51,8 @@ export default function FlashcardPage() {
         setPhase('front');
         setRoundDone(false);
         setSessionComplete(false);
+        roundActionsRef.current.clear();
+        roundStartedAtRef.current = new Date().toISOString();
       })
       .catch(() => { if (active) setError('Không thể tải bộ đề.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -61,11 +71,15 @@ export default function FlashcardPage() {
         next.add(card.id!);
         return next;
       });
+      // Phase 2A: record self-assessed mastery (NOT objective correctness).
+      roundActionsRef.current.set(card.id, 'SELF_MASTERED');
     }
     goNext();
   }, [card]);
 
   const handleNotMastered = useCallback(() => {
+    // Phase 2A: record self-assessed non-mastery.
+    if (card?.id) roundActionsRef.current.set(card.id, 'SELF_NOT_MASTERED');
     goNext();
   }, [card]);
 
@@ -94,7 +108,65 @@ export default function FlashcardPage() {
     setRoundDone(false);
     setSessionComplete(false);
     setPhase('front');
+    // Phase 2A: a new round gets a fresh clock (the finished round was already
+    // posted by the roundDone/sessionComplete effects below).
+    roundStartedAtRef.current = new Date().toISOString();
   }, [allQuestions, mastered]);
+
+  // Phase 2A: persist one finished round (fire-and-forget, exactly once per
+  // round — the buffer is cleared synchronously so re-renders, StrictMode
+  // double-effects, or network retries can never duplicate it).
+  const postFinishedRound = useCallback(() => {
+    const actions = roundActionsRef.current;
+    if (actions.size === 0) return;
+    const setId = Number(quizSetId);
+    if (!Number.isFinite(setId) || setId <= 0 || !roundStartedAtRef.current) {
+      actions.clear();
+      return;
+    }
+    const answers = [...actions.entries()].map(([questionId, outcome]) => ({
+      questionId,
+      attemptNo: 1,
+      chosenOptionKey: null,
+      timeSpentSeconds: null,
+      outcome,
+    }));
+    actions.clear();
+    // Fire immediately; keep the promise so navigating buttons can await it.
+    const pending = persistStudySession({
+      clientKey: newStudyClientKey(),
+      mode: 'FLASHCARD',
+      quizSetId: setId,
+      startedAt: roundStartedAtRef.current,
+      answers,
+    });
+    pendingPersistRef.current = pending;
+    pending.catch(() => {});
+  }, [quizSetId]);
+
+  useEffect(() => {
+    if (roundDone) postFinishedRound();
+  }, [roundDone, postFinishedRound]);
+
+  useEffect(() => {
+    if (sessionComplete) postFinishedRound();
+  }, [sessionComplete, postFinishedRound]);
+
+  // Final audit: await in-flight persistence (max ~2s) before leaving, so an
+  // instant tap cannot drop the finished round. Failures/timeouts still
+  // navigate — persistence never blocks UX. In-round "Ôn lại" buttons stay put
+  // (no navigation), so they need no flush.
+  const flushThenNavigate = (go: () => void) => async () => {
+    try {
+      await Promise.race([
+        pendingPersistRef.current ?? Promise.resolve(),
+        new Promise(resolve => window.setTimeout(resolve, 2000)),
+      ]);
+    } catch {
+      /* persistence failure must not block navigation */
+    }
+    go();
+  };
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -139,7 +211,7 @@ export default function FlashcardPage() {
           <div style={{ width: `${(masteredCount / total) * 100}%` }} />
         </div>
         <div className="fc-completion-actions">
-          <button className="fc-btn fc-btn--primary" onClick={() => navigate('/quiz-sets')}>
+          <button className="fc-btn fc-btn--primary" onClick={() => void flushThenNavigate(() => navigate('/quiz-sets'))()}>
             <span className="material-symbols-outlined">check</span>
             Hoàn thành
           </button>
@@ -166,7 +238,7 @@ export default function FlashcardPage() {
             <span className="material-symbols-outlined">replay</span>
             Ôn lại {allQuestions.length - masteredCount} thẻ
           </button>
-          <button className="fc-btn fc-btn--secondary" onClick={() => navigate('/quiz-sets')}>
+          <button className="fc-btn fc-btn--secondary" onClick={() => void flushThenNavigate(() => navigate('/quiz-sets'))()}>
             <span className="material-symbols-outlined">home</span>
             Về trang chủ
           </button>

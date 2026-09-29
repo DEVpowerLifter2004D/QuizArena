@@ -537,6 +537,12 @@
   0% { transform: translateX(0); }
   100% { transform: translateX(266%); }
 }
+.generatingElapsed {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ab-muted, rgba(255, 255, 255, 0.55));
+  letter-spacing: 0.2px;
+}
 
 /* ── Scope ──────────────────────────────────────────────── */
 .scopeRow {
@@ -545,6 +551,84 @@
   gap: 12px;
   flex-direction: column;
 }
+.scopeTopicRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+.miniIconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border-radius: 8px;
+  background: rgba(109, 91, 255, 0.12);
+  border: 1px solid rgba(109, 91, 255, 0.4);
+  color: var(--ab-accent-soft);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.miniIconButton:hover { background: rgba(109, 91, 255, 0.22); color: var(--ab-text); }
+.miniIconButton:focus-visible { outline: 2px solid var(--ab-accent-soft); outline-offset: 2px; }
+.miniIconButton svg { width: 14px; height: 14px; }
+.scopeEditInput {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  background: var(--ab-panel-2);
+  border: 1px solid var(--ab-accent);
+  color: var(--ab-text);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: 'Inter', sans-serif;
+  outline: none;
+}
+.scopeEditInput::placeholder { color: var(--ab-muted); font-weight: 400; }
+.chipEditIcon,
+.chipRemoveIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--ab-muted);
+  background: transparent;
+  transition: background 0.15s, color 0.15s;
+}
+.chipEditIcon:hover { background: rgba(109, 91, 255, 0.22); color: var(--ab-text); }
+.chipRemoveIcon:hover { background: rgba(239, 68, 68, 0.2); color: var(--ab-red); }
+.chipEditIcon:focus-visible,
+.chipRemoveIcon:focus-visible { outline: 2px solid var(--ab-accent-soft); }
+.chipEditIcon svg,
+.chipRemoveIcon svg { width: 12px; height: 12px; }
+.chipAdd {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: 1px dashed rgba(109, 91, 255, 0.5);
+  color: var(--ab-accent-soft);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.chipAdd:hover { background: rgba(109, 91, 255, 0.12); border-color: var(--ab-accent); color: var(--ab-text); }
+.chipAdd:focus-visible { outline: 2px solid var(--ab-accent-soft); outline-offset: 2px; }
+.chipAdd svg { width: 14px; height: 14px; }
 .scopeLabel {
   font-size: 10px;
   font-weight: 700;
@@ -789,6 +873,49 @@
   white-space: nowrap;
 }
 .stripNote svg { width: 13px; height: 13px; }
+.leadTag {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 7px;
+  letter-spacing: 0.5px;
+  color: var(--ab-amber);
+  background: rgba(255, 202, 107, 0.14);
+  border: 1px solid rgba(255, 202, 107, 0.4);
+  border-radius: 6px;
+  padding: 3px 6px;
+  white-space: nowrap;
+}
+.vsNovaLead { color: var(--ab-green) !important; font-weight: 800; }
+.vsYouLead { color: var(--ab-green) !important; font-weight: 800; }
+
+/* ── Degraded / offline banner ──────────────────────────── */
+.degradedBanner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 980px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: rgba(255, 202, 107, 0.08);
+  border: 1px solid rgba(255, 202, 107, 0.35);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ab-amber);
+  margin-bottom: 14px;
+  flex-shrink: 0;
+}
+.degradedBanner p { margin: 0; }
+.degradedBanner strong { color: var(--ab-text); }
+.degradedBannerIcon { width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; }
+.degradedBannerOverlay {
+  position: relative;
+  z-index: 2;
+  max-width: 420px;
+  margin: 0;
+  background: rgba(255, 202, 107, 0.07);
+}
 
 /* ── NOVA bubble ────────────────────────────────────────── */
 .novaBubble {
@@ -1433,6 +1560,9 @@
   .brandCluster p { max-width: 120px; }
   .versusStrip { padding: 8px 10px; }
   .vsChip span { max-width: 90px; }
+  .leadTag { font-size: 6px; padding: 2px 4px; }
+  .stripNote { white-space: normal; }
+  .degradedBanner { padding: 8px 12px; font-size: 12px; }
   .questionBody { padding: 18px 16px 22px; }
   .questionBody h1 { font-size: 17px; }
   .resultLayout {

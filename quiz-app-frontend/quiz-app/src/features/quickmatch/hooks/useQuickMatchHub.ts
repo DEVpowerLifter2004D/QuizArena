@@ -22,7 +22,7 @@ interface UseQuickMatchHubOptions {
   onRecovery?: (payload: RecoveryPayload) => void;
 }
 
-const HUB_URL = `${import.meta.env.VITE_API_BASE_URL ?? 'https://localhost:7219'}/quickmatchhub`;
+const HUB_URL = `${import.meta.env.VITE_API_BASE_URL || 'https://localhost:7219'}/quickmatchhub`;
 
 export function useQuickMatchHub(options: UseQuickMatchHubOptions = {}) {
   const connectionRef = useRef<signalR.HubConnection | null>(null);

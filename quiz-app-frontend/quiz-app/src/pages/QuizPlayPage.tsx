@@ -1,6 +1,11 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { quizSetApi, type QuestionDto } from '../api/quizSetApi';
+import {
+  newStudyClientKey,
+  trackStudySessionFinish,
+  type StudyAnswerInput,
+} from '../api/studySessionApi';
 
 const OPTION_KEYS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
@@ -178,6 +183,13 @@ export default function QuizPlayPage() {
   const recordsRef = useRef(records);
   const armedIndexRef = useRef<number | null>(null);
 
+  // ── Analytics tracking (Phase 2A): fire-and-forget, never blocks the result UI ──
+  // attemptsRef: questionId -> ordered chosen-key lists (first attempt + retries).
+  const startedAtRef = useRef<string | null>(null);
+  const clientKeyRef = useRef<string | null>(null);
+  const trackSentRef = useRef(false);
+  const attemptsRef = useRef(new Map<number, string[][]>());
+
   useEffect(() => {
     recordsRef.current = records;
   }, [records]);
@@ -202,6 +214,10 @@ export default function QuizPlayPage() {
         setRetryQueue([]);
         setIsRetrying(false);
         setRetryWrongCount(0);
+        startedAtRef.current = new Date().toISOString();
+        clientKeyRef.current = null;
+        trackSentRef.current = false;
+        attemptsRef.current = new Map();
         if (detail) {
           setSetTitle(detail.title || 'Bộ đề');
           setCategoryName(detail.categoryName || detail.category?.name || 'Practice');
@@ -267,13 +283,18 @@ export default function QuizPlayPage() {
   const grade = useCallback(
     (chosenKeys: string[]) => {
       if (!question) return;
-      
+
       if (isRetrying) {
         const chosenSet = new Set(chosenKeys);
         const isCorrect =
           chosenSet.size === correctKeySet.size &&
           [...chosenSet].every(key => correctKeySet.has(key));
-        
+
+        if (question.id) {
+          const list = attemptsRef.current.get(question.id) ?? [];
+          list.push(chosenKeys);
+          attemptsRef.current.set(question.id, list);
+        }
         if (isCorrect) {
           setRetryResult('correct');
           if (question.id) {
@@ -292,6 +313,11 @@ export default function QuizPlayPage() {
       }
       
       if (recordsRef.current[index]) return;
+      if (question.id) {
+        const list = attemptsRef.current.get(question.id) ?? [];
+        list.push(chosenKeys);
+        attemptsRef.current.set(question.id, list);
+      }
       const chosenSet = new Set(chosenKeys);
       const isCorrect =
         chosenSet.size === correctKeySet.size &&
@@ -317,6 +343,38 @@ export default function QuizPlayPage() {
     },
     [correctKeySet, index, question, settings.soundEnabled, isRetrying, correctKeySet],
   );
+
+  // ── Analytics tracking (Phase 2A): exactly one POST when the session is fully
+  // mastered (final result). Intermediate passes are not tracked — the attempts
+  // buffer already holds the full first-attempt + retry history at that point.
+  useEffect(() => {
+    if (!showResults || !isFullyMastered || trackSentRef.current) return;
+    const startedAt = startedAtRef.current;
+    const setId = Number(quizSetId);
+    if (!startedAt || !Number.isFinite(setId) || setId <= 0) return;
+    if (!clientKeyRef.current) clientKeyRef.current = newStudyClientKey();
+    const answers: StudyAnswerInput[] = [];
+    attemptsRef.current.forEach((attempts, questionId) => {
+      attempts.forEach((keys, i) => {
+        answers.push({
+          questionId,
+          attemptNo: i + 1,
+          chosenOptionKey: keys[0] ?? null,
+          chosenOptionKeys: keys,
+          timeSpentSeconds: null,
+        });
+      });
+    });
+    if (answers.length === 0) return;
+    trackSentRef.current = true;
+    trackStudySessionFinish({
+      clientKey: clientKeyRef.current,
+      mode: 'LEARN',
+      quizSetId: setId,
+      startedAt,
+      answers,
+    });
+  }, [showResults, isFullyMastered, quizSetId]);
 
   const toggleOption = useCallback(
     (key: string) => {

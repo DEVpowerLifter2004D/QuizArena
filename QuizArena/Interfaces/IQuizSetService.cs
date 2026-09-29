@@ -9,7 +9,11 @@ namespace QuizArena.Interfaces
         Task<CursorResult<QuizSetDto>> GetPublicQuizSetsCursorAsync(int? cursor, int limit);
         Task<CursorResult<QuizSetDto>> GetQuizSetsByUserCursorAsync(int userId, int? cursor, int limit);
         Task<CursorResult<QuestionDto>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit);
+        // Phase 1 governance overload: approvedOnly filters drafts for learning/public reads.
+        // (Overloads — not optional parameters — so Moq expression trees in existing tests keep compiling.)
+        Task<CursorResult<QuestionDto>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit, bool approvedOnly);
         Task<QuizSetDetailDto> GetQuizSetDetailAsync(int id);
+        Task<QuizSetDetailDto> GetQuizSetDetailAsync(int id, bool approvedOnly);
         Task<QuizSetDto> CreateQuizSetAsync(CreateQuizSetDto dto, int userId);
         Task<QuizSetDto> UpdateQuizSetAsync(int id, UpdateQuizSetDto dto, int userId);
         Task DeleteQuizSetAsync(int id, int userId);

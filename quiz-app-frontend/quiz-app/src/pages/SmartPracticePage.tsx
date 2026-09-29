@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { quizSetApi, type QuestionDto } from '../api/quizSetApi';
+import { persistStudySession, newStudyClientKey, type StudyAnswerInput } from '../api/studySessionApi';
 import StudyShell from './StudyShell';
 
 const OPTION_KEYS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -24,6 +25,18 @@ export default function SmartPracticePage() {
   const [masteredCount, setMasteredCount] = useState(0);
   const [totalWrong, setTotalWrong] = useState(0);
   const [sessionComplete, setSessionComplete] = useState(false);
+
+  // Phase 2A: persistence bookkeeping (no UX impact). Every graded submission is
+  // buffered here; the whole pass is POSTed once when the pass completes.
+  // TimeSpent is not measured on this page today, so it is sent as null
+  // (never fabricated) — see StudyAnswerInput.timeSpentSeconds.
+  const attemptsRef = useRef(new Map<number, string[][]>());
+  const startedAtRef = useRef<string | null>(null);
+  const clientKeyRef = useRef<string | null>(null);
+  const trackSentRef = useRef(false);
+  // Final audit: in-flight persist promise. Completion-screen buttons await it
+  // (bounded) before navigating so the finished pass survives instant taps.
+  const pendingPersistRef = useRef<Promise<void> | null>(null);
 
   const question = queue[index];
   const isMulti = question?.questionType === 'MultipleCorrect';
@@ -51,12 +64,14 @@ export default function SmartPracticePage() {
           if (active) {
             setQueue([...passedQuestions]);
             setTotalWrong(passedQuestions.length);
+            startedAtRef.current = new Date().toISOString();
           }
         } else {
           const data = await quizSetApi.getPracticeQuestions(setId);
           if (active) {
             setQueue([...data]);
             setTotalWrong(data.length);
+            startedAtRef.current = new Date().toISOString();
           }
         }
       } catch {
@@ -83,6 +98,14 @@ export default function SmartPracticePage() {
     if (!question || verdict) return;
     const chosenSet = new Set(keys);
     const isCorrect = chosenSet.size === correctKeySet.size && [...chosenSet].every(k => correctKeySet.has(k));
+
+    // Phase 2A: buffer every graded submission for persistence (AttemptNo is the
+    // 1-based position of this question's submission within the pass).
+    if (question.id) {
+      const list = attemptsRef.current.get(question.id) ?? [];
+      list.push([...keys]);
+      attemptsRef.current.set(question.id, list);
+    }
 
     if (isCorrect) {
       setVerdict('correct');
@@ -120,6 +143,57 @@ export default function SmartPracticePage() {
     return () => window.clearTimeout(timer);
   }, [verdict, handleContinue]);
 
+  // Phase 2A: persist the completed pass (fire-and-forget, exactly once).
+  // Retry-then-correct flows are preserved as AttemptNo 1..n within the payload;
+  // cross-pass sequencing is derived server-side into LearningEvent.AttemptNo.
+  useEffect(() => {
+    if (!sessionComplete || trackSentRef.current) return;
+    trackSentRef.current = true;
+    if (!clientKeyRef.current) clientKeyRef.current = newStudyClientKey();
+    const setId = Number(quizSetId);
+    if (!Number.isFinite(setId) || setId <= 0 || !startedAtRef.current) return;
+    const answers: StudyAnswerInput[] = [];
+    attemptsRef.current.forEach((lists, questionId) => {
+      lists.forEach((keys, i) => {
+        answers.push({
+          questionId,
+          attemptNo: i + 1,
+          chosenOptionKey: keys[0] ?? null,
+          chosenOptionKeys: keys,
+          timeSpentSeconds: null,
+        });
+      });
+    });
+    if (answers.length === 0) return;
+    // Fire immediately (usual case: user reads the screen for seconds), but keep
+    // the promise so completion buttons can await it before navigating away.
+    // The noop catch avoids unhandled rejections; buttons await the same promise.
+    const pending = persistStudySession({
+      clientKey: clientKeyRef.current,
+      mode: 'SMART_PRACTICE',
+      quizSetId: setId,
+      startedAt: startedAtRef.current,
+      answers,
+    });
+    pendingPersistRef.current = pending;
+    pending.catch(() => {});
+  }, [sessionComplete, quizSetId]);
+
+  // Final audit: await in-flight persistence (max ~2s) before leaving, so an
+  // instant tap right after finishing cannot drop the pass. Failures and
+  // timeouts still navigate — persistence never blocks UX.
+  const flushThenNavigate = (go: () => void) => async () => {
+    try {
+      await Promise.race([
+        pendingPersistRef.current ?? Promise.resolve(),
+        new Promise(resolve => window.setTimeout(resolve, 2000)),
+      ]);
+    } catch {
+      /* persistence failure must not block navigation */
+    }
+    go();
+  };
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (loading || error || sessionComplete) return;
@@ -144,7 +218,10 @@ export default function SmartPracticePage() {
       const optIdx = resolveOptionIndex(e.key);
       if (optIdx >= 0 && optIdx < (question?.options?.length || 0)) {
         e.preventDefault();
-        toggleOption(OPTION_KEYS[optIdx]);
+        // Phase 2A fix: single-choice previously never graded (no continue path —
+        // verdict stayed null forever). Mirror Learn mode: grade immediately.
+        if (isMulti) toggleOption(OPTION_KEYS[optIdx]);
+        else grade([OPTION_KEYS[optIdx]]);
       }
     };
     window.addEventListener('keydown', handleKey);
@@ -186,11 +263,11 @@ export default function SmartPracticePage() {
             <span className="sp-completion-pct">100%</span>
           </div>
           <div className="sp-completion-actions">
-            <button className="sp-btn sp-btn--primary" onClick={() => navigate('/quiz-sets')}>
+            <button className="sp-btn sp-btn--primary" onClick={() => void flushThenNavigate(() => navigate('/quiz-sets'))()}>
               <span className="material-symbols-outlined">check</span>
               Hoàn thành
             </button>
-            <button className="sp-btn sp-btn--secondary" onClick={() => navigate(-1)}>
+            <button className="sp-btn sp-btn--secondary" onClick={() => void flushThenNavigate(() => navigate(-1))()}>
               <span className="material-symbols-outlined">visibility</span>
               Xem lại kết quả
             </button>
@@ -234,12 +311,12 @@ export default function SmartPracticePage() {
                   else if (isSelected) cls += ' selected';
 
                   return (
-                    <button
-                      key={opt.key}
-                      className={cls}
-                      onClick={() => toggleOption(opt.key)}
-                      disabled={verdict !== null}
-                    >
+                      <button
+                        key={opt.key}
+                        className={cls}
+                        onClick={() => { if (isMulti) toggleOption(opt.key); else grade([opt.key]); }}
+                        disabled={verdict !== null}
+                      >
                       <span className="sp-opt-key">{opt.key}</span>
                       <span className="sp-opt-text">{opt.text}</span>
                     </button>

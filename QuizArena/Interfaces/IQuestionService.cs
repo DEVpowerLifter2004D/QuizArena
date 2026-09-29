@@ -10,5 +10,8 @@ namespace QuizArena.Interfaces
         Task<QuestionDto> UpdateQuestionAsync(int questionId, QuestionDto questionDto, int userId);
         Task DeleteQuestionAsync(int questionId, int userId);
         Task<List<QuestionDto>> GetRandomQuestionsAsync(int? categoryId, int? difficulty, int count);
+        // Phase 1 governance: admin-only approval workflow.
+        Task<QuestionDto> ApproveQuestionAsync(int questionId, int adminUserId, bool isAdmin);
+        Task<QuestionDto> RejectQuestionAsync(int questionId, int adminUserId, bool isAdmin);
     }
 }

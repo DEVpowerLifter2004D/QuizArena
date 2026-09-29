@@ -435,6 +435,8 @@ namespace QuizArena.Services
             var room = await _roomRepository.GetRoomByIdAsync(roomId);
             var questions = await _context.Questions
                 .Where(q => q.QuizSetId == room.QuizSetId)
+                // Phase 1 governance: rooms are learning sessions — approved only.
+                .Where(q => q.IsApproved)
                 .Include(q => q.Options)
                 .OrderBy(q => q.Id)
                 .ToListAsync();

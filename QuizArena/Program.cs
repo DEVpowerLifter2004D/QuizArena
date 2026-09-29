@@ -162,7 +162,8 @@ namespace QuizArena
                 builder.Services.AddSignalR();
                 builder.Services.AddSingleton<IQuickMatchService, QuickMatchService>();
                 builder.Services.AddScoped<IAiBattleService, AiBattleService>();
-                builder.Services.AddHttpClient("AiBattle");
+                builder.Services.AddHttpClient("AiBattle",
+                    client => client.Timeout = TimeSpan.FromMinutes(10));
                 builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
                 {
                     options.Events = new JwtBearerEvents
@@ -189,6 +190,8 @@ namespace QuizArena
                     };
                 });
                 builder.Services.AddScoped<IPlayerAnswerRepository, PlayerAnswerRepository>();
+                builder.Services.AddScoped<IStudySessionService, StudySessionService>();
+                builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
                 // CORS Configuration
                 builder.Services.AddCors(options =>
                 {

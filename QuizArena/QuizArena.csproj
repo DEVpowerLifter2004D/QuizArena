@@ -4,6 +4,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>QuizArena-AiBattle-9f8e6d5c4b3a</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

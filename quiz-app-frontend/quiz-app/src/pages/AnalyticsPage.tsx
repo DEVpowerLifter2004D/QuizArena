@@ -1,422 +1,720 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
+import styles from './AnalyticsPage.module.css';
+import { fetchAnalytics } from './analyticsData';
+import type {
+  AnalyticsData,
+  AnalyticsRange,
+  PerformanceMode,
+  PerformancePoint,
+  StudyActivity,
+  TopicPerformance,
+} from './analyticsData';
 
-type TimeFilter = '7d' | '30d' | 'all';
-
-interface Topic {
-  name: string;
-  accuracy: number;
-}
-
-interface Activity {
-  type: string;
-  title: string;
-  score: string;
-  time: string;
-}
-
-const MOCK_TOPICS: Topic[] = [
-  { name: 'REST API', accuracy: 48 },
-  { name: 'Authentication', accuracy: 61 },
-  { name: 'HTTP Protocol', accuracy: 72 },
-  { name: 'C# Basics', accuracy: 91 },
+const RANGES: Array<{ key: AnalyticsRange; label: string }> = [
+  { key: '7d', label: '7 DAYS' },
+  { key: '30d', label: '30 DAYS' },
+  { key: '3m', label: '3 MONTHS' },
 ];
 
-const MOCK_ACTIVITIES: Activity[] = [
-  { type: 'test', title: 'Test REST API', score: '78%', time: 'Hôm nay' },
-  { type: 'practice', title: 'Practice HTTP Protocol', score: '91%', time: 'Hôm qua' },
-  { type: 'exam', title: 'Exam #03', score: '72%', time: '24/08' },
-  { type: 'flashcard', title: 'Flashcards Authentication', score: '18 / 20 đã thuộc', time: '23/08' },
+const MODES: Array<{ key: PerformanceMode; label: string }> = [
+  { key: 'ALL', label: 'ALL' },
+  { key: 'LEARN', label: 'LEARN' },
+  { key: 'TEST', label: 'TEST' },
+  { key: 'EXAM', label: 'EXAM' },
+  { key: 'AI_BATTLE', label: 'AI BATTLE' },
 ];
 
-export default function AnalyticsPage() {
-  const navigate = useNavigate();
-  const [filter, setFilter] = useState<TimeFilter>('7d');
+function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  if (h <= 0) return `${m}m`;
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}
 
-  const totalQuestions = 248;
-  const accuracy = 78;
-  const streak = 6;
-  const studyHours = 12;
+function formatDelta(v: number, suffix = '%'): string {
+  return `${v >= 0 ? '+' : ''}${v}${suffix} this week`;
+}
+
+/* ── B. Stat card ─────────────────────────────────────── */
+interface StatCardProps {
+  icon: string;
+  label: string;
+  value: string;
+  delta?: { text: string; direction: 'up' | 'down' | 'flat' };
+}
+
+function StatCard({ icon, label, value, delta }: StatCardProps) {
+  const deltaClass =
+    delta?.direction === 'up' ? styles.deltaUp : delta?.direction === 'down' ? styles.deltaDown : styles.deltaFlat;
+  const arrow =
+    delta?.direction === 'up' ? 'north_east' : delta?.direction === 'down' ? 'south_east' : 'trending_flat';
+  return (
+    <div className={styles.statCard}>
+      <span className={`${styles.statIcon} material-symbols-outlined`}>{icon}</span>
+      <span className={styles.statLabel}>{label}</span>
+      <span className={styles.statValue}>{value}</span>
+      {delta && (
+        <span className={`${styles.statDelta} ${deltaClass}`}>
+          <span className="material-symbols-outlined" style={{ fontSize: 14 }}>{arrow}</span>
+          {delta.text}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/* ── C. Performance chart (custom SVG, no lib) ────────── */
+const CHART_W = 760;
+const CHART_H = 260;
+const PAD_L = 42;
+const PAD_R = 14;
+const PAD_T = 16;
+const PAD_B = 30;
+
+interface ChartGeometry {
+  xs: number[];
+  ys: number[];
+  low: number;
+  high: number;
+}
+
+function buildGeometry(points: PerformancePoint[]): ChartGeometry | null {
+  const n = points.length;
+  if (n < 2) return null;
+  const accs = points.map((p) => p.accuracy);
+  const minVal = Math.min(...accs);
+  const maxVal = Math.max(...accs);
+  const low = Math.max(0, Math.floor((minVal - 5) / 5) * 5);
+  const high = Math.min(100, Math.ceil((maxVal + 5) / 5) * 5);
+  const plotW = CHART_W - PAD_L - PAD_R;
+  const plotH = CHART_H - PAD_T - PAD_B;
+  const xs = points.map((_, i) => PAD_L + (plotW * i) / (n - 1));
+  const ys = points.map((p) => PAD_T + ((high - p.accuracy) / (high - low)) * plotH);
+  return { xs, ys, low, high };
+}
+
+function buildLinePath(geo: ChartGeometry): string {
+  return geo.xs.map((x, i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${geo.ys[i].toFixed(1)}`).join(' ');
+}
+
+function buildAreaPath(geo: ChartGeometry): string {
+  if (!geo.xs.length) return '';
+  const lastX = geo.xs[geo.xs.length - 1].toFixed(1);
+  const firstX = geo.xs[0].toFixed(1);
+  const bottom = (CHART_H - PAD_B + 6).toFixed(1);
+  return `${buildLinePath(geo)} L${lastX},${bottom} L${firstX},${bottom} Z`;
+}
+
+interface PerformanceChartProps {
+  points: PerformancePoint[];
+}
+
+function PerformanceChart({ points }: PerformanceChartProps) {
+  const geo = useMemo(() => buildGeometry(points), [points]);
+  const [hover, setHover] = useState<number | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  const indexFromEvent = useCallback(
+    (clientX: number) => {
+      const el = wrapRef.current;
+      const g = geo;
+      if (!el || !g) return null;
+      const rect = el.getBoundingClientRect();
+      const plotW = CHART_W - PAD_L - PAD_R;
+      const xRatio = (clientX - rect.left) / rect.width;
+      const xView = xRatio * CHART_W;
+      const idx = Math.round(((xView - PAD_L) / plotW) * (points.length - 1));
+      return Math.max(0, Math.min(points.length - 1, idx));
+    },
+    [geo, points.length]
+  );
+
+  if (!geo) {
+    return <div className={styles.skeleton} style={{ height: 260 }} role="img" aria-label="Not enough data" />;
+  }
+
+  const n = points.length;
+  const showEvery = n > 14 ? Math.ceil(n / 7) : 1;
+  const active = hover !== null ? geo.xs[hover] : null;
+  const activeAcc = hover !== null ? geo.ys[hover] : null;
+  const tooltip = hover !== null ? points[hover] : null;
+  const tooltipLeft =
+    hover !== null ? (geo.xs[hover] / CHART_W) * 100 : 0;
+  const tooltipTop = hover !== null ? (geo.ys[hover] / CHART_H) * 100 : 0;
 
   return (
-    <AppLayout>
-      <div className="analytics-page">
-        <style>{analyticsCSS}</style>
+    <div className={styles.chartWrap} ref={wrapRef}>
+      <svg
+        viewBox={`0 0 ${CHART_W} ${CHART_H}`}
+        className={styles.chartSvg}
+        role="img"
+        aria-label={`Accuracy over time, from ${geo.low}% to ${geo.high}%. Last point ${points[n - 1].accuracy}%.`}
+        onMouseLeave={() => setHover(null)}
+      >
+        <defs>
+          <linearGradient id="an-chart-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#FF4D3D" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#FF4D3D" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="an-chart-line" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#FF4D3D" />
+            <stop offset="100%" stopColor="#FF8A4D" />
+          </linearGradient>
+        </defs>
 
-        <div className="analytics-header">
-          <h1 className="analytics-title">
-            <span className="material-symbols-outlined">bar_chart</span>
-            Thống kê học tập
-          </h1>
+        {[0, 1, 2, 3, 4].map((g) => {
+          const val = geo.low + ((geo.high - geo.low) * g) / 4;
+          const y = PAD_T + ((geo.high - val) / (geo.high - geo.low)) * (CHART_H - PAD_T - PAD_B);
+          return (
+            <g key={g}>
+              <line x1={PAD_L} x2={CHART_W - PAD_R} y1={y} y2={y} className={styles.gridLine} />
+              <text x={PAD_L - 8} y={y + 3} textAnchor="end" className={styles.axisText}>
+                {Math.round(val)}%
+              </text>
+            </g>
+          );
+        })}
+
+        <path d={buildAreaPath(geo)} fill="url(#an-chart-fill)" />
+        <path d={buildLinePath(geo)} fill="none" stroke="url(#an-chart-line)" strokeWidth={2.5} strokeLinecap="round" />
+
+        {active !== null && activeAcc !== null && (
+          <line x1={active} x2={active} y1={PAD_T} y2={CHART_H - PAD_B} className={styles.guideLine} />
+        )}
+
+        {geo.xs.map((x, i) => (
+          <circle
+            key={points[i].date}
+            cx={x}
+            cy={geo.ys[i]}
+            r={hover === i ? 5 : 3}
+            className={`${styles.dot} ${hover === i ? styles.dotActive : ''}`}
+          />
+        ))}
+
+        {geo.xs.map((x, i) => (
+          <text
+            key={`${points[i].date}-x`}
+            x={x}
+            y={CHART_H - 8}
+            textAnchor="middle"
+            className={styles.axisText}
+            style={{ visibility: i % showEvery === 0 || i === n - 1 ? 'visible' : 'hidden' }}
+          >
+            {points[i].label}
+          </text>
+        ))}
+      </svg>
+
+      <div
+        style={{ position: 'absolute', inset: 0 }}
+        tabIndex={0}
+        role="slider"
+        aria-label="Accuracy trend chart. Use arrow keys to explore points."
+        aria-valuemin={geo.low}
+        aria-valuemax={geo.high}
+        aria-valuenow={tooltip ? tooltip.accuracy : Math.round((geo.low + geo.high) / 2)}
+        onMouseMove={(e) => setHover(indexFromEvent(e.clientX))}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+            setHover((h) => (h === null ? 0 : Math.min(points.length - 1, h + 1)));
+            e.preventDefault();
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+            setHover((h) => (h === null ? points.length - 1 : Math.max(0, h - 1)));
+            e.preventDefault();
+          }
+        }}
+      />
+
+      {tooltip && (
+        <div
+          className={styles.chartTooltip}
+          style={{
+            left: `${Math.min(96, Math.max(4, tooltipLeft))}%`,
+            top: `${Math.max(2, tooltipTop - 2)}%`,
+          }}
+        >
+          <div className={styles.tooltipDate}>{tooltip.date || tooltip.label}</div>
+          <div className={styles.tooltipValue}>{tooltip.accuracy}%</div>
+          <div className={styles.tooltipMeta}>{tooltip.questions} questions</div>
         </div>
+      )}
+    </div>
+  );
+}
 
-        <div className="analytics-summary">
-          <div className="analytics-card">
-            <span className="analytics-card-value">{totalQuestions}</span>
-            <span className="analytics-card-label">Tổng câu đã làm</span>
-          </div>
-          <div className="analytics-card analytics-card--accent">
-            <span className="analytics-card-value">{accuracy}%</span>
-            <span className="analytics-card-label">Độ chính xác</span>
-          </div>
-          <div className="analytics-card analytics-card--fire">
-            <span className="analytics-card-value">{streak} 🔥</span>
-            <span className="analytics-card-label">Chuỗi học</span>
-          </div>
-          <div className="analytics-card">
-            <span className="analytics-card-value">{studyHours} giờ</span>
-            <span className="analytics-card-label">Thời gian học</span>
-          </div>
+/* ── D. Topic row + detail ────────────────────────────── */
+interface TopicRowProps {
+  topic: TopicPerformance;
+  strong: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+  onPractice: () => void;
+}
+
+function TopicRow({ topic, strong, expanded, onToggle, onPractice }: TopicRowProps) {
+  const [animated, setAnimated] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setAnimated(true), 40);
+    return () => clearTimeout(t);
+  }, []);
+  const pctClass = strong ? styles.pctStrong : styles.pctWeak;
+  const fillClass = strong ? styles.fillStrong : styles.fillWeak;
+  const ariaExpanded = expanded ? 'true' : 'false';
+  return (
+    <div>
+      <button className={`${styles.rowBtn} ${strong ? '' : styles.rowBtnWeak} ${expanded ? styles.rowBtnOpen : ''}`} onClick={onToggle} aria-expanded={ariaExpanded}>
+        <div className={styles.rowMeta}>
+          <span className={styles.topicName}>
+            <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--accent)' }}>
+              {strong ? 'stars' : 'warning'}
+            </span>
+            {topic.topic}
+          </span>
+          <span className={`${styles.topicPct} ${pctClass}`}>{topic.accuracy}%</span>
         </div>
+        <div className={styles.topicBar}>
+          <div className={`${styles.topicBarFill} ${fillClass}`} style={{ width: animated ? `${topic.accuracy}%` : '0%' }} />
+        </div>
+        {!strong && (
+          <div className={styles.actionArrow}>
+            Practice
+            <span className="material-symbols-outlined" style={{ fontSize: 14 }}>arrow_forward</span>
+          </div>
+        )}
+      </button>
 
-        <div className="analytics-section">
-          <div className="analytics-section-header">
-            <h2 className="analytics-section-title">
-              <span className="material-symbols-outlined">trending_up</span>
-              Tiến độ của bạn
-            </h2>
-            <div className="analytics-filters">
-              {(['7d', '30d', 'all'] as TimeFilter[]).map(f => (
-                <button
-                  key={f}
-                  className={`analytics-filter ${filter === f ? 'active' : ''}`}
-                  onClick={() => setFilter(f)}
-                >
-                  {f === '7d' ? '7 ngày' : f === '30d' ? '30 ngày' : 'Tất cả'}
-                </button>
-              ))}
+      {expanded && (
+        <div className={styles.detailGrid}>
+          <div className={styles.detailItem}>
+            <div className={styles.detailLabel}>Accuracy</div>
+            <div className={styles.detailValue}>{topic.accuracy}%</div>
+          </div>
+          <div className={styles.detailItem}>
+            <div className={styles.detailLabel}>Questions</div>
+            <div className={styles.detailValue}>{topic.questions}</div>
+            <div className={styles.detailLabel}>
+              {topic.correct} correct / {topic.wrong} wrong
             </div>
           </div>
-          <div className="analytics-chart">
-            <div className="analytics-chart-placeholder">
-              <svg viewBox="0 0 400 120" className="analytics-chart-svg">
-                <defs>
-                  <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#FF4D3D" stopOpacity="0.3" />
-                    <stop offset="100%" stopColor="#FF4D3D" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M0,100 C30,95 60,80 100,70 C140,60 170,55 200,40 C230,25 260,35 300,30 C340,25 370,20 400,15 L400,120 L0,120 Z"
-                  fill="url(#chartGrad)"
-                />
-                <path
-                  d="M0,100 C30,95 60,80 100,70 C140,60 170,55 200,40 C230,25 260,35 300,30 C340,25 370,20 400,15"
-                  fill="none"
-                  stroke="#FF4D3D"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-                <circle cx="400" cy="15" r="4" fill="#FF4D3D" />
-              </svg>
-              <div className="analytics-chart-labels">
-                <span>T2</span>
-                <span>T3</span>
-                <span>T4</span>
-                <span>T5</span>
-                <span>T6</span>
-                <span>T7</span>
-                <span>CN</span>
-              </div>
+          <div className={styles.detailItem}>
+            <div className={styles.detailLabel}>Trend</div>
+            <div className={`${styles.detailTrend} ${topic.trend >= 0 ? styles.trendUp : styles.trendDown}`}>
+              <span className="material-symbols-outlined" style={{ fontSize: 14 }}>
+                {topic.trend >= 0 ? 'north_east' : 'south_east'}
+              </span>
+              {Math.abs(topic.trend)}% this week
             </div>
           </div>
+          <div className={styles.topicActions}>
+            <button className={`${styles.actionBtn} ${styles.actionBtnPrimary}`} onClick={onPractice}>
+              Practice
+              <span className="material-symbols-outlined" style={{ fontSize: 14 }}>arrow_forward</span>
+            </button>
+            <button className={styles.actionBtn} onClick={onPractice}>
+              Review Mistakes
+            </button>
+          </div>
         </div>
+      )}
+    </div>
+  );
+}
 
-        <div className="analytics-section">
-          <h2 className="analytics-section-title">
-            <span className="material-symbols-outlined">warning</span>
-            Chủ đề cần cải thiện
-          </h2>
-          <div className="analytics-topics">
-            {MOCK_TOPICS.map(topic => {
-              const color = topic.accuracy < 50 ? '#EF4444' : topic.accuracy < 70 ? '#FBBF24' : '#22C55E';
+/* ── E. Consistency calendar ──────────────────────────── */
+const CAL_WEEKS = 13;
+const CEL_ALPHA = ['', '0.22', '0.45', '0.68', '0.9'];
+
+interface CalendarCell {
+  date: string;
+  monthLabel: string;
+  activity?: StudyActivity;
+}
+
+function buildCalendar(activities: StudyActivity[]): CalendarCell[][] {
+  const byDate = new Map<string, StudyActivity>();
+  activities.forEach((a) => byDate.set(a.date, a));
+
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const weekday = (today.getDay() + 6) % 7; // Monday-first
+  const currentMonday = new Date(today);
+  currentMonday.setDate(today.getDate() - weekday);
+
+  const toKey = (d: Date): string => {
+    const y = d.getFullYear();
+    const m = `${d.getMonth() + 1}`.padStart(2, '0');
+    const dd = `${d.getDate()}`.padStart(2, '0');
+    return `${y}-${m}-${dd}`;
+  };
+
+  const weeks: CalendarCell[][] = [];
+  for (let w = CAL_WEEKS - 1; w >= 0; w--) {
+    const cells: CalendarCell[] = [];
+    for (let day = 0; day < 7; day++) {
+      const d = new Date(currentMonday);
+      d.setDate(currentMonday.getDate() - w * 7 + day);
+      const key = toKey(d);
+      const isFirstOfMonth = d.getDate() === 1;
+      cells.push({
+        date: key,
+        monthLabel: isFirstOfMonth ? d.toLocaleDateString('en-US', { month: 'short' }) : '',
+        activity: byDate.get(key),
+      });
+    }
+    weeks.push(cells);
+  }
+  return weeks;
+}
+
+function Calendar({ activities }: { activities: StudyActivity[] }) {
+  const weeks = useMemo(() => buildCalendar(activities), [activities]);
+  const weekdayKey = (i: number) =>
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i];
+  return (
+    <div className={styles.calendarWrap}>
+      <div className={styles.calendarLabels} aria-hidden="true">
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          <span key={i} className={styles.calDayLabel}>{weekdayKey(i)}</span>
+        ))}
+      </div>
+      <div className={styles.calendarGrid}>
+        {weeks.map((week, w) => (
+          <div className={styles.calCol} key={w}>
+            <div className={styles.calMonth}>{week[0].monthLabel}</div>
+            {week.map((cell) => {
+              const act = cell.activity;
+              const level = act ? act.level : 0;
+              const active = level > 0;
+              const dateLabel = cell.date
+                ? new Date(`${cell.date}T12:00:00`).toLocaleDateString('en-US', {
+                    month: 'long',
+                    day: 'numeric',
+                  })
+                : '';
               return (
-                <div key={topic.name} className="analytics-topic">
-                  <div className="analytics-topic-info">
-                    <span className="analytics-topic-name">{topic.name}</span>
-                    <span className="analytics-topic-pct" style={{ color }}>{topic.accuracy}%</span>
-                  </div>
-                  <div className="analytics-topic-bar">
-                    <div style={{ width: `${topic.accuracy}%`, background: color }} />
-                  </div>
-                </div>
+                <button
+                  key={cell.date}
+                  tabIndex={0}
+                  aria-label={
+                    act
+                      ? `${dateLabel}: ${act.questions} questions, ${act.accuracy}% accuracy, ${act.studyMinutes} minutes`
+                      : `${dateLabel}: no activity`
+                  }
+                  className={styles.calCell}
+                  style={
+                    active
+                      ? { background: `rgba(255, 77, 61, ${CEL_ALPHA[level]})` }
+                      : undefined
+                  }
+                >
+                  {active && (
+                    <span className={styles.calTooltip}>
+                      <div className={styles.calTipDate}>{dateLabel}</div>
+                      <div className={styles.calTipRow}>{act!.questions} questions · {act!.accuracy}% · {act!.studyMinutes}m</div>
+                    </span>
+                  )}
+                </button>
               );
             })}
           </div>
-        </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
-        <div className="analytics-section analytics-recommendation">
-          <h2 className="analytics-section-title">
-            <span className="material-symbols-outlined">lightbulb</span>
-            Gợi ý cho bạn
-          </h2>
-          <p className="analytics-rec-text">
-            Bạn đang yếu ở chủ đề <strong>REST API</strong>.
-            Bạn đã sai 12 trong 25 câu.
-          </p>
-          <button
-            className="analytics-btn analytics-btn--primary"
-            onClick={() => navigate('/quiz-sets')}
-          >
-            <span className="material-symbols-outlined">local_fire_department</span>
-            Ôn REST API
-          </button>
-        </div>
+/* ── Loading skeleton ─────────────────────────────────── */
+function Skeleton() {
+  return (
+    <div>
+      <div className={styles.skelGrid}>
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className={styles.skelCard} />
+        ))}
+      </div>
+      <div className={styles.skelChart} />
+      <div className={styles.skelSplit}>
+        <div className={styles.skelPanel} />
+        <div className={styles.skelPanel} />
+      </div>
+    </div>
+  );
+}
 
-        <div className="analytics-section">
-          <h2 className="analytics-section-title">
-            <span className="material-symbols-outlined">history</span>
-            Hoạt động gần đây
-          </h2>
-          <div className="analytics-activities">
-            {MOCK_ACTIVITIES.map((act, i) => (
-              <div key={i} className="analytics-activity">
-                <span className="analytics-activity-icon material-symbols-outlined">
-                  {act.type === 'test' ? 'quiz' : act.type === 'practice' ? 'school' : act.type === 'exam' ? 'emoji_events' : 'style'}
-                </span>
-                <div className="analytics-activity-info">
-                  <span className="analytics-activity-title">{act.title}</span>
-                  <span className="analytics-activity-score">{act.score}</span>
-                </div>
-                <span className="analytics-activity-time">{act.time}</span>
-              </div>
+/* ── Page ─────────────────────────────────────────────── */
+export default function AnalyticsPage() {
+  const navigate = useNavigate();
+  const [range, setRange] = useState<AnalyticsRange>('7d');
+  const [mode, setMode] = useState<PerformanceMode>('ALL');
+  const [data, setData] = useState<AnalyticsData | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadKey, setLoadKey] = useState(0);
+  const [expanded, setExpanded] = useState<{ strong: string | null; weak: string | null }>({
+    strong: null,
+    weak: null,
+  });
+
+  useEffect(() => {
+    let alive = true;
+    setStatus('loading');
+    fetchAnalytics(range, mode)
+      .then((d) => {
+        if (!alive) return;
+        setData(d);
+        setStatus('ready');
+      })
+      .catch(() => {
+        if (!alive) return;
+        setStatus('error');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [range, mode, loadKey]);
+
+  const handlePractice = useCallback(() => navigate('/quiz-sets'), [navigate]);
+
+  const isEmpty = data && data.overview.questionsAnswered === 0;
+
+  return (
+    <AppLayout>
+      <div className={styles.page}>
+        {/* A. Header */}
+        <header className={`${styles.header} ${styles.enter}`}>
+          <div>
+            <div className={styles.kicker}>QUIZARENA · PROGRESSION REPORT</div>
+            <h1 className={styles.title}>Learning Analytics</h1>
+            <p className={styles.subtitle}>Understand your progress. Find your weak spots. Keep improving.</p>
+          </div>
+          <div className={styles.rangeGroup} role="group" aria-label="Time range">
+            {RANGES.map((r) => (
+              <button
+                key={r.key}
+                className={r.key === range ? styles.rangeBtnActive : styles.rangeBtn}
+                onClick={() => setRange(r.key)}
+                aria-pressed={r.key === range}
+              >
+                {r.label}
+              </button>
             ))}
           </div>
-        </div>
+        </header>
+
+        {status === 'loading' && <Skeleton />}
+
+        {status === 'error' && (
+          <div className={`${styles.panel} ${styles.stateBox}`}>
+            <div className={`${styles.stateIcon} material-symbols-outlined`}>warning</div>
+            <h2 className={styles.stateTitle}>Analytics are temporarily unavailable.</h2>
+            <p className={styles.stateText}>We couldn't load your progress right now. Try again in a moment.</p>
+            <button className={styles.stateBtn} onClick={() => setLoadKey((k) => k + 1)}>
+              Try Again
+            </button>
+          </div>
+        )}
+
+        {status === 'ready' && isEmpty && data && (
+          <div className={`${styles.panel} ${styles.stateBox}`}>
+            <div className={`${styles.stateIcon} material-symbols-outlined`}>rocket_launch</div>
+            <h2 className={styles.stateTitle}>Your learning journey starts here.</h2>
+            <p className={styles.stateText}>Complete a few quizzes to unlock your analytics.</p>
+            <button className={styles.stateBtn} onClick={handlePractice}>
+              Start Practicing
+              <span className="material-symbols-outlined" style={{ fontSize: 16 }}>arrow_forward</span>
+            </button>
+          </div>
+        )}
+
+        {status === 'ready' && !isEmpty && data && (
+          <>
+            {/* B. Overview */}
+            <section className={styles.statsGrid} aria-label="Overview statistics">
+              <div className={`${styles.enter}`} style={{ animationDelay: '0.04s' }}>
+                <StatCard
+                  icon="quiz"
+                  label="Questions Answered"
+                  value={`${data.overview.questionsAnswered}`}
+                  delta={{
+                    text: formatDelta(data.overview.questionsDelta),
+                    direction: data.overview.questionsDelta >= 0 ? 'up' : 'down',
+                  }}
+                />
+              </div>
+              <div className={`${styles.enter}`} style={{ animationDelay: '0.08s' }}>
+                <StatCard
+                  icon="target"
+                  label="Accuracy"
+                  value={`${data.overview.accuracy}%`}
+                  delta={{
+                    text: formatDelta(data.overview.accuracyDelta),
+                    direction: data.overview.accuracyDelta >= 0 ? 'up' : 'down',
+                  }}
+                />
+              </div>
+              <div className={`${styles.enter}`} style={{ animationDelay: '0.12s' }}>
+                <StatCard
+                  icon="schedule"
+                  label="Study Time"
+                  value={formatDuration(data.overview.studyMinutes)}
+                  delta={{
+                    text: formatDelta(data.overview.studyDelta),
+                    direction: data.overview.studyDelta >= 0 ? 'up' : 'down',
+                  }}
+                />
+              </div>
+              <div className={`${styles.enter}`} style={{ animationDelay: '0.16s' }}>
+                <StatCard
+                  icon="local_fire_department"
+                  label="Best Streak"
+                  value={`${data.overview.bestStreak}`}
+                  delta={{ text: `${data.streak}-day run active`, direction: 'flat' }}
+                />
+              </div>
+            </section>
+
+            {/* C. Performance trend */}
+            <section className={`${styles.panel} ${styles.perfCard} ${styles.enter}`} style={{ animationDelay: '0.2s' }}>
+              <div className={styles.cardHeader}>
+                <div>
+                  <h2 className={styles.cardTitle}>Performance</h2>
+                  <p className={styles.cardSub}>Your accuracy over time</p>
+                </div>
+                <div className={styles.modeGroup} role="group" aria-label="Learning mode">
+                  {MODES.map((m) => (
+                    <button
+                      key={m.key}
+                      className={m.key === mode ? styles.modeBtnActive : styles.modeBtn}
+                      onClick={() => setMode(m.key)}
+                      aria-pressed={m.key === mode}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <PerformanceChart points={data.performance} />
+            </section>
+
+            {/* D. Strength / Weakness */}
+            <section className={styles.topicsGrid}>
+              <div className={`${styles.panel} ${styles.enter}`} style={{ animationDelay: '0.24s' }}>
+                <h2 className={styles.cardTitle}>Strong Topics</h2>
+                <p className={styles.cardSub}>Your sharpest subjects</p>
+                <div className={styles.topicList}>
+                  {data.strongTopics.map((t) => (
+                    <TopicRow
+                      key={t.topic}
+                      topic={t}
+                      strong
+                      expanded={expanded.strong === t.topic}
+                      onToggle={() =>
+                        setExpanded((e) => ({
+                          ...e,
+                          strong: e.strong === t.topic ? null : t.topic,
+                        }))
+                      }
+                      onPractice={handlePractice}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className={`${styles.panel} ${styles.enter}`} style={{ animationDelay: '0.28s' }}>
+                <h2 className={styles.cardTitle}>Weak Topics</h2>
+                <p className={styles.cardSub}>Focus here to level up</p>
+                <div className={styles.topicList}>
+                  {data.weakTopics.map((t) => (
+                    <TopicRow
+                      key={t.topic}
+                      topic={t}
+                      strong={false}
+                      expanded={expanded.weak === t.topic}
+                      onToggle={() =>
+                        setExpanded((e) => ({
+                          ...e,
+                          weak: e.weak === t.topic ? null : t.topic,
+                        }))
+                      }
+                      onPractice={handlePractice}
+                    />
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* E. Consistency */}
+            <section className={`${styles.panel} ${styles.enter}`} style={{ animationDelay: '0.32s' }}>
+              <div className={styles.cardHeader}>
+                <div>
+                  <h2 className={styles.cardTitle}>Consistency</h2>
+                  <p className={styles.cardSub}>{formatDuration(data.overview.studyMinutes)} studied in this period</p>
+                </div>
+                <div className={styles.streakLine}>
+                  <span className={`${styles.streakIcon} material-symbols-outlined`}>local_fire_department</span>
+                  {data.streak} DAY STREAK
+                </div>
+              </div>
+              <Calendar activities={data.activities} />
+            </section>
+
+            {/* F. NOVA insights */}
+            <section className={`${styles.panel} ${styles.novaCard} ${styles.enter}`} style={{ animationDelay: '0.36s' }}>
+              <div className={styles.novaInner}>
+                <span className={styles.novaTag}>
+                  <span className="material-symbols-outlined" style={{ fontSize: 13 }}>auto_awesome</span>
+                  NOVA INSIGHTS
+                </span>
+                <ul className={styles.novaList}>
+                  {data.insights.map((insight) => (
+                    <li key={insight.title} className={styles.novaItem}>
+                      <span className={`${styles.novaBullet} material-symbols-outlined`}>chevron_right</span>
+                      <span className={styles.novaText}>
+                        <strong style={{ color: 'var(--text-primary)' }}>{insight.title}:</strong> {insight.description}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div className={styles.focusBox}>
+                  <span className={styles.focusTag}>Recommended Focus</span>
+                  <span className={styles.focusText}>
+                    {data.recommendedFocus.topic} → {data.recommendedFocus.subTopic}
+                  </span>
+                  <span className={styles.focusSub}>
+                    This is the highest-impact area to study next.
+                  </span>
+                  <button className={styles.focusBtn} onClick={handlePractice}>
+                    Practice Now
+                    <span className="material-symbols-outlined" style={{ fontSize: 15 }}>arrow_forward</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* G. Next move */}
+            <section className={`${styles.panel} ${styles.enter}`} style={{ animationDelay: '0.4s' }}>
+              <div className={styles.kicker} style={{ marginBottom: 12 }}>Your Next Move</div>
+              <h2 className={styles.cardTitle}>Based on your recent performance</h2>
+              <div className={styles.nextGrid}>
+                {data.nextActions.map((action) => (
+                  <div key={action.topic} className={styles.nextCard}>
+                    <span className={styles.nextTopic}>{action.topic}</span>
+                    <span className={styles.nextPct}>
+                      {action.topic.startsWith('STREAK') ? `${action.accuracy} days` : `${action.accuracy}% accuracy`}
+                    </span>
+                    <span className={styles.nextMeta}>{action.detail}</span>
+                    <button className={styles.nextBtn} onClick={handlePractice}>
+                      {action.cta}
+                      <span className={`${styles.nextBtnArrow} material-symbols-outlined`} style={{ fontSize: 15 }}>arrow_forward</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
       </div>
     </AppLayout>
   );
 }
-
-const analyticsCSS = `
-.analytics-page {
-  padding: 24px;
-  max-width: 1100px;
-  margin: 0 auto;
-}
-.analytics-page .material-symbols-outlined { font-size: 20px; }
-
-.analytics-header {
-  margin-bottom: 24px;
-}
-.analytics-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 26px;
-  font-weight: 700;
-  color: #fff;
-}
-
-.analytics-summary {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  margin-bottom: 32px;
-}
-.analytics-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 20px;
-  border-radius: 16px;
-  border: 1px solid rgba(255,255,255,0.06);
-  background: rgba(255,255,255,0.03);
-}
-.analytics-card--accent {
-  border-color: rgba(255,77,61,0.2);
-  background: rgba(255,77,61,0.06);
-}
-.analytics-card--fire {
-  border-color: rgba(251,191,36,0.2);
-  background: rgba(251,191,36,0.06);
-}
-.analytics-card-value {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 32px;
-  font-weight: 700;
-  color: #fff;
-}
-.analytics-card-label {
-  font-size: 13px;
-  color: #888;
-}
-
-.analytics-section {
-  margin-bottom: 28px;
-}
-.analytics-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-.analytics-section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 18px;
-  font-weight: 700;
-  color: #fff;
-  margin-bottom: 16px;
-}
-.analytics-section-header .analytics-section-title { margin-bottom: 0; }
-
-.analytics-filters {
-  display: flex;
-  gap: 6px;
-}
-.analytics-filter {
-  padding: 6px 14px;
-  border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.08);
-  background: rgba(255,255,255,0.03);
-  color: #888;
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.15s;
-  font-family: inherit;
-}
-.analytics-filter:hover { background: rgba(255,255,255,0.06); color: #ccc; }
-.analytics-filter.active {
-  background: rgba(255,77,61,0.12);
-  border-color: rgba(255,77,61,0.3);
-  color: #FF4D3D;
-}
-
-.analytics-chart {
-  padding: 24px;
-  border-radius: 16px;
-  border: 1px solid rgba(255,255,255,0.06);
-  background: rgba(255,255,255,0.03);
-}
-.analytics-chart-placeholder {
-  position: relative;
-}
-.analytics-chart-svg {
-  width: 100%;
-  height: auto;
-}
-.analytics-chart-labels {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 0 0;
-  font-size: 12px;
-  color: #555;
-}
-
-.analytics-topics {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.analytics-topic {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 18px;
-  border-radius: 12px;
-  border: 1px solid rgba(255,255,255,0.06);
-  background: rgba(255,255,255,0.03);
-}
-.analytics-topic-info {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.analytics-topic-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: #ccc;
-}
-.analytics-topic-pct {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 14px;
-  font-weight: 700;
-}
-.analytics-topic-bar {
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(255,255,255,0.06);
-  overflow: hidden;
-}
-.analytics-topic-bar > div {
-  height: 100%;
-  border-radius: 3px;
-  transition: width 0.4s ease;
-}
-
-.analytics-recommendation {
-  padding: 24px;
-  border-radius: 16px;
-  border: 1px solid rgba(255,77,61,0.15);
-  background: rgba(255,77,61,0.04);
-}
-.analytics-rec-text {
-  font-size: 15px;
-  color: #aaa;
-  line-height: 1.6;
-  margin-bottom: 16px;
-}
-.analytics-rec-text strong { color: #FF4D3D; }
-
-.analytics-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 20px;
-  border-radius: 10px;
-  border: none;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-  font-family: inherit;
-}
-.analytics-btn--primary {
-  background: linear-gradient(135deg, #FF4D3D, #FF6B5E);
-  color: #fff;
-}
-.analytics-btn--primary:hover { filter: brightness(1.1); }
-
-.analytics-activities {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.analytics-activity {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border-radius: 10px;
-  border: 1px solid rgba(255,255,255,0.04);
-  background: rgba(255,255,255,0.02);
-}
-.analytics-activity-icon {
-  font-size: 18px;
-  color: #888;
-}
-.analytics-activity-info {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.analytics-activity-title {
-  font-size: 14px;
-  font-weight: 500;
-  color: #ccc;
-}
-.analytics-activity-score {
-  font-size: 12px;
-  color: #22C55E;
-}
-.analytics-activity-time {
-  font-size: 12px;
-  color: #555;
-}
-`;

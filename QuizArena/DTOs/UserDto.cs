@@ -9,5 +9,8 @@
         public int MatchesPlayed { get; set; }
         public int Wins { get; set; }
         public int Rank { get; set; }
+        // Phase 1 governance: exposed so the frontend can gate admin-only UI
+        // (e.g. question Approve/Reject). Authorization is still enforced server-side.
+        public string Role { get; set; } = "User";
     }
 }

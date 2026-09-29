@@ -14,7 +14,10 @@ namespace QuizArena.Validation
 
             RuleFor(x => x.QuestionText)
                 .NotEmpty().WithMessage("Question text is required.")
-                .MaximumLength(1000).WithMessage("Question text cannot exceed 1000 characters.");
+                .MaximumLength(1000).WithMessage("Question text cannot exceed 1000 characters.")
+                // Phase 1 governance: junk like "haha" must fail at create/update time.
+                .Must(text => (text ?? string.Empty).Trim().Length >= 10)
+                .WithMessage("Question text must be at least 10 characters.");
 
             RuleFor(x => x.ImageUrl)
                 .MaximumLength(500).WithMessage("Image URL cannot exceed 500 characters.");
@@ -52,9 +55,16 @@ namespace QuizArena.Validation
 
             RuleFor(x => x.Options)
                 .Must((dto, options) => dto.QuestionType == "MultipleCorrect"
-                    ? options != null && options.Count(option => option.IsCorrect) >= 1
+                    ? options != null && options.Count(option => option.IsCorrect) >= 2
                     : options != null && options.Count(option => option.IsCorrect) == 1)
-                .WithMessage("MultipleCorrect requires at least one correct option. Other question types require exactly one correct option.");
+                .WithMessage("MultipleCorrect requires at least two correct options. Other question types require exactly one correct option.");
+
+            // Phase 1 governance: backend is the source of truth for option uniqueness
+            // (the frontend already checks this, but it must be enforced server-side).
+            RuleFor(x => x.Options)
+                .Must(options => options == null || !Services.QuestionGovernance.HasDuplicateOptionTexts(
+                    options.Select(o => o.Text)))
+                .WithMessage("Option texts must be unique (case-insensitive).");
 
             RuleFor(x => x.Options)
                 .Must((dto, options) => dto.QuestionType != "TrueFalse" || (options != null && options.Count == 2))

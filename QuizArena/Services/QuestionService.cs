@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using FluentValidation;
+using Microsoft.Extensions.Logging;
 using QuizArena.DTOs;
 using QuizArena.Exceptions;
 using QuizArena.Interfaces;
@@ -12,12 +13,18 @@ namespace QuizArena.Services
         private readonly IQuestionRepository _questionRepository;
         private readonly IMapper _mapper;
         private readonly IValidator<QuestionDto> _validator;
+        private readonly ILogger<QuestionService> _logger;
 
-        public QuestionService(IQuestionRepository questionRepository, IMapper mapper, IValidator<QuestionDto> validator)
+        public QuestionService(
+            IQuestionRepository questionRepository,
+            IMapper mapper,
+            IValidator<QuestionDto> validator,
+            ILogger<QuestionService>? logger = null)
         {
             _questionRepository = questionRepository;
             _mapper = mapper;
             _validator = validator;
+            _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<QuestionService>.Instance;
         }
 
         public async Task<QuestionDto> CreateQuestionAsync(QuestionDto questionDto)
@@ -32,9 +39,18 @@ namespace QuizArena.Services
             if (questionDto.CategoryId.HasValue && !await _questionRepository.CategoryExistsAsync(questionDto.CategoryId.Value))
                 throw new NotFoundException(questionDto.CategoryId.ToString(), "Category");
 
+            await ThrowIfDuplicateInQuizSetAsync(questionDto.QuizSetId, questionDto.QuestionText, excludeQuestionId: null);
+
             var question = _mapper.Map<Question>(questionDto);
             question.CreatorId = questionDto.UserId;
+            // Phase 1 governance: approval state is server-controlled.
+            // Client-supplied IsApproved is ignored (see UserProfile mapping) and
+            // every new question starts as DRAFT, regardless of who creates it.
+            question.IsApproved = false;
             var created = await _questionRepository.CreateQuestionAsync(question);
+            _logger.LogInformation(
+                "Question {QuestionId} created as draft by user {UserId}.",
+                created.Id, question.CreatorId);
             return _mapper.Map<QuestionDto>(created);
         }
 
@@ -79,9 +95,32 @@ namespace QuizArena.Services
             if (question.CreatorId != userId)
                 throw new UnauthorizedException("Ban khong co quyen sua cau hoi nay.");
 
+            var wasApproved = question.IsApproved;
+            var originalQuizSetId = question.QuizSetId;
+
             _mapper.Map(questionDto, question);
             question.CreatorId = userId;
+            // Phase 1 governance: route identity wins — the DTO must not move the
+            // question to another key/quiz-set (prevents key tampering and hopping
+            // a question into someone else's set via a crafted payload, which would
+            // bypass that set's ownership check in AddQuestionToQuizSet).
+            // QuizSetId is therefore immutable via update; adding to a set goes
+            // through POST /api/quizsets/{id}/questions (owner-checked) only.
+            question.Id = questionId;
+            question.QuizSetId = originalQuizSetId;
+            // Phase 1 governance: client cannot control approval via update
+            // (IsApproved is ignored by the mapper). Editing an approved question
+            // sends it back to DRAFT so the change gets re-reviewed instead of
+            // silently modifying approved content consumed by learners.
+            if (wasApproved)
+            {
+                question.IsApproved = false;
+                _logger.LogInformation(
+                    "Question {QuestionId} edited by owner {UserId}; reset to draft for re-review.",
+                    questionId, userId);
+            }
             question.Options = _mapper.Map<List<QuestionOption>>(questionDto.Options);
+            await ThrowIfDuplicateInQuizSetAsync(question.QuizSetId, question.QuestionText, excludeQuestionId: questionId);
             await _questionRepository.UpdateQuestionAsync(question);
             return _mapper.Map<QuestionDto>(question);
         }
@@ -117,6 +156,67 @@ namespace QuizArena.Services
 
             var questions = await _questionRepository.GetRandomQuestionsByCreatorAsync(creatorId, categoryId, count);
             return _mapper.Map<List<QuestionDto>>(questions);
+        }
+
+        /// <summary>
+        /// Phase 1 governance: admin-only approval. The question must satisfy all
+        /// approval preconditions (see <see cref="QuestionGovernance.GetApprovalIssues"/>);
+        /// otherwise a <see cref="ValidException"/> (HTTP 400) lists every reason.
+        /// Normal users are rejected here as a backstop — the controller additionally
+        /// enforces <c>[Authorize(Roles = "Admin")]</c> (HTTP 401 anonymous / 403 user).
+        /// </summary>
+        public async Task<QuestionDto> ApproveQuestionAsync(int questionId, int adminUserId, bool isAdmin)
+        {
+            if (!isAdmin)
+                throw new UnauthorizedException("Chi Admin moi co quyen duyet cau hoi.");
+
+            var question = await _questionRepository.GetQuestionByIdAsync(questionId);
+
+            var categoryExists = !question.CategoryId.HasValue
+                || await _questionRepository.CategoryExistsAsync(question.CategoryId.Value);
+            var issues = QuestionGovernance.GetApprovalIssues(question, categoryExists);
+            if (issues.Count > 0)
+                throw new ValidException("Question is not eligible for approval: " + string.Join(" ", issues));
+
+            await ThrowIfDuplicateInQuizSetAsync(question.QuizSetId, question.QuestionText, excludeQuestionId: questionId);
+
+            question.IsApproved = true;
+            await _questionRepository.UpdateQuestionAsync(question);
+            _logger.LogInformation(
+                "Question {QuestionId} approved by admin {AdminUserId}.",
+                questionId, adminUserId);
+            return _mapper.Map<QuestionDto>(question);
+        }
+
+        /// <summary>
+        /// Phase 1 governance: admin-only reject/unapprove. Never deletes the question.
+        /// </summary>
+        public async Task<QuestionDto> RejectQuestionAsync(int questionId, int adminUserId, bool isAdmin)
+        {
+            if (!isAdmin)
+                throw new UnauthorizedException("Chi Admin moi co quyen tu choi duyet cau hoi.");
+
+            var question = await _questionRepository.GetQuestionByIdAsync(questionId);
+            question.IsApproved = false;
+            await _questionRepository.UpdateQuestionAsync(question);
+            _logger.LogInformation(
+                "Question {QuestionId} rejected (unapproved) by admin {AdminUserId}.",
+                questionId, adminUserId);
+            return _mapper.Map<QuestionDto>(question);
+        }
+
+        /// <summary>
+        /// Phase 1 duplicate detection (application-level, scoped to the same QuizSet).
+        /// Normalization: trim + lowercase + collapse whitespace.
+        /// Throws <see cref="ConflictException"/> (HTTP 409) on duplicates.
+        /// A DB unique index is intentionally NOT added in Phase 1 (see Phase 2 notes).
+        /// </summary>
+        private async Task ThrowIfDuplicateInQuizSetAsync(int? quizSetId, string? questionText, int? excludeQuestionId)
+        {
+            var normalized = QuestionGovernance.NormalizeQuestionText(questionText);
+            if (string.IsNullOrEmpty(normalized)) return;
+            if (await _questionRepository.ExistsNormalizedDuplicateAsync(quizSetId, normalized, excludeQuestionId))
+                throw new ConflictException("A question with the same text already exists in this quiz set.");
         }
 
         private static void NormalizeOptions(QuestionDto questionDto)

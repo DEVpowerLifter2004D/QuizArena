@@ -53,9 +53,12 @@ namespace QuizArena.Services
             };
         }
 
-        public async Task<CursorResult<QuestionDto>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit)
+        public Task<CursorResult<QuestionDto>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit)
+            => GetQuestionsByQuizSetCursorAsync(quizSetId, cursor, limit, approvedOnly: false);
+
+        public async Task<CursorResult<QuestionDto>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit, bool approvedOnly)
         {
-            var result = await _questionRepository.GetQuestionsByQuizSetCursorAsync(quizSetId, cursor, limit);
+            var result = await _questionRepository.GetQuestionsByQuizSetCursorAsync(quizSetId, cursor, limit, approvedOnly);
             return new CursorResult<QuestionDto>
             {
                 Items = _mapper.Map<List<QuestionDto>>(result.Items),
@@ -64,11 +67,22 @@ namespace QuizArena.Services
             };
         }
 
-        public async Task<QuizSetDetailDto> GetQuizSetDetailAsync(int id)
+        public Task<QuizSetDetailDto> GetQuizSetDetailAsync(int id)
+            => GetQuizSetDetailAsync(id, approvedOnly: false);
+
+        public async Task<QuizSetDetailDto> GetQuizSetDetailAsync(int id, bool approvedOnly)
         {
             var quizSet = await _quizSetRepository.GetQuizSetDetailAsync(id);
             if (quizSet == null) throw new NotFoundException(id.ToString(), "QuizSet");
-            return _mapper.Map<QuizSetDetailDto>(quizSet);
+            var dto = _mapper.Map<QuizSetDetailDto>(quizSet);
+            // Phase 1 governance: learning/public reads see approved questions only.
+            // Management reads (owner/admin) pass approvedOnly: false explicitly.
+            // NOTE: filter the DTO, never the tracked entity — replacing the
+            // entity collection would corrupt the change tracker (and a later
+            // SaveChanges could delete the filtered-out questions).
+            if (approvedOnly && dto.Questions != null)
+                dto.Questions = dto.Questions.Where(q => q.IsApproved).ToList();
+            return dto;
         }
 
         public async Task<QuizSetDto> CreateQuizSetAsync(CreateQuizSetDto dto, int userId)

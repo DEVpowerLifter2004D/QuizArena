@@ -237,6 +237,9 @@ const buildQuestionPayload = (form: QuestionFormState, forcedQuizSetId?: number 
 
   const firstCorrect = options.find(option => option.isCorrect) ?? options[0];
 
+  // Phase 1 governance: approval state is server-controlled, so this payload
+  // intentionally omits `isApproved` (new questions are created as Draft;
+  // approval happens via the admin approve endpoint only).
   return {
     id: form.id,
     categoryId: form.categoryId,
@@ -261,12 +264,15 @@ const validateQuestionForm = (form: QuestionFormState) => {
   const texts = options.map(o => o.text.trim().toLowerCase());
   const hasDuplicates = texts.length !== new Set(texts).size;
 
+  // Phase 1 governance: mirrors backend rules (Question text >= 10 chars,
+  // MultiCorrect >= 2 correct). Draft-friendly: explanation/category stay optional here.
   if (!form.questionText.trim()) return 'Question text is required.';
+  if (form.questionText.trim().length < 10) return 'Question text must be at least 10 characters.';
   if (options.length < 2) return 'Add at least two options.';
   if (form.options.some(option => !option.text.trim())) return 'Remove empty options or fill them in.';
   if (hasDuplicates) return 'Duplicate options are not allowed.';
   if (form.questionType === 'TrueFalse' && correctCount !== 1) return 'Select exactly one correct answer.';
-  if (form.questionType === 'MultipleCorrect' && correctCount < 1) return 'Choose at least one correct option.';
+  if (form.questionType === 'MultipleCorrect' && correctCount < 2) return 'Choose at least two correct options.';
   if (form.questionType === 'MultipleChoice' && correctCount !== 1) return 'Select exactly one correct answer.';
   return null;
 };
@@ -779,9 +785,13 @@ interface QuestionListProps {
   canManage?: boolean;
   onEdit?: (question: QuestionDto) => void;
   onDelete?: (question: QuestionDto) => void;
+  // Phase 1 governance: admin-only approval actions (server enforces the role).
+  isAdmin?: boolean;
+  onApprove?: (question: QuestionDto) => void;
+  onReject?: (question: QuestionDto) => void;
 }
 
-function QuestionList({ questions, canManage, onEdit, onDelete }: QuestionListProps) {
+function QuestionList({ questions, canManage, onEdit, onDelete, isAdmin, onApprove, onReject }: QuestionListProps) {
   if (!questions.length) {
     return (
       <div className="qs-empty">
@@ -805,6 +815,12 @@ function QuestionList({ questions, canManage, onEdit, onDelete }: QuestionListPr
               </div>
               <div className="qs-question-actions">
                 <DifficultyBadge difficulty={difficulty} />
+                {question.isApproved === false && (
+                  <span className="qs-status qs-status--private" title="Awaiting admin review">
+                    <span className="material-symbols-outlined">hourglass_top</span>
+                    Draft
+                  </span>
+                )}
                 {canManage && question.id && (
                   <>
                     <button type="button" className="qs-icon-btn" onClick={() => onEdit?.(question)} aria-label="Edit question">
@@ -813,6 +829,16 @@ function QuestionList({ questions, canManage, onEdit, onDelete }: QuestionListPr
                     <button type="button" className="qs-icon-btn qs-icon-btn--danger" onClick={() => onDelete?.(question)} aria-label="Delete question">
                       <span className="material-symbols-outlined">delete</span>
                     </button>
+                    {isAdmin && question.isApproved === false && (
+                      <button type="button" className="qs-icon-btn" onClick={() => onApprove?.(question)} aria-label="Approve question" title="Approve">
+                        <span className="material-symbols-outlined">check_circle</span>
+                      </button>
+                    )}
+                    {isAdmin && question.isApproved !== false && (
+                      <button type="button" className="qs-icon-btn qs-icon-btn--danger" onClick={() => onReject?.(question)} aria-label="Reject question" title="Reject (unapprove)">
+                        <span className="material-symbols-outlined">block</span>
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -1336,6 +1362,7 @@ export default function QuizSetsPage() {
           onEditSet={() => openEditQuizSet(manageQuizSet)}
           onClose={() => setManageQuizSet(null)}
           onChanged={() => void loadQuizSets()}
+          isAdmin={user?.role === 'Admin'}
         />
       )}
 
@@ -1350,9 +1377,11 @@ interface ManageQuizSetModalProps {
   onEditSet: () => void;
   onClose: () => void;
   onChanged: () => void;
+  // Phase 1 governance: admin sees Approve/Reject actions (server enforces the role).
+  isAdmin?: boolean;
 }
 
-function ManageQuizSetModal({ quizSet, categories, onEditSet, onClose, onChanged }: ManageQuizSetModalProps) {
+function ManageQuizSetModal({ quizSet, categories, onEditSet, onClose, onChanged, isAdmin }: ManageQuizSetModalProps) {
   const [questions, setQuestions] = useState<QuestionDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -1438,6 +1467,42 @@ function ManageQuizSetModal({ quizSet, categories, onEditSet, onClose, onChanged
     }
   };
 
+  // Phase 1 governance: admin-only approval actions (server enforces the role;
+  // non-admin callers receive 403). The list reloads so Draft badges update.
+  const handleApprove = async (question: QuestionDto) => {
+    if (!question.id) return;
+    setIsSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await quizSetApi.approveQuestion(question.id);
+      setNotice('Question approved.');
+      await load();
+      void onChanged();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleReject = async (question: QuestionDto) => {
+    if (!question.id) return;
+    setIsSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await quizSetApi.rejectQuestion(question.id);
+      setNotice('Question moved back to draft.');
+      await load();
+      void onChanged();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   return (
     <div className="qs-modal-overlay" role="dialog" aria-modal="true">
       <div className="qs-modal qs-modal--wide qs-manage-modal">
@@ -1487,6 +1552,9 @@ function ManageQuizSetModal({ quizSet, categories, onEditSet, onClose, onChanged
               canManage
               onEdit={openEdit}
               onDelete={question => void handleDelete(question)}
+              isAdmin={isAdmin}
+              onApprove={question => void handleApprove(question)}
+              onReject={question => void handleReject(question)}
             />
           ) : (
             <div className="qs-empty">

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using QuizArena.DTOs;
 using QuizArena.Exceptions;
@@ -19,16 +20,19 @@ public class AiBattleTests
 
     private static (AiBattleService service, Mock<IQuizSetService> quizSets) CreateService(
         bool aiEnabled = false,
-        HttpMessageHandler? handler = null)
+        HttpMessageHandler? handler = null,
+        bool withApiKey = true,
+        QuizArena.Data.AppDbContext? ctx = null)
     {
         var configValues = new Dictionary<string, string?>
         {
             ["AI:Enabled"] = aiEnabled ? "true" : "false",
             ["AI:BaseUrl"] = "http://localhost:9999",
             ["AI:Model"] = "test-model",
-            ["AI:ApiKey"] = "test-key",
             ["Jwt:Key"] = "TestSigningKeyForManifest0123456789"
         };
+        if (withApiKey)
+            configValues["AI:ApiKey"] = "test-key";
         var config = new ConfigurationBuilder().AddInMemoryCollection(configValues).Build();
 
         var quizSets = new Mock<IQuizSetService>();
@@ -36,7 +40,7 @@ public class AiBattleTests
         handler ??= new FailingHandler();
         mockFactory.Setup(f => f.CreateClient("AiBattle")).Returns(new HttpClient(handler));
 
-        var service = new AiBattleService(config, mockFactory.Object, quizSets.Object);
+        var service = new AiBattleService(config, mockFactory.Object, quizSets.Object, NullLogger<AiBattleService>.Instance, ctx ?? TestHelpers.CreateInMemoryContext());
         return (service, quizSets);
     }
 
@@ -104,7 +108,9 @@ public class AiBattleTests
                 options = new[]
                 {
                     new { key = "A", text = "Correct value", isCorrect = true, displayOrder = 0 },
-                    new { key = "B", text = "Distractor", isCorrect = duplicateCorrect, displayOrder = 1 }
+                    new { key = "B", text = "Distractor one", isCorrect = duplicateCorrect, displayOrder = 1 },
+                    new { key = "C", text = "Distractor two", isCorrect = false, displayOrder = 2 },
+                    new { key = "D", text = "Distractor three", isCorrect = false, displayOrder = 3 }
                 }
             });
         }
@@ -313,6 +319,8 @@ public class AiBattleTests
         Assert.Contains("Biology Basics", bundle.Topic);
         // Không rò rỉ đáp án: option DTO không có IsCorrect và mỗi câu có 4 option.
         Assert.All(bundle.Questions, q => Assert.Equal(4, q.Options.Count));
+        // AI tắt → luôn dùng deterministic fallback.
+        Assert.Equal("fallback", bundle.GenerationMode);
     }
 
     [Fact]
@@ -381,12 +389,13 @@ public class AiBattleTests
         Assert.Contains("LLM question 0?", bundle.Questions.Select(q => q.QuestionText));
         Assert.Equal("LLM Challenge Topic", bundle.Topic);
         Assert.Equal("MultipleChoice", bundle.Questions[0].QuestionType);
+        Assert.Equal("ai", bundle.GenerationMode);
     }
 
     [Fact]
     public async Task Challenge_AiEnabled_InvalidLlmJson_FallsBack()
     {
-        var handler = new FakeHandler(ChatResponse("this is not json at all"));
+var handler = new FakeHandler(ChatResponse("this is not json at all"));
         var (service, _) = CreateService(aiEnabled: true, handler: handler);
 
         var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
@@ -394,6 +403,8 @@ public class AiBattleTests
         Assert.Equal(5, bundle.QuestionCount);
         Assert.False(bundle.Questions.All(q => q.QuestionType == "TrueFalse"));
         Assert.Equal(bundle.Questions.Count, bundle.Questions.Select(q => q.Statement).Distinct().Count());
+        // JSON hỏng → fallback và báo chế độ fallback.
+        Assert.Equal("fallback", bundle.GenerationMode);
     }
 
     [Fact]
@@ -635,7 +646,7 @@ public class AiBattleTests
             .Select(i => new AiAnswerRecordDto { QuestionIndex = i, ChosenOptionKey = CorrectKeyFor(bundle.Manifest, i), TimeSpent = 3 })
             .ToList();
 
-        var result = await service.FinishAsync(new AiFinishRequest
+        var result = await service.FinishAsync(1, new AiFinishRequest
         {
             BattleId = bundle.BattleId,
             Manifest = bundle.Manifest,
@@ -658,7 +669,7 @@ public class AiBattleTests
         var (service, _) = CreateService(aiEnabled: false);
         var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
 
-        var result = await service.FinishAsync(new AiFinishRequest
+        var result = await service.FinishAsync(1, new AiFinishRequest
         {
             BattleId = bundle.BattleId,
             Manifest = bundle.Manifest,
@@ -681,7 +692,7 @@ public class AiBattleTests
         parts[1] = (parts[1][0] == '0' ? '1' : '0') + parts[1][1..];
         var tampered = string.Join(".", parts);
 
-        await Assert.ThrowsAsync<ValidException>(() => service.FinishAsync(new AiFinishRequest
+        await Assert.ThrowsAsync<ValidException>(() => service.FinishAsync(1, new AiFinishRequest
         {
             BattleId = bundle.BattleId,
             Manifest = tampered,
@@ -712,5 +723,131 @@ public class AiBattleTests
         Assert.Equal(10, bundle.QuestionCount);
         Assert.Equal(15, bundle.TimePerQuestion);
         Assert.Equal("Adaptive", bundle.Difficulty);
+    }
+
+    // ── Fallback khi AI bật nhưng thiếu ApiKey (đúng kịch bản server hiện tại) ──
+
+    [Fact]
+    public async Task Analyze_Enabled_ButMissingApiKey_FallsBack()
+    {
+        var (service, _) = CreateService(aiEnabled: true, withApiKey: false);
+
+        var result = await service.AnalyzeAsync(1, new AiAnalyzeRequest
+        {
+            Source = AiMaterialSource.Custom,
+            CustomText = CustomTextContent
+        });
+
+        Assert.Equal("limited", result.Quality);
+        Assert.NotEmpty(result.Messages);
+        Assert.Equal("Adaptive", result.Difficulty);
+    }
+
+    [Fact]
+    public async Task Challenge_Enabled_ButMissingApiKey_FallsBack()
+    {
+        var (service, _) = CreateService(aiEnabled: true, withApiKey: false);
+
+        var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
+
+        Assert.Equal(5, bundle.QuestionCount);
+        Assert.All(bundle.Questions, q => Assert.NotEmpty(q.QuestionText));
+        Assert.NotEmpty(bundle.Manifest);
+    }
+
+    // ── Ngôn ngữ của deterministic fallback theo ngôn ngữ material ──
+
+    private const string VietnameseMaterial = """
+        REST API là một kiến trúc xây dựng API.
+        REST sử dụng phương thức HTTP như GET, POST, PUT và DELETE.
+        Mỗi tài nguyên API được xác định bằng một URI duy nhất.
+        Endpoint là địa chỉ của tài nguyên mà API cung cấp.
+        Trạng thái HTTP 200 nghĩa là yêu cầu thành công.
+        Nội dung JSON là định dạng thường được dùng để trao đổi dữ liệu.
+        """;
+
+    [Fact]
+    public async Task Fallback_VietnameseMaterial_UsesVietnameseStems()
+    {
+        var (service, _) = CreateService(aiEnabled: false);
+
+        var analysis = await service.AnalyzeAsync(1, new AiAnalyzeRequest
+        {
+            Source = AiMaterialSource.Custom,
+            CustomText = VietnameseMaterial
+        });
+        Assert.Contains(analysis.Messages, m => m.Contains("thử thách cơ bản"));
+
+        var bundle = await service.GenerateChallengeAsync(1, new AiChallengeRequest
+        {
+            Source = AiMaterialSource.Custom,
+            CustomText = VietnameseMaterial,
+            Settings = new AiBattleSettingsDto { QuestionCount = 5 }
+        });
+
+        Assert.Equal(5, bundle.QuestionCount);
+        // Stem tiếng Việt và được đa dạng hoá (không lặp cùng một pattern cho mọi câu).
+        Assert.DoesNotContain(bundle.Questions, q => q.QuestionText.Contains("Based on your material", StringComparison.OrdinalIgnoreCase));
+        Assert.True(bundle.Questions.Select(q => q.QuestionText).Distinct().Count() >= 3);
+        Assert.Contains(bundle.Questions, q => q.QuestionText.Contains("Dựa vào tài liệu"));
+        Assert.All(bundle.Questions, q => Assert.Equal("MultipleChoice", q.QuestionType));
+        // Mỗi MCQ có đúng 4 options với đúng 1 đáp án đúng.
+        var graded = DecodeManifestQuestions(bundle.Manifest);
+        Assert.All(graded, q => Assert.Equal(4, q.Options.Count));
+        Assert.All(graded, q => Assert.Single(q.Options.Where(o => o.IsCorrect)));
+    }
+
+    [Fact]
+    public async Task Fallback_EnglishMaterial_KeepsEnglishStems()
+    {
+        var (service, _) = CreateService(aiEnabled: false);
+
+        var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
+
+        Assert.Equal(5, bundle.QuestionCount);
+        Assert.True(bundle.Questions.Select(q => q.QuestionText).Distinct().Count() >= 3);
+        Assert.Contains(bundle.Questions, q => q.QuestionText.Contains("Based on your material", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Fallback_MultipleChoice_QuestionsHaveExactlyFourGroundedOptions()
+    {
+        var (service, _) = CreateService(aiEnabled: false);
+
+        var bundle = await service.GenerateChallengeAsync(1, ChallengeRequest(count: 5));
+
+        Assert.Equal(5, bundle.QuestionCount);
+        Assert.All(bundle.Questions, q => Assert.Equal("MultipleChoice", q.QuestionType));
+        var graded = DecodeManifestQuestions(bundle.Manifest);
+        Assert.All(graded, q =>
+        {
+            // Không còn MCQ thiếu đáp án: mỗi câu đúng 4 options, đúng 1 đáp án đúng.
+            Assert.Equal(4, q.Options.Count);
+            Assert.Single(q.Options.Where(o => o.IsCorrect));
+            Assert.Equal(3, q.Options.Count(o => !o.IsCorrect));
+            Assert.Equal(q.Options.Count, q.Options.Select(o => o.Text).Distinct().Count());
+        });
+        // Distractor phải là phủ định grounded từ material (chứa "not"), không phải mới bịa.
+        Assert.All(graded, q => Assert.All(q.Options.Where(o => !o.IsCorrect), o => Assert.Contains(" not ", o.Text)));
+    }
+
+    [Fact]
+    public void ChallengePrompt_WhenBothTypesAllowed_AsksForMixAndAnswerVariety()
+    {
+        var (_, user) = AiPromptProvider.BuildChallengePrompts(
+            CustomTextContent,
+            new AiBattleSettingsDto
+            {
+                QuestionCount = 10,
+                QuestionTypes = new List<string> { "MultipleChoice", "TrueFalse" }
+            });
+
+        Assert.Contains("mix the question types", user, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("both correct-True and correct-False", user, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("not always place the correct option at the same key", user, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("EXACTLY 4 options", user, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Vary the question stems", user, StringComparison.OrdinalIgnoreCase);
+        // Schema example MCQ phải có đúng 4 options.
+        Assert.Contains("\"key\": \"D\"", user, StringComparison.OrdinalIgnoreCase);
     }
 }

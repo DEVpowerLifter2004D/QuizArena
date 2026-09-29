@@ -13,7 +13,7 @@ namespace QuizArena.Services
         /// <summary>Chấm một câu trả lời (xác định, không gọi LLM). Client gửi lịch sử + câu hiện tại.</summary>
         Task<AiAnswerResultDto> GradeAnswerAsync(AiAnswerRequest request);
 
-        /// <summary>Kết thúc trận: chấm lại toàn bộ, tính điểm AI, XP, insights, review.</summary>
-        Task<AiBattleResultDto> FinishAsync(AiFinishRequest request);
+        /// <summary>Kết thúc trận: chấm lại toàn bộ, tính điểm AI, XP, insights, review. Persists AiBattle history (analytics-only).</summary>
+        Task<AiBattleResultDto> FinishAsync(int userId, AiFinishRequest request);
     }
 }

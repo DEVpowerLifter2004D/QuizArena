@@ -50,9 +50,10 @@ namespace QuizArena.Models
         [MaxLength(30)]
         public string QuestionType { get; set; } = "MultipleChoice";
 
-        // false = user tao, cho admin duyet
-        // true  = da duyet / admin tu tao
-        public bool IsApproved { get; set; } = true;
+        // Phase 1 governance: new questions are DRAFT by default.
+        // false = draft / awaiting admin review (server-controlled, never from client)
+        // true  = approved via the admin approval endpoint only.
+        public bool IsApproved { get; set; } = false;
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

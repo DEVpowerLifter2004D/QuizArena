@@ -14,8 +14,12 @@ namespace QuizArena.Interfaces
         Task<bool> CategoryExistsAsync(int categoryId);
 
         Task<CursorResult<Question>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit);
+        // Phase 1 governance overload (see IQuizSetService note on Moq expression trees).
+        Task<CursorResult<Question>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit, bool approvedOnly);
         Task<List<Question>> GetRandomQuestionsByCreatorAsync(int creatorId, int? categoryId, int count);
         Task<List<Question>> GetRandomQuestionsAsync(int? categoryId, int? difficulty, int count);
         Task<List<Question>> GetQuestionsByQuizSetIdAsync(int quizSetId);
+        // Phase 1 governance: application-level duplicate detection (same QuizSet scope).
+        Task<bool> ExistsNormalizedDuplicateAsync(int? quizSetId, string normalizedText, int? excludeQuestionId = null);
     }
 }

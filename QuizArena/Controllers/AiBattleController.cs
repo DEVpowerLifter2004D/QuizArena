@@ -55,14 +55,14 @@ namespace QuizArena.Controllers
             });
         }
 
-        // Kết thúc trận: chấm lại toàn bộ, tính điểm AI, XP, insights, review.
+        // Kết thúc trận: chấm lại toàn bộ, tính điểm AI, XP, insights, review (+ persist lịch sử AI Battle).
         [HttpPost("finish")]
         public async Task<ActionResult<AiBattleResultDto>> Finish([FromBody] AiFinishRequest request)
         {
             var userId = GetCurrentUserId();
             return await HandleActionWithErrorLoggingAsync<AiBattleResultDto>(async () =>
             {
-                var result = await _aiBattleService.FinishAsync(request);
+                var result = await _aiBattleService.FinishAsync(userId, request);
                 return Ok(result);
             });
         }

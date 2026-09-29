@@ -23,6 +23,8 @@ export interface AiChallengeRequest {
   quizSetId?: number | null;
   customText?: string | null;
   settings?: AiBattleSettings;
+  topic?: string | null;
+  focusAreas?: string[] | null;
 }
 
 export interface AiAnswerRecord {
@@ -42,6 +44,8 @@ export interface AiFinishRequest {
   battleId: string;
   manifest: string;
   answers: AiAnswerRecord[];
+  /** ISO timestamp of battle start (for DurationSeconds). Optional; server falls back to SUM(TimeSpent). */
+  startedAt?: string | null;
 }
 
 export interface AiMaterialAnalysis {
@@ -79,6 +83,7 @@ export interface AiBattleBundle {
   questionCount: number;
   timePerQuestion: number;
   difficulty: string;
+  generationMode?: string;
   sources: string[];
   questions: AiBattleQuestion[];
   manifest: string;
@@ -94,6 +99,7 @@ export interface AiAnswerResult {
   streakBonus: number;
   streak: number;
   totalScore: number;
+  aiScore?: number;
   reaction: string;
   aiStatus: string;
 }

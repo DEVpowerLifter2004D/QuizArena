@@ -43,4 +43,15 @@ namespace QuizArena.Exceptions
         }
     }
 
+    /// <summary>
+    /// Phase 1 governance: duplicate resource detected (e.g. duplicate question
+    /// text inside the same QuizSet). Mapped to HTTP 409 Conflict.
+    /// </summary>
+    public class ConflictException : QuizArenaException
+    {
+        public ConflictException(string message) : base(message)
+        {
+        }
+    }
+
 }
