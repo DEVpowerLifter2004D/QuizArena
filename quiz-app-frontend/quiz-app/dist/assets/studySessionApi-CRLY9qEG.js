@@ -1,0 +1,1 @@
+import{b as i}from"./index-BFdSvvNU.js";const n={finishSession:async s=>{await i.post("/api/study-sessions/finish",s)}};function r(s){t(s).catch(o=>{})}function t(s){return n.finishSession(s)}function a(){return crypto.randomUUID()}export{a as n,t as p,r as t};

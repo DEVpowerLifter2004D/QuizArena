@@ -21,5 +21,8 @@ namespace QuizArena.Interfaces
         Task<List<Question>> GetQuestionsByQuizSetIdAsync(int quizSetId);
         // Phase 1 governance: application-level duplicate detection (same QuizSet scope).
         Task<bool> ExistsNormalizedDuplicateAsync(int? quizSetId, string normalizedText, int? excludeQuestionId = null);
+        // Phase 2C: mappings feeding recommendation. Only authoritative sources
+        // (MANUAL/RULE) and approved questions; optional QuizSet scope.
+        Task<List<QuestionConcept>> GetMappingsForConceptsAsync(List<int> conceptIds, int? quizSetId = null);
     }
 }

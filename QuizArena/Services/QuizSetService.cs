@@ -127,5 +127,11 @@ namespace QuizArena.Services
             if (quizSet == null) throw new NotFoundException(id.ToString(), "QuizSet");
             return _mapper.Map<QuizSetDto>(quizSet);
         }
+
+        // Phase 2F: lightweight existence check (no Includes) for QuizSet-scoped reads.
+        public async Task<bool> QuizSetExistsAsync(int id)
+        {
+            return await _quizSetRepository.QuizSetExistsAsync(id);
+        }
     }
 }

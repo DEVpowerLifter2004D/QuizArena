@@ -102,6 +102,12 @@ namespace QuizArena.Repositories
                 .FirstOrDefaultAsync(q => q.Id == id);
         }
 
+        // Phase 2F: existence check without Includes for QuizSet-scoped reads.
+        public async Task<bool> QuizSetExistsAsync(int id)
+        {
+            return await _context.QuizSets.AnyAsync(q => q.Id == id);
+        }
+
         public async Task<QuizSet?> GetQuizSetDetailAsync(int id)
         {
             return await _context.QuizSets

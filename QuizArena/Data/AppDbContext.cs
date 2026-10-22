@@ -42,6 +42,9 @@ namespace QuizArena.Data
         public DbSet<QuestionConcept> QuestionConcepts { get; set; } = null!;
         public DbSet<UserConceptMastery> UserConceptMasteries { get; set; } = null!;
 
+        // Phase 2D: append-only recommendation exposure log.
+        public DbSet<RecommendationImpression> RecommendationImpressions { get; set; } = null!;
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -424,6 +427,22 @@ namespace QuizArena.Data
                 .HasOne(m => m.Concept)
                 .WithMany()
                 .HasForeignKey(m => m.ConceptId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ── Phase 2D: recommendation impression (append-only exposure log) ──
+
+            // Only the recency-ordered read path matters; JSON payloads need no relational index.
+            modelBuilder.Entity<RecommendationImpression>()
+                .HasIndex(i => new { i.UserId, i.CreatedAt });
+            modelBuilder.Entity<RecommendationImpression>()
+                .HasIndex(i => i.CreatedAt);
+
+            // Exposure history must survive; never cascade-delete impressions.
+            // No update/delete code paths exist for this entity by design.
+            modelBuilder.Entity<RecommendationImpression>()
+                .HasOne(i => i.User)
+                .WithMany()
+                .HasForeignKey(i => i.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }

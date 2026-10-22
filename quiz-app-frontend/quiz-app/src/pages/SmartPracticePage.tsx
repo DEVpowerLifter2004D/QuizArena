@@ -13,6 +13,15 @@ export default function SmartPracticePage() {
   const { quizSetId } = useParams();
   const location = useLocation();
   const passedQuestions = (location.state as { wrongQuestions?: QuestionDto[] } | null)?.wrongQuestions;
+  // Phase 2C: recommendations preload through the same mechanism (AnalyticsPage
+  // navigates here with recommendedQuestions grouped to this quiz set).
+  const recommendedQuestions = (location.state as { recommendedQuestions?: QuestionDto[] } | null)?.recommendedQuestions;
+  const initialQuestions =
+    passedQuestions && passedQuestions.length > 0
+      ? passedQuestions
+      : recommendedQuestions && recommendedQuestions.length > 0
+        ? recommendedQuestions
+        : null;
 
   const [allQuestions, setAllQuestions] = useState<QuestionDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,10 +69,10 @@ export default function SmartPracticePage() {
 
     const init = async () => {
       try {
-        if (passedQuestions && passedQuestions.length > 0) {
+        if (initialQuestions && initialQuestions.length > 0) {
           if (active) {
-            setQueue([...passedQuestions]);
-            setTotalWrong(passedQuestions.length);
+            setQueue([...initialQuestions]);
+            setTotalWrong(initialQuestions.length);
             startedAtRef.current = new Date().toISOString();
           }
         } else {
@@ -82,7 +91,7 @@ export default function SmartPracticePage() {
     };
     init();
     return () => { active = false; };
-  }, [quizSetId, passedQuestions]);
+  }, [quizSetId, initialQuestions]);
 
   const toggleOption = useCallback((key: string) => {
     if (verdict) return;

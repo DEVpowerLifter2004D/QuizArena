@@ -131,6 +131,28 @@ namespace QuizArena.Repositories
                 .ToListAsync();
 
         /// <summary>
+        /// Phase 2C: QuestionConcept rows (with Question+Options+Concept) restricted to
+        /// authoritative sources and approved questions, optionally scoped to one QuizSet.
+        /// AI/IMPORTED suggestions and drafts never enter recommendation candidates.
+        /// Phase 2F: read-only (AsNoTracking) and without the Concept include —
+        /// concept names come from mastery DTOs, so the extra JOIN is unnecessary.
+        /// </summary>
+        public async Task<List<QuestionConcept>> GetMappingsForConceptsAsync(List<int> conceptIds, int? quizSetId = null)
+        {
+            if (conceptIds.Count == 0) return new List<QuestionConcept>();
+            var query = _context.QuestionConcepts
+                .AsNoTracking()
+                .Include(m => m.Question).ThenInclude(q => q.Options)
+                .Where(m => conceptIds.Contains(m.ConceptId)
+                    && (m.Source == ConceptMappingSources.Manual || m.Source == ConceptMappingSources.Rule)
+                    && m.Question.IsApproved)
+                .AsQueryable();
+            if (quizSetId.HasValue)
+                query = query.Where(m => m.Question.QuizSetId == quizSetId.Value);
+            return await query.ToListAsync();
+        }
+
+        /// <summary>
         /// Phase 1 governance: duplicate detection scoped to the same QuizSet
         /// (questions without a QuizSet form their own shared pool scope).
         /// Comparison is done in memory on normalized text because normalization

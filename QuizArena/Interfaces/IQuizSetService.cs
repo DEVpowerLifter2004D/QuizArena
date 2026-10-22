@@ -18,5 +18,7 @@ namespace QuizArena.Interfaces
         Task<QuizSetDto> UpdateQuizSetAsync(int id, UpdateQuizSetDto dto, int userId);
         Task DeleteQuizSetAsync(int id, int userId);
         Task<QuizSetDto> GetQuizSetByIdAsync(int id);
+        // Phase 2F: lightweight existence check (no Includes) for QuizSet-scoped reads.
+        Task<bool> QuizSetExistsAsync(int id);
     }
 }

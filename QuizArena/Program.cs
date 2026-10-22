@@ -196,6 +196,8 @@ namespace QuizArena
                 builder.Services.AddScoped<ITaxonomyRepository, TaxonomyRepository>();
                 builder.Services.AddScoped<ITaxonomyService, TaxonomyService>();
                 builder.Services.AddScoped<IUserConceptMasteryService, UserConceptMasteryService>();
+                // Phase 2C: stateless deterministic recommendation (reads only).
+                builder.Services.AddScoped<IRecommendationService, RecommendationService>();
                 // CORS Configuration
                 builder.Services.AddCors(options =>
                 {

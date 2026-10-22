@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
 import styles from './AnalyticsPage.module.css';
 import { fetchAnalytics } from './analyticsData';
+import { fetchRecommendedQuestions } from '../api/recommendationApi';
+import type { QuestionDto } from '../api/quizSetApi';
 import type {
   AnalyticsData,
   AnalyticsRange,
@@ -477,6 +479,41 @@ export default function AnalyticsPage() {
 
   const handlePractice = useCallback(() => navigate('/quiz-sets'), [navigate]);
 
+  // Phase 2C: practice weak concepts through SmartPractice. Fetches the user's
+  // deterministic recommendations, groups them by quiz set (the finish API
+  // requires questions to belong to the session's set), and opens the largest
+  // group. Falls back to the previous behavior when empty or on error.
+  const [recLoading, setRecLoading] = useState(false);
+  const handleRecommendedPractice = useCallback(async () => {
+    if (recLoading) return;
+    setRecLoading(true);
+    try {
+      const items = await fetchRecommendedQuestions(10);
+      const withSet = items.filter((i) => i.question.quizSetId);
+      if (withSet.length === 0) {
+        navigate('/quiz-sets');
+        return;
+      }
+      const groups = new Map<number, QuestionDto[]>();
+      for (const item of withSet) {
+        const setId = item.question.quizSetId as number;
+        const list = groups.get(setId) ?? [];
+        list.push(item.question);
+        groups.set(setId, list);
+      }
+      const [topSetId, topQuestions] = [...groups.entries()].sort(
+        (a, b) => b[1].length - a[1].length || a[0] - b[0],
+      )[0];
+      navigate(`/smart-practice/${topSetId}`, {
+        state: { recommendedQuestions: topQuestions },
+      });
+    } catch {
+      navigate('/quiz-sets');
+    } finally {
+      setRecLoading(false);
+    }
+  }, [navigate, recLoading]);
+
   const isEmpty = data && data.overview.questionsAnswered === 0;
 
   return (
@@ -684,7 +721,7 @@ export default function AnalyticsPage() {
                   <span className={styles.focusSub}>
                     This is the highest-impact area to study next.
                   </span>
-                  <button className={styles.focusBtn} onClick={handlePractice}>
+                  <button className={styles.focusBtn} onClick={handleRecommendedPractice} disabled={recLoading}>
                     Practice Now
                     <span className="material-symbols-outlined" style={{ fontSize: 15 }}>arrow_forward</span>
                   </button>
