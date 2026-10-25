@@ -105,18 +105,24 @@ namespace QuizArena.Services
             if (existingAnswer)
                 throw new ValidException("Ban da tra loi cau hoi nay roi.");
 
-            // Model moi: so sanh qua Options.IsCorrect thay vi CorrectAnswer string
-            var chosenKey = answerDto.ChosenAnswer.Trim().ToUpper();
-            var isCorrect = question.Options.Any(o => o.Key == chosenKey && o.IsCorrect);
+            // Model mới: so sanh qua Options.IsCorrect thay vi CorrectAnswer string
+            // Ho tr multiple keys (MultipleCorrect): gui cac key cach boi dau phay
+            var chosenKeys = answerDto.ChosenAnswer
+                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(k => k.Trim().ToUpper())
+                .ToList();
+            var isCorrect = chosenKeys.Count > 0
+                && chosenKeys.All(k => question.Options.Any(o => o.Key == k && o.IsCorrect))
+                && chosenKeys.Count == question.Options.Count(o => o.IsCorrect);
 
             var answer = new PlayerAnswer
             {
                 RoomId = roomId,
                 UserId = userId,
                 QuestionId = answerDto.QuestionId,
-                ChosenOptionKey = chosenKey,    // doi tu ChosenAnswer
+                ChosenOptionKey = chosenKeys.FirstOrDefault() ?? string.Empty,
                 IsCorrect = isCorrect,
-                AnsweredAt = DateTime.UtcNow,   // doi tu AnswerTime
+                AnsweredAt = DateTime.UtcNow,
                 TimeSpent = answerDto.TimeSpent
             };
             await _playerAnswerRepository.CreateAnswerAsync(answer);

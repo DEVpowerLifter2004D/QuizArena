@@ -1,0 +1,1 @@
+import{b as a}from"./index-C5eVCTLu.js";const s={getPublicQuizSets:async()=>{const{data:t}=await a.get("/api/QuizSets/public");return t},getOpenRooms:async()=>{const{data:t}=await a.get("/Rooms/open");return t},getCategories:async()=>{const{data:t}=await a.get("/api/Questions/categories");return t}};export{s as h};

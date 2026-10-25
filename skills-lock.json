@@ -1,6 +1,17 @@
 {
   "version": 1,
   "skills": {
+    "anti-ai-slop-ui": {
+      "source": "registry:rwcod/anti-ai-slop-ui",
+      "commit_sha": "bf1d5937f0c35ed47751f2c8ff4ac629db2c619e",
+      "digest": "sha256:dab4bc858e27fe1956130d4ebac070c75a01ce647165fb8fa48cf1eb36cb8cb1",
+      "agents": [
+        "opencode"
+      ],
+      "mode": {
+        "opencode": "junction"
+      }
+    },
     "design-taste-frontend": {
       "source": "Leonxlnx/taste-skill",
       "sourceType": "github",

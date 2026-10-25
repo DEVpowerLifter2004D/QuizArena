@@ -6,6 +6,7 @@ import { roomApi, type RoomDto } from '../../../api/roomApi';
 import styles from './WaitingRoom.module.css';
 import { useGameHub, type ChatMessage } from '../hooks/useGameHub';
 import GameplayRoom from './GameplayRoom';
+import AppLayout from '../../../components/layout/AppLayout';
 
 type RoomPlayer = RoomDto['players'][number];
 
@@ -263,7 +264,8 @@ export default function WaitingRoom() {
   }
 
   return (
-    <div className={styles.root}>
+    <AppLayout>
+      <div className={styles.root}>
       <header className={styles.header}>
         <button
           type="button"
@@ -471,5 +473,6 @@ export default function WaitingRoom() {
         </section>
       </div>
     </div>
+    </AppLayout>
   );
 }

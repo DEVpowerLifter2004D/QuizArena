@@ -49,6 +49,7 @@ const HUB_URL = `${import.meta.env.VITE_API_BASE_URL || 'https://localhost:7219'
 export function useGameHub(roomCode: string | undefined, options: UseGameHubOptions = {}) {
   const connectionRef = useRef<signalR.HubConnection | null>(null);
   const optionsRef = useRef(options);
+  const startPromiseRef = useRef<Promise<void> | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isConnected, setIsConnected] = useState(false);
 
@@ -58,6 +59,8 @@ export function useGameHub(roomCode: string | undefined, options: UseGameHubOpti
 
   useEffect(() => {
     if (!roomCode) return;
+
+    let mounted = true;
 
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(HUB_URL, {
@@ -132,6 +135,7 @@ export function useGameHub(roomCode: string | undefined, options: UseGameHubOpti
     });
 
     connection.onreconnected(async () => {
+      if (!mounted) return;
       setIsConnected(true);
       try {
         await connection.invoke('JoinRoom', roomCode);
@@ -141,25 +145,47 @@ export function useGameHub(roomCode: string | undefined, options: UseGameHubOpti
     });
 
     connection.onreconnecting(() => {
+      if (!mounted) return;
       setIsConnected(false);
     });
 
     connection.onclose(() => {
+      if (!mounted) return;
       setIsConnected(false);
     });
 
-    connection.start()
-      .then(async () => {
+    const startConnection = async () => {
+      try {
+        await connection.start();
+        if (!mounted) {
+          await connection.stop();
+          return;
+        }
         setIsConnected(true);
         await connection.invoke('JoinRoom', roomCode);
-      })
-      .catch(err => console.error('SignalR connect error:', err));
+      } catch (err) {
+        if (mounted) {
+          console.error('SignalR connect error:', err);
+        }
+      }
+    };
 
+    startPromiseRef.current = startConnection();
     connectionRef.current = connection;
 
     return () => {
-      void connection.stop();
-      connectionRef.current = null;
+      mounted = false;
+      const stopConnection = async () => {
+        if (startPromiseRef.current) {
+          await startPromiseRef.current;
+          startPromiseRef.current = null;
+        }
+        if (connectionRef.current) {
+          await connectionRef.current.stop();
+          connectionRef.current = null;
+        }
+      };
+      void stopConnection();
     };
   }, [roomCode]);
 
