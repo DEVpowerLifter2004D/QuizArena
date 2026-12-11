@@ -3,10 +3,15 @@
     public class PlayerAnswerDto
     {
         public int QuestionId { get; set; }
+
+        /// <summary>Canonical answer form (server ignores all client timing fields).</summary>
+        public List<string> ChosenOptionKeys { get; set; } = new();
+
+        /// <summary>Legacy CSV fallback accepted for compatibility.</summary>
         public string ChosenAnswer { get; set; } = string.Empty;
 
-        // ✅ THÊM 2 PROPERTY NÀY
-        public int SecondsLeft { get; set; }   // ← Thời gian còn lại khi trả lời
-        public int TimeSpent { get; set; }     // ← THÊM - Tổng thời gian đã dùng
+        // Deprecated: accepted but never used for scoring.
+        public int SecondsLeft { get; set; }
+        public int TimeSpent { get; set; }
     }
 }

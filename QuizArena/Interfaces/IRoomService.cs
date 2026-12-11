@@ -3,7 +3,7 @@
 public interface IRoomService
 {
     Task<List<PlayerAnswerReviewDto>> GetMyAnswersAsync(int roomId, int userId);
-    Task<List<GameResultDto>> GetResultsAsync(int roomId);
+    Task<List<GameResultDto>> GetResultsAsync(int roomId, int userId);
     Task FinishGameAsync(int roomId, int hostId);
     Task<RoomDto> CreateRoomAsync(CreateRoomRequestDto dto, int hostId);
     Task<RoomDto> JoinRoomAsync(string roomCode, int playerId);
@@ -11,7 +11,7 @@ public interface IRoomService
     Task<RoomDto> StartGameAsync(int roomId, int hostId);
     Task<RoomDto> GetRoomAsync(int roomId);
     Task<RoomDto> GetRoomByCodeAsync(string roomCode);  // <-- THÊM DÒNG NÀY
-    Task<List<QuestionForGameDto>> GetQuestionsForRoomAsync(int roomId);
+    Task<List<QuestionForGameDto>> GetQuestionsForRoomAsync(int roomId, int userId);
     Task<List<RoomDto>> GetOpenRoomsAsync();
     Task SubmitAnswerAsync(int roomId, int userId, PlayerAnswerDto answerDto);
 
@@ -19,6 +19,8 @@ public interface IRoomService
     Task<RoomDto> UpdateRoomSettingsAsync(int roomId, int userId, UpdateRoomSettingsDto dto);
 
     Task KickPlayerAsync(int roomId, int hostId, int playerId);
+    Task<RoomDto> TransferHostAsync(int roomId, int currentHostId, int newHostId);
+    Task<RoomDto> PromoteNextHostAsync(int roomId, int expectedHostId);
     Task<RoomDto> ToggleReadyAsync(int roomId, int userId, bool isReady);
 
 

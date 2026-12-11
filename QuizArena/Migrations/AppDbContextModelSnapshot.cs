@@ -401,6 +401,11 @@ namespace QuizArena.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AnswerStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTime>("AnsweredAt")
                         .HasColumnType("datetime2");
 
@@ -409,10 +414,26 @@ namespace QuizArena.Migrations
                         .HasMaxLength(5)
                         .HasColumnType("nvarchar(5)");
 
+                    b.Property<string>("ChosenOptionKeys")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<bool>("IsCorrect")
                         .HasColumnType("bit");
 
+                    b.Property<Guid?>("MatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("PointsAwarded")
+                        .HasColumnType("int");
+
                     b.Property<int>("QuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("QuestionIndex")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ResponseTimeMs")
                         .HasColumnType("int");
 
                     b.Property<int>("RoomId")
@@ -428,9 +449,16 @@ namespace QuizArena.Migrations
 
                     b.HasIndex("QuestionId");
 
-                    b.HasIndex("RoomId");
-
                     b.HasIndex("UserId");
+
+                    b.HasIndex("MatchId", "UserId");
+
+                    b.HasIndex("RoomId", "QuestionId");
+
+                    b.HasIndex("MatchId", "UserId", "QuestionId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PlayerAnswer_Match_User_Question")
+                        .HasFilter("[MatchId] IS NOT NULL");
 
                     b.ToTable("PlayerAnswers");
                 });
@@ -795,6 +823,9 @@ namespace QuizArena.Migrations
                     b.Property<DateTime>("FinishedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("MatchId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("RoomId")
                         .HasColumnType("int");
 
@@ -809,6 +840,11 @@ namespace QuizArena.Migrations
                     b.HasIndex("RoomId");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("MatchId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Result_Match_User")
+                        .HasFilter("[MatchId] IS NOT NULL");
 
                     b.ToTable("Results");
                 });
@@ -888,6 +924,57 @@ namespace QuizArena.Migrations
                     b.ToTable("Rooms");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.RoomMatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AbortReason")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("AbortedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("QuestionCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QuizSetId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RoomId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("TimePerQuestion")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoomId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_RoomMatch_ActivePerRoom")
+                        .HasFilter("[Status] = 'Active'");
+
+                    b.HasIndex("RoomId", "Status");
+
+                    b.ToTable("RoomMatches");
+                });
+
             modelBuilder.Entity("QuizArena.Models.RoomPlayer", b =>
                 {
                     b.Property<int>("Id")
@@ -895,6 +982,32 @@ namespace QuizArena.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ConnectionStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("DisconnectedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DoublePointsActivatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DoublePointsTargetQuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("DoublePointsUsed")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("FiftyFiftyEliminatedKeys")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("FiftyFiftyQuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("FiftyFiftyUsed")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("IsReady")
                         .HasColumnType("bit");
@@ -913,11 +1026,67 @@ namespace QuizArena.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RoomId");
-
                     b.HasIndex("UserId");
 
+                    b.HasIndex("RoomId", "UserId")
+                        .IsUnique();
+
                     b.ToTable("RoomPlayers");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.RoomQuestion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Difficulty")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ExplanationText")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("OptionsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QuestionIndex")
+                        .HasColumnType("int");
+
+                    b.Property<string>("QuestionText")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("QuestionType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("MatchId", "QuestionId")
+                        .IsUnique();
+
+                    b.HasIndex("MatchId", "QuestionIndex")
+                        .IsUnique();
+
+                    b.ToTable("RoomQuestions");
                 });
 
             modelBuilder.Entity("QuizArena.Models.StudyAnswer", b =>
@@ -1313,6 +1482,11 @@ namespace QuizArena.Migrations
 
             modelBuilder.Entity("QuizArena.Models.PlayerAnswer", b =>
                 {
+                    b.HasOne("QuizArena.Models.RoomMatch", "Match")
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("QuizArena.Models.Question", "Question")
                         .WithMany("PlayerAnswers")
                         .HasForeignKey("QuestionId")
@@ -1330,6 +1504,8 @@ namespace QuizArena.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.Navigation("Match");
 
                     b.Navigation("Question");
 
@@ -1496,6 +1672,11 @@ namespace QuizArena.Migrations
 
             modelBuilder.Entity("QuizArena.Models.Result", b =>
                 {
+                    b.HasOne("QuizArena.Models.RoomMatch", "Match")
+                        .WithMany("Results")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("QuizArena.Models.Room", "Room")
                         .WithMany("Results")
                         .HasForeignKey("RoomId")
@@ -1507,6 +1688,8 @@ namespace QuizArena.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.Navigation("Match");
 
                     b.Navigation("Room");
 
@@ -1536,6 +1719,17 @@ namespace QuizArena.Migrations
                     b.Navigation("QuizSet");
                 });
 
+            modelBuilder.Entity("QuizArena.Models.RoomMatch", b =>
+                {
+                    b.HasOne("QuizArena.Models.Room", "Room")
+                        .WithMany("Matches")
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Room");
+                });
+
             modelBuilder.Entity("QuizArena.Models.RoomPlayer", b =>
                 {
                     b.HasOne("QuizArena.Models.Room", "Room")
@@ -1553,6 +1747,25 @@ namespace QuizArena.Migrations
                     b.Navigation("Room");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.RoomQuestion", b =>
+                {
+                    b.HasOne("QuizArena.Models.RoomMatch", "Match")
+                        .WithMany("Questions")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Models.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Match");
+
+                    b.Navigation("Question");
                 });
 
             modelBuilder.Entity("QuizArena.Models.StudyAnswer", b =>
@@ -1702,9 +1915,18 @@ namespace QuizArena.Migrations
 
             modelBuilder.Entity("QuizArena.Models.Room", b =>
                 {
+                    b.Navigation("Matches");
+
                     b.Navigation("PlayerAnswers");
 
                     b.Navigation("Players");
+
+                    b.Navigation("Results");
+                });
+
+            modelBuilder.Entity("QuizArena.Models.RoomMatch", b =>
+                {
+                    b.Navigation("Questions");
 
                     b.Navigation("Results");
                 });

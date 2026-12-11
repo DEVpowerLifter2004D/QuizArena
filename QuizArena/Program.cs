@@ -114,10 +114,24 @@ namespace QuizArena
                     {
                         OnMessageReceived = context =>
                         {
-                            // Ưu tiên đọc token từ Cookie thay vì Header
-                            var token = context.Request.Cookies["QuizArena.AuthToken"];
+                            // Precedence: explicit Bearer header (frontend REST),
+                            // then auth cookie (browser), then SignalR query token.
+                            // The frontend keeps its JWT in localStorage and sends
+                            // Authorization: Bearer, which must win over a stale
+                            // cookie from a different account.
+                            var authorization = context.Request.Headers.Authorization.ToString();
+                            string? token = null;
+                            if (!string.IsNullOrEmpty(authorization)
+                                && authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                            {
+                                token = authorization["Bearer ".Length..].Trim();
+                            }
 
-                            // Nếu không có trong Cookie (ví dụ gọi từ Postman) thì mới check Header hoặc SignalR token
+                            if (string.IsNullOrEmpty(token))
+                            {
+                                token = context.Request.Cookies["QuizArena.AuthToken"];
+                            }
+
                             if (string.IsNullOrEmpty(token))
                             {
                                 token = context.Request.Query["access_token"];
@@ -157,6 +171,13 @@ namespace QuizArena
 
                 builder.Services.AddScoped<IRoomRepository, RoomRepository>();
                 builder.Services.AddScoped<IRoomService, RoomService>();
+
+                // Room gameplay: server-authoritative singleton state machine.
+                // Scoped repositories are resolved through IServiceScopeFactory.
+                builder.Services.AddSingleton(TimeProvider.System);
+                builder.Services.AddScoped<IRoomMatchRepository, RoomMatchRepository>();
+                builder.Services.AddSingleton<IRoomGameService, RoomGameService>();
+                builder.Services.AddHostedService<RoomMatchRecoveryService>();
                 builder.Services.AddScoped<IQuizSetRepository, QuizSetRepository>();
                 builder.Services.AddScoped<IQuizSetService, QuizSetService>();
                 builder.Services.AddSignalR();
@@ -204,7 +225,11 @@ namespace QuizArena
                     options.AddPolicy(name: "AllowViteFrontend",
                         policy =>
                         {
-                            policy.WithOrigins("http://localhost:5173", "https://localhost:5173")
+                            policy.WithOrigins(
+                                    "http://localhost:5173",
+                                    "https://localhost:5173",
+                                    "http://127.0.0.1:5173",
+                                    "https://127.0.0.1:5173")
                                    .AllowAnyHeader()
                                   .AllowAnyMethod()
                                   .AllowCredentials(); // Bắt buộc nếu dùng JWT Bearer token trong header

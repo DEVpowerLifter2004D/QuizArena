@@ -20,6 +20,10 @@ namespace QuizArena.Data
         public DbSet<Result> Results { get; set; } = null!;
         public DbSet<PasswordResetToken> PasswordResetTokens { get; set; } = null!;
 
+        // Room match lifecycle (gameplay persistence)
+        public DbSet<RoomMatch> RoomMatches { get; set; } = null!;
+        public DbSet<RoomQuestion> RoomQuestions { get; set; } = null!;
+
         // Quick Match
         public DbSet<QuickMatchMatch> QuickMatchMatches { get; set; } = null!;
         public DbSet<QuickMatchMatchQuestion> QuickMatchMatchQuestions { get; set; } = null!;
@@ -106,6 +110,76 @@ namespace QuizArena.Data
                 .WithMany(r => r.PlayerAnswers)
                 .HasForeignKey(pa => pa.RoomId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // 5b. Room match lifecycle
+            modelBuilder.Entity<RoomPlayer>()
+                .HasIndex(rp => new { rp.RoomId, rp.UserId })
+                .IsUnique();
+
+            modelBuilder.Entity<RoomMatch>()
+                .HasIndex(m => new { m.RoomId, m.Status });
+            // SQL Server filtered unique index; a room may have many historical
+            // matches but at most one Active match at a time.
+            modelBuilder.Entity<RoomMatch>()
+                .HasIndex(m => m.RoomId)
+                .IsUnique()
+                .HasFilter("[Status] = 'Active'")
+                .HasDatabaseName("UX_RoomMatch_ActivePerRoom");
+
+            modelBuilder.Entity<RoomMatch>()
+                .HasOne(m => m.Room)
+                .WithMany(r => r.Matches)
+                .HasForeignKey(m => m.RoomId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<RoomQuestion>()
+                .HasIndex(q => new { q.MatchId, q.QuestionIndex })
+                .IsUnique();
+            modelBuilder.Entity<RoomQuestion>()
+                .HasIndex(q => new { q.MatchId, q.QuestionId })
+                .IsUnique();
+
+            modelBuilder.Entity<RoomQuestion>()
+                .HasOne(q => q.Match)
+                .WithMany(m => m.Questions)
+                .HasForeignKey(q => q.MatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<RoomQuestion>()
+                .HasOne(q => q.Question)
+                .WithMany()
+                .HasForeignKey(q => q.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<PlayerAnswer>()
+                .HasIndex(pa => new { pa.RoomId, pa.QuestionId });
+            modelBuilder.Entity<PlayerAnswer>()
+                .HasIndex(pa => new { pa.MatchId, pa.UserId });
+            // Filtered unique answer: one answer/timeout row per player per
+            // match question. Legacy rows with NULL MatchId are ignored.
+            modelBuilder.Entity<PlayerAnswer>()
+                .HasIndex(pa => new { pa.MatchId, pa.UserId, pa.QuestionId })
+                .IsUnique()
+                .HasFilter("[MatchId] IS NOT NULL")
+                .HasDatabaseName("UX_PlayerAnswer_Match_User_Question");
+
+            modelBuilder.Entity<PlayerAnswer>()
+                .HasOne(pa => pa.Match)
+                .WithMany()
+                .HasForeignKey(pa => pa.MatchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Result>()
+                .HasIndex(r => new { r.MatchId, r.UserId })
+                .IsUnique()
+                .HasFilter("[MatchId] IS NOT NULL")
+                .HasDatabaseName("UX_Result_Match_User");
+
+            modelBuilder.Entity<Result>()
+                .HasOne(r => r.Match)
+                .WithMany(m => m.Results)
+                .HasForeignKey(r => r.MatchId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             // 6. Quan hệ Result
             modelBuilder.Entity<Result>()

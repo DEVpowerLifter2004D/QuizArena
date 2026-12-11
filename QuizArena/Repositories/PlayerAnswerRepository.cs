@@ -24,7 +24,16 @@ namespace QuizArena.Data
         public async Task<List<PlayerAnswer>> GetAnswersByRoomAndUserAsync(int roomId, int userId)
         {
             return await _context.PlayerAnswers
-                .Where(pa => pa.Id == roomId && pa.UserId == userId)
+                .Where(pa => pa.RoomId == roomId && pa.UserId == userId)
+                .ToListAsync();
+        }
+
+        public async Task<List<PlayerAnswer>> GetAnswersByRoomAndUserWithQuestionAsync(int roomId, int userId)
+        {
+            return await _context.PlayerAnswers
+                .Where(pa => pa.RoomId == roomId && pa.UserId == userId)
+                .Include(pa => pa.Question).ThenInclude(q => q.Options)
+                .OrderBy(pa => pa.AnsweredAt)
                 .ToListAsync();
         }
     }

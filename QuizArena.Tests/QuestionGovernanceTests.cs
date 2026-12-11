@@ -358,7 +358,7 @@ public class QuestionGovernanceTests
         await ctx.SaveChangesAsync();
         var mapper = CreateMapper();
         var service = new QuizSetService(
-            new QuizSetRepository(ctx), new QuestionRepository(ctx), mapper);
+            new QuizSetRepository(ctx), CreateQuestionService(ctx), mapper);
         return (service, 10);
     }
 
@@ -404,14 +404,17 @@ public class QuestionGovernanceTests
         draft.IsApproved = false;
         ctx.Questions.AddRange(approved, draft);
         ctx.Rooms.Add(new Room { Id = 20, Title = "R", RoomCode = "ABC123", HostId = 1, QuizSetId = 10 });
+        ctx.RoomPlayers.Add(new QuizArena.Models.RoomPlayer { RoomId = 20, UserId = 1, IsReady = true });
         await ctx.SaveChangesAsync();
 
         var hub = new Mock<IHubContext<GameHub>>();
         var service = new RoomService(
             new RoomRepository(ctx), new QuestionRepository(ctx),
-            new PlayerAnswerRepository(ctx), CreateMapper(), ctx, hub.Object);
+            new PlayerAnswerRepository(ctx), new RoomMatchRepository(ctx),
+            new QuizSetRepository(ctx),
+            new Mock<IRoomGameService>().Object, CreateMapper(), hub.Object);
 
-        var questions = await service.GetQuestionsForRoomAsync(20);
+        var questions = await service.GetQuestionsForRoomAsync(20, 1);
         Assert.Single(questions);
         Assert.Equal(100, questions[0].Id);
     }

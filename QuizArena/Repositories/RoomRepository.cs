@@ -17,18 +17,6 @@ namespace QuizArena.Interfaces
         }
 
 
-        public async Task CloseRoomAsync(int roomid)
-        {
-           var room = await _context.Rooms.FindAsync(roomid);
-            if (room == null) return;
-
-            room.Status = "Closed";
-            await _context.SaveChangesAsync();
-        }
-       
-
-
-
         public async Task<Room> CreateRoomAsync(Room room)
         {
             _context.Rooms.Add(room);
@@ -97,6 +85,22 @@ namespace QuizArena.Interfaces
         public async Task<RoomPlayer?> GetRoomPlayerAsync(int roomId, int userId)
         {
             return await _context.RoomPlayers.FirstOrDefaultAsync(p => p.RoomId == roomId && p.UserId == userId);
+        }
+
+        public async Task<bool> IsPlayerInRoomAsync(int roomId, int userId)
+        {
+            return await _context.RoomPlayers
+                .AnyAsync(p => p.RoomId == roomId && p.UserId == userId);
+        }
+
+        public async Task TogglePlayerReadyAsync(int roomId, int userId, bool isReady)
+        {
+            var player = await _context.RoomPlayers
+                .FirstOrDefaultAsync(p => p.RoomId == roomId && p.UserId == userId)
+                ?? throw new UnauthorizedException("Bạn không trong phòng này.");
+
+            player.IsReady = isReady;
+            await _context.SaveChangesAsync();
         }
         public async Task ValidateCategoryAsync(int categoryId)
         {

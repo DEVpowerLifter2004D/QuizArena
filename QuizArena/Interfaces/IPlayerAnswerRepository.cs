@@ -6,5 +6,6 @@ namespace QuizArena.Interfaces
     {
         Task CreateAnswerAsync(PlayerAnswer answer);
         Task<List<PlayerAnswer>> GetAnswersByRoomAndUserAsync(int roomId, int userId);
+        Task<List<PlayerAnswer>> GetAnswersByRoomAndUserWithQuestionAsync(int roomId, int userId);
     }
 }

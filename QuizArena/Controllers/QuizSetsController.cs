@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using QuizArena.DTOs;
 using QuizArena.Exceptions;
 using QuizArena.Interfaces;
-using QuizArena.Services;
 using System.Security.Claims;
 
 namespace QuizArena.Controllers
@@ -14,11 +13,9 @@ namespace QuizArena.Controllers
     public class QuizSetsController : ApiBaseController
     {
         private readonly IQuizSetService _quizSetService;
-        private readonly IQuestionService _questionService;
-        public QuizSetsController(IQuizSetService quizSetService, IQuestionService questionService)
+        public QuizSetsController(IQuizSetService quizSetService)
         {
             _quizSetService = quizSetService;
-            _questionService = questionService;
         }
 
         [AllowAnonymous]
@@ -119,16 +116,7 @@ namespace QuizArena.Controllers
         public async Task<ActionResult<QuestionDto>> AddQuestionToQuizSet(int id, [FromBody] QuestionDto questionDto)
         {
             var userId = GetCurrentUserId();
-
-            var quizSet = await _quizSetService.GetQuizSetByIdAsync(id);
-            if (quizSet.CreatorId != userId)
-                throw new UnauthorizedException("Bạn không phải chủ sở hữu bộ quiz này.");
-
-            questionDto.QuizSetId = id;
-            questionDto.CategoryId ??= quizSet.CategoryId;
-            questionDto.UserId = userId;
-
-            var createdQuestion = await _questionService.CreateQuestionAsync(questionDto);
+            var createdQuestion = await _quizSetService.AddQuestionToQuizSetAsync(id, questionDto, userId);
 
             return CreatedAtAction(nameof(GetQuizSet), new { id = id }, createdQuestion);
         }

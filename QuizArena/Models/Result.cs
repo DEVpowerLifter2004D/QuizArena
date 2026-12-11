@@ -22,6 +22,11 @@ namespace QuizArena.Models
         [JsonIgnore]
         public Room Room { get; set; } = null!;
 
+        /// <summary>Match this snapshot belongs to. Null for legacy results.</summary>
+        public Guid? MatchId { get; set; }
+        [JsonIgnore]
+        public RoomMatch? Match { get; set; }
+
         [Required]
         public int UserId { get; set; }
         [JsonIgnore]

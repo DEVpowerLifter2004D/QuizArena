@@ -67,5 +67,6 @@ namespace QuizArena.Models
         [JsonIgnore] public List<RoomPlayer> Players { get; set; } = new();
         [JsonIgnore] public List<PlayerAnswer> PlayerAnswers { get; set; } = new();
         [JsonIgnore] public List<Result> Results { get; set; } = new();
+        [JsonIgnore] public List<RoomMatch> Matches { get; set; } = new();
     }
 }

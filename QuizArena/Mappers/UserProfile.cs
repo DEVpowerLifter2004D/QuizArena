@@ -50,11 +50,15 @@ namespace QuizArena.Mappers
       .ForMember(dest => dest.User, opt => opt.MapFrom(src => new UserBasicDto
       {
           Id = src.User.Id,
-          Username = src.User.Username
+          Username = src.User.Username,
+          AvatarUrl = src.User.AvatarUrl
       }))
+      .ForMember(dest => dest.Username, opt => opt.MapFrom(src => src.User != null ? src.User.Username : string.Empty))
+      .ForMember(dest => dest.AvatarUrl, opt => opt.MapFrom(src => src.User != null ? src.User.AvatarUrl : null))
       .ForMember(dest => dest.Score, opt => opt.MapFrom(src => src.Score))
       .ForMember(dest => dest.IsReady, opt => opt.MapFrom(src => src.IsReady))
       .ForMember(dest => dest.JoinedAt, opt => opt.MapFrom(src => src.JoinedAt))
+      .ForMember(dest => dest.ConnectionStatus, opt => opt.MapFrom(src => src.ConnectionStatus ?? "Online"))
 
       // 🔥 TÍNH ĐÚNG SỐ CÂU ĐÚNG / TỔNG CÂU ĐÃ TRẢ LỜI
       .ForMember(dest => dest.CorrectAnswers, opt => opt.MapFrom(src =>

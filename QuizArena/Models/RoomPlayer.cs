@@ -4,8 +4,8 @@ using System.Text.Json.Serialization;
 namespace QuizArena.Models
 {
     /// <summary>
-    /// Người chơi đang có mặt trong phòng.
-    /// Lưu điểm realtime để hiển thị bảng xếp hạng trực tiếp trong trận.
+    /// A player's membership in a Room plus current-match power-up and
+    /// connection state. Power-up fields reset when a new match starts.
     /// </summary>
     public class RoomPlayer
     {
@@ -24,13 +24,26 @@ namespace QuizArena.Models
 
         public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
 
-        /// <summary>User đã bấm "Sẵn sàng" chưa. Host start khi tất cả IsReady = true.</summary>
+        /// <summary>User has clicked "Ready". Host starts when all players are ready.</summary>
         public bool IsReady { get; set; } = false;
 
-        /// <summary>
-        /// Điểm tích lũy realtime trong room này.
-        /// Được cập nhật mỗi khi PlayerAnswer được ghi nhận đúng.
-        /// </summary>
+        /// <summary>Running total for the current match.</summary>
         public int Score { get; set; } = 0;
+
+        // --- Power-ups (one charge per player per match) ---
+        public bool FiftyFiftyUsed { get; set; }
+        public int? FiftyFiftyQuestionId { get; set; }
+
+        [MaxLength(50)]
+        public string? FiftyFiftyEliminatedKeys { get; set; }
+
+        public bool DoublePointsUsed { get; set; }
+        public int? DoublePointsTargetQuestionId { get; set; }
+        public DateTime? DoublePointsActivatedAt { get; set; }
+
+        // --- Connection state ---
+        [MaxLength(20)]
+        public string? ConnectionStatus { get; set; } = "Online";
+        public DateTime? DisconnectedAt { get; set; }
     }
 }

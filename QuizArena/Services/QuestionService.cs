@@ -78,6 +78,17 @@ namespace QuizArena.Services
             return _mapper.Map<List<QuestionDto>>(questions);
         }
 
+        public async Task<CursorResult<QuestionDto>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit, bool approvedOnly)
+        {
+            var result = await _questionRepository.GetQuestionsByQuizSetCursorAsync(quizSetId, cursor, limit, approvedOnly);
+            return new CursorResult<QuestionDto>
+            {
+                Items = _mapper.Map<List<QuestionDto>>(result.Items),
+                NextCursor = result.NextCursor,
+                HasMore = result.HasMore,
+            };
+        }
+
         public async Task<QuestionDto> UpdateQuestionAsync(int questionId, QuestionDto questionDto, int userId)
         {
             NormalizeOptions(questionDto);

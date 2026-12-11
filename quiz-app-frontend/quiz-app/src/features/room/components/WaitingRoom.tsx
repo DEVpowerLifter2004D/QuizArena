@@ -6,12 +6,12 @@ import { roomApi, type RoomDto } from '../../../api/roomApi';
 import styles from './WaitingRoom.module.css';
 import { useGameHub, type ChatMessage } from '../hooks/useGameHub';
 import GameplayRoom from './GameplayRoom';
-import AppLayout from '../../../components/layout/AppLayout';
 
 type RoomPlayer = RoomDto['players'][number];
 
 function getApiErrorMessage(err: unknown, fallback: string) {
-  return (err as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
+  const data = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
+  return data?.error || data?.message || fallback;
 }
 
 export default function WaitingRoom() {
@@ -28,6 +28,8 @@ export default function WaitingRoom() {
   const [isLeaving, setIsLeaving] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [kickingPlayerId, setKickingPlayerId] = useState<number | null>(null);
+  const [transferTarget, setTransferTarget] = useState<RoomPlayer | null>(null);
+  const [isTransferring, setIsTransferring] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [justStartedGame, setJustStartedGame] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -60,9 +62,10 @@ export default function WaitingRoom() {
     }
   }, [roomCode, navigate, syncRoom]);
 
-  const lobbyHubRoomCode = !room || room.status === 'Waiting' ? roomCode : undefined;
-
-  const { messages, isConnected, sendMessage } = useGameHub(lobbyHubRoomCode, {
+  // Keep one SignalR connection for the whole room lifetime. The transition
+  // Waiting -> Playing must not tear it down, otherwise the server cannot
+  // deliver the first question or reconnect snapshots.
+  const hub = useGameHub(roomCode, {
     onPlayerJoined: () => {
       void loadRoom();
     },
@@ -80,8 +83,11 @@ export default function WaitingRoom() {
         void loadRoom();
       }
     },
+    onRoomReset: syncRoom,
     resolveAvatarUrl: userId => room?.players?.find(player => player.userId === userId)?.avatarUrl,
   });
+
+  const { messages, sendMessage, chatRateLimited } = hub;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -91,6 +97,22 @@ export default function WaitingRoom() {
     if (!roomCode) return;
     void loadRoom(true);
   }, [roomCode, loadRoom]);
+
+  // A non-member must never be able to open a room that has already left the
+  // lobby phase. The API also rejects snapshots, but fail fast in the UI so the
+  // user is returned to the Arena instead of a broken screen.
+  useEffect(() => {
+    if (!room || !user) return;
+    if (room.status === 'Waiting') return;
+
+    const isMember = room.players?.some(player => player.userId === user.id) ?? false;
+    if (isMember) return;
+
+    setError('You are not a member of this room.');
+    setIsLoading(false);
+    const redirect = window.setTimeout(() => navigate('/arena', { replace: true }), 2500);
+    return () => window.clearTimeout(redirect);
+  }, [room, user, navigate]);
 
   useEffect(() => {
     if (!showLeaveConfirm) return;
@@ -106,6 +128,9 @@ export default function WaitingRoom() {
   }, [showLeaveConfirm, isLeaving]);
 
   const isHost = room?.hostId === user?.id;
+  const hostName = room?.hostUsername
+    ?? room?.players?.find(player => player.userId === room.hostId)?.username
+    ?? 'the host';
   const allReady = room?.players?.every(p => p.isReady) ?? false;
   const playersReady = room?.players?.filter(p => p.isReady).length ?? 0;
   const totalPlayers = room?.players?.length ?? 0;
@@ -134,6 +159,16 @@ export default function WaitingRoom() {
       await sendMessage(text);
     } catch (err) {
       setActionError(getApiErrorMessage(err, 'Failed to send message'));
+    }
+  };
+
+  const handleQuickEmote = async (emote: string) => {
+    if (chatRateLimited) return;
+    try {
+      setActionError('');
+      await sendMessage(emote);
+    } catch (err) {
+      setActionError(getApiErrorMessage(err, 'Failed to send reaction'));
     }
   };
 
@@ -220,6 +255,22 @@ export default function WaitingRoom() {
     }
   };
 
+  const handleTransferHost = async () => {
+    if (!room || !isHost || !transferTarget || isTransferring) return;
+
+    try {
+      setActionError('');
+      setIsTransferring(true);
+      const updatedRoom = await roomApi.transferHost(room.id, transferTarget.userId);
+      syncRoom(updatedRoom);
+      setTransferTarget(null);
+    } catch (err) {
+      setActionError(getApiErrorMessage(err, 'Failed to transfer host'));
+    } finally {
+      setIsTransferring(false);
+    }
+  };
+
   const handleCopyCode = async () => {
     if (!room?.roomCode) return;
     try {
@@ -231,10 +282,12 @@ export default function WaitingRoom() {
 
   if (isLoading) {
     return (
-      <div className={styles.fullscreen}>
-        <div className={styles.loadingWrap}>
-          <div className={styles.spinner} />
-          <p className={styles.loadingText}>Loading room...</p>
+      <div className={styles.page}>
+        <div className={styles.fullscreen}>
+          <div className={styles.loadingWrap}>
+            <div className={styles.spinner} />
+            <p className={styles.loadingText}>Loading room...</p>
+          </div>
         </div>
       </div>
     );
@@ -242,21 +295,24 @@ export default function WaitingRoom() {
 
   if (error || !room) {
     return (
-      <div className={styles.fullscreen}>
-        <div className={styles.errorBox}>
-          <span className="material-symbols-outlined" style={{ fontSize: 36 }}>error_outline</span>
-          <p>{error || 'Room not found'}</p>
-          <small>Redirecting to Arena...</small>
+      <div className={styles.page}>
+        <div className={styles.fullscreen}>
+          <div className={styles.errorBox}>
+            <span className="material-symbols-outlined" style={{ fontSize: 36 }}>error_outline</span>
+            <p>{error || 'Room not found'}</p>
+            <small>Redirecting to Arena...</small>
+          </div>
         </div>
       </div>
     );
   }
 
-  if ((room.status === 'Playing' || room.status === 'Finished') && roomCode) {
+  if ((room.status === 'Playing' || room.status === 'Finished' || room.status === 'Aborted') && roomCode) {
     return (
       <GameplayRoom
         roomCode={roomCode}
         initialRoom={room}
+        hub={hub}
         justStarted={justStartedGame && room.status === 'Playing'}
         onRoomReset={syncRoom}
       />
@@ -264,7 +320,7 @@ export default function WaitingRoom() {
   }
 
   return (
-    <AppLayout>
+    <div className={styles.page}>
       <div className={styles.root}>
       <header className={styles.header}>
         <button
@@ -316,6 +372,49 @@ export default function WaitingRoom() {
                 disabled={isLeaving}
               >
                 {isLeaving ? 'Leaving...' : 'Leave Room'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {transferTarget && (
+        <div className={styles.confirmOverlay} onClick={() => { if (!isTransferring) setTransferTarget(null); }}>
+          <div
+            className={styles.confirmDialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="transfer-host-title"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className={styles.confirmIcon}>
+              <span className="material-symbols-outlined">workspace_premium</span>
+            </div>
+            <div className={styles.confirmBody}>
+              <h2 id="transfer-host-title" className={styles.confirmTitle}>
+                Make {transferTarget.username} the host?
+              </h2>
+              <p className={styles.confirmText}>
+                They will inherit this room and its quiz, including the settings and Start match controls.
+                You stay in the room as a regular player.
+              </p>
+            </div>
+            <div className={styles.confirmActions}>
+              <button
+                type="button"
+                className={styles.confirmSecondaryBtn}
+                onClick={() => setTransferTarget(null)}
+                disabled={isTransferring}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.confirmDangerBtn}
+                onClick={() => void handleTransferHost()}
+                disabled={isTransferring}
+              >
+                {isTransferring ? 'Transferring...' : 'Make host'}
               </button>
             </div>
           </div>
@@ -387,7 +486,22 @@ export default function WaitingRoom() {
                 <div className={styles.name}>{player.username}{isYou ? ' (you)' : ''}</div>
                 {player.userId === room.hostId
                   ? <span className={styles.role}>host</span>
-                  : <span className={styles.statusDot} />}
+                  : (
+                    <div className={styles.slotMeta}>
+                      <span className={styles.statusDot} />
+                      {isHost && (
+                        <button
+                          type="button"
+                          className={styles.hostAction}
+                          title={`Make ${player.username} the host`}
+                          aria-label={`Make ${player.username} the host`}
+                          onClick={() => setTransferTarget(player)}
+                        >
+                          <span className="material-symbols-outlined">workspace_premium</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
               </div>
             );
           })}
@@ -395,6 +509,11 @@ export default function WaitingRoom() {
 
         <div className={styles.actions}>
           {actionError && <p className={styles.actionError}>{actionError}</p>}
+          {!isHost && (
+            <p className={styles.hostWaiting}>
+              Waiting for <b>{hostName}</b> to choose the quiz and start the match.
+            </p>
+          )}
           <button
             type="button"
             className={`${styles.btn} ${styles.btnGhost} ${isReady ? styles.btnGhostOn : ''}`}
@@ -447,6 +566,21 @@ export default function WaitingRoom() {
             })}
             <div ref={messagesEndRef} />
           </div>
+          <div className={styles.quickEmotes}>
+            {['👍', '🔥', 'GG', '😮', '🤡'].map(emote => (
+              <button
+                key={emote}
+                type="button"
+                className={styles.quickEmoteBtn}
+                disabled={chatRateLimited}
+                title={chatRateLimited ? 'Slow down a little' : `Send ${emote}`}
+                onClick={() => void handleQuickEmote(emote)}
+              >
+                {emote}
+              </button>
+            ))}
+            {chatRateLimited && <span className={styles.rateLimitNote}>Slow down…</span>}
+          </div>
           <div className={styles.chatInput}>
             <input
               type="text"
@@ -472,7 +606,7 @@ export default function WaitingRoom() {
           </div>
         </section>
       </div>
+      </div>
     </div>
-    </AppLayout>
   );
 }

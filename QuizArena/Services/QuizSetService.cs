@@ -9,13 +9,13 @@ namespace QuizArena.Services
     public class QuizSetService : IQuizSetService
     {
         private readonly IQuizSetRepository _quizSetRepository;
-        private readonly IQuestionRepository _questionRepository;
+        private readonly IQuestionService _questionService;
         private readonly IMapper _mapper;
 
-        public QuizSetService(IQuizSetRepository quizSetRepository, IQuestionRepository questionRepository, IMapper mapper)
+        public QuizSetService(IQuizSetRepository quizSetRepository, IQuestionService questionService, IMapper mapper)
         {
             _quizSetRepository = quizSetRepository;
-            _questionRepository = questionRepository;
+            _questionService = questionService;
             _mapper = mapper;
         }
 
@@ -58,7 +58,7 @@ namespace QuizArena.Services
 
         public async Task<CursorResult<QuestionDto>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit, bool approvedOnly)
         {
-            var result = await _questionRepository.GetQuestionsByQuizSetCursorAsync(quizSetId, cursor, limit, approvedOnly);
+            var result = await _questionService.GetQuestionsByQuizSetCursorAsync(quizSetId, cursor, limit, approvedOnly);
             return new CursorResult<QuestionDto>
             {
                 Items = _mapper.Map<List<QuestionDto>>(result.Items),
@@ -132,6 +132,19 @@ namespace QuizArena.Services
         public async Task<bool> QuizSetExistsAsync(int id)
         {
             return await _quizSetRepository.QuizSetExistsAsync(id);
+        }
+
+        public async Task<QuestionDto> AddQuestionToQuizSetAsync(int quizSetId, QuestionDto questionDto, int userId)
+        {
+            var quizSet = await _quizSetRepository.GetQuizSetByIdAsync(quizSetId);
+            if (quizSet == null) throw new NotFoundException(quizSetId.ToString(), "QuizSet");
+            if (quizSet.CreatorId != userId) throw new UnauthorizedException("Bạn không phải chủ sở hữu bộ quiz này.");
+
+            questionDto.QuizSetId = quizSetId;
+            questionDto.CategoryId ??= quizSet.CategoryId;
+            questionDto.UserId = userId;
+
+            return await _questionService.CreateQuestionAsync(questionDto);
         }
     }
 }

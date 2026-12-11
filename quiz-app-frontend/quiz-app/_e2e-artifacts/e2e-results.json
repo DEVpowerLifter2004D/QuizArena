@@ -1,0 +1,359 @@
+{
+  "rooms": {
+    "full": {
+      "id": 104,
+      "code": "Q4X0QEF3",
+      "matchId": "92893de5-33a5-45a1-b627-265a007fcf41",
+      "hostResults": [
+        {
+          "userId": 24,
+          "score": 5267,
+          "rank": 1,
+          "accuracy": 1
+        },
+        {
+          "userId": 9,
+          "score": 4087,
+          "rank": 2,
+          "accuracy": 1
+        }
+      ],
+      "correctKeys": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "A"
+      ],
+      "questionIds": [
+        13,
+        14,
+        15,
+        16,
+        17
+      ]
+    },
+    "disconnect": {
+      "id": 105,
+      "code": "SG5EBQYE",
+      "matchId": "cbb0edb3-0343-423a-81b9-89c942c48638"
+    }
+  },
+  "checks": [
+    {
+      "name": "both clients show the waiting room",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "match started and both clients render gameplay",
+      "ok": true,
+      "detail": "92893de5-33a5-45a1-b627-265a007fcf41"
+    },
+    {
+      "name": "frozen question order matches approved questions ordered by Id",
+      "ok": true,
+      "detail": "first question id 13"
+    },
+    {
+      "name": "host is forbidden from force-finishing the match",
+      "ok": true,
+      "detail": "status 409"
+    },
+    {
+      "name": "answer review rejected before match end",
+      "ok": true,
+      "detail": "status 400 {\"error\":\"Chỉ xem lại đáp án sau khi trận đấu kết thúc.\"}"
+    },
+    {
+      "name": "Q1 frozen question id/key matches seeded set",
+      "ok": true,
+      "detail": "id 13 expected 13, correct key A"
+    },
+    {
+      "name": "Q1 both clients are on the same question and deadline",
+      "ok": true,
+      "detail": "deadline 2026-11-03T16:07:04.1804567Z"
+    },
+    {
+      "name": "50:50 removed exactly two options for the caller",
+      "ok": true,
+      "detail": "B,D"
+    },
+    {
+      "name": "50:50 never eliminates the correct option",
+      "ok": true,
+      "detail": "correct A eliminated B,D"
+    },
+    {
+      "name": "50:50 eliminated keys are private to the caller",
+      "ok": true,
+      "detail": "guest eliminated 0"
+    },
+    {
+      "name": "50:50 UI shows the removed keys",
+      "ok": true,
+      "detail": "50:50 removed: B, D"
+    },
+    {
+      "name": "Q1 pending points are hidden before reveal",
+      "ok": true,
+      "detail": "phase=Open score=0 confirmed=0 answer.points=0 answer.correct=false"
+    },
+    {
+      "name": "REST answer endpoint shares the service path and duplicates are idempotent",
+      "ok": true,
+      "detail": "status 200 {\"accepted\":true,\"duplicate\":true,\"answerId\":null,\"receivedAt\":\"2026-11-03T16:06:55.7782943Z\",\"code\":null,\"message\":null}"
+    },
+    {
+      "name": "Q1 reveal publishes correctness and points for both players",
+      "ok": true,
+      "detail": "host 750 guest 678"
+    },
+    {
+      "name": "Q1 reveal includes the correct option keys",
+      "ok": true,
+      "detail": "[\"A\"]"
+    },
+    {
+      "name": "Q1 reveal leaderboard is ranked",
+      "ok": true,
+      "detail": "[{\"u\":24,\"p\":750,\"r\":1},{\"u\":9,\"p\":678,\"r\":2}]"
+    },
+    {
+      "name": "Q2 frozen question id/key matches seeded set",
+      "ok": true,
+      "detail": "id 14 expected 14, correct key B"
+    },
+    {
+      "name": "Q2 both clients are on the same question and deadline",
+      "ok": true,
+      "detail": "deadline 2026-11-03T16:07:08.9675855Z"
+    },
+    {
+      "name": "Double Points arms the next question for the caller",
+      "ok": true,
+      "detail": "{\"used\":true,\"targetQuestionId\":15,\"isFinalQuestion\":false}"
+    },
+    {
+      "name": "Double Points state is private to the caller",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Q2 pending points are hidden before reveal",
+      "ok": true,
+      "detail": "phase=Open score=750 confirmed=750 answer.points=0 answer.correct=false"
+    },
+    {
+      "name": "Q2 reveal publishes correctness and points for both players",
+      "ok": true,
+      "detail": "host 896 guest 848"
+    },
+    {
+      "name": "Q2 reveal includes the correct option keys",
+      "ok": true,
+      "detail": "[\"B\"]"
+    },
+    {
+      "name": "Q2 reveal leaderboard is ranked",
+      "ok": true,
+      "detail": "[{\"u\":24,\"p\":1646,\"r\":1},{\"u\":9,\"p\":1526,\"r\":2}]"
+    },
+    {
+      "name": "Q3 frozen question id/key matches seeded set",
+      "ok": true,
+      "detail": "id 15 expected 15, correct key C"
+    },
+    {
+      "name": "Q3 both clients are on the same question and deadline",
+      "ok": true,
+      "detail": "deadline 2026-11-03T16:07:12.77202Z"
+    },
+    {
+      "name": "Q3 pending points are hidden before reveal",
+      "ok": true,
+      "detail": "phase=Open score=1646 confirmed=1646 answer.points=0 answer.correct=false"
+    },
+    {
+      "name": "Q3 reveal publishes correctness and points for both players",
+      "ok": true,
+      "detail": "host 1870 guest 887"
+    },
+    {
+      "name": "Q3 reveal includes the correct option keys",
+      "ok": true,
+      "detail": "[\"C\"]"
+    },
+    {
+      "name": "Q3 reveal leaderboard is ranked",
+      "ok": true,
+      "detail": "[{\"u\":24,\"p\":3516,\"r\":1},{\"u\":9,\"p\":2413,\"r\":2}]"
+    },
+    {
+      "name": "Double Points doubles the correct answer of the armed question",
+      "ok": true,
+      "detail": "host 1870 guest 887 (base max 1000)"
+    },
+    {
+      "name": "Q4 frozen question id/key matches seeded set",
+      "ok": true,
+      "detail": "id 16 expected 16, correct key D"
+    },
+    {
+      "name": "Q4 both clients are on the same question and deadline",
+      "ok": true,
+      "detail": "deadline 2026-11-03T16:07:16.373445Z"
+    },
+    {
+      "name": "Q4 pending points are hidden before reveal",
+      "ok": true,
+      "detail": "phase=Open score=3516 confirmed=3516 answer.points=0 answer.correct=false"
+    },
+    {
+      "name": "Q4 reveal publishes correctness and points for both players",
+      "ok": true,
+      "detail": "host 934 guest 882"
+    },
+    {
+      "name": "Q4 reveal includes the correct option keys",
+      "ok": true,
+      "detail": "[\"D\"]"
+    },
+    {
+      "name": "Q4 reveal leaderboard is ranked",
+      "ok": true,
+      "detail": "[{\"u\":24,\"p\":4450,\"r\":1},{\"u\":9,\"p\":3295,\"r\":2}]"
+    },
+    {
+      "name": "Q5 frozen question id/key matches seeded set",
+      "ok": true,
+      "detail": "id 17 expected 17, correct key A"
+    },
+    {
+      "name": "Q5 both clients are on the same question and deadline",
+      "ok": true,
+      "detail": "deadline 2026-11-03T16:07:19.9895911Z"
+    },
+    {
+      "name": "final-question Double Points shows a warning before consuming",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cancelling the final-question warning does not consume the charge",
+      "ok": true,
+      "detail": "{\"used\":false,\"targetQuestionId\":null,\"isFinalQuestion\":false}"
+    },
+    {
+      "name": "confirming the warning consumes the charge on the final question",
+      "ok": true,
+      "detail": "{\"used\":true,\"targetQuestionId\":null,\"isFinalQuestion\":true}"
+    },
+    {
+      "name": "Q5 reveal publishes correctness and points for both players",
+      "ok": true,
+      "detail": "host 817 guest 792"
+    },
+    {
+      "name": "Q5 reveal includes the correct option keys",
+      "ok": true,
+      "detail": "[\"A\"]"
+    },
+    {
+      "name": "Q5 reveal leaderboard is ranked",
+      "ok": true,
+      "detail": "[{\"u\":24,\"p\":5267,\"r\":1},{\"u\":9,\"p\":4087,\"r\":2}]"
+    },
+    {
+      "name": "final-question Double Points is consumed but never multiplies points",
+      "ok": true,
+      "detail": "guest 792 (base max 1000)"
+    },
+    {
+      "name": "match finishes automatically after the final reveal",
+      "ok": true,
+      "detail": "[{\"u\":24,\"p\":5267,\"r\":1},{\"u\":9,\"p\":4087,\"r\":2}]"
+    },
+    {
+      "name": "results are persisted with one row per player",
+      "ok": true,
+      "detail": "status 200 rows 2"
+    },
+    {
+      "name": "results expose final ranks 1 and 2",
+      "ok": true,
+      "detail": "[1,2]"
+    },
+    {
+      "name": "results accuracy is a 0..1 rate",
+      "ok": true,
+      "detail": "[1,1]"
+    },
+    {
+      "name": "final scores match the last snapshot",
+      "ok": true,
+      "detail": "[{\"u\":24,\"s\":5267},{\"u\":9,\"s\":4087}]"
+    },
+    {
+      "name": "answer review is available after the match",
+      "ok": true,
+      "detail": "status 200 rows 5"
+    },
+    {
+      "name": "review exposes correct option keys per question",
+      "ok": true,
+      "detail": "[\"A\",\"B\",\"C\",\"D\",\"A\"]"
+    },
+    {
+      "name": "both players see the same final result set",
+      "ok": true,
+      "detail": "[[24,1],[9,2]]"
+    },
+    {
+      "name": "disconnect marks the player Reconnecting immediately",
+      "ok": true,
+      "detail": "Open"
+    },
+    {
+      "name": "15s grace only changes the player to Offline (no forfeit/removal)",
+      "ok": true,
+      "detail": "{\"phase\":\"Open\",\"entry\":{\"userId\":9,\"username\":\"duychotim\",\"avatarUrl\":null,\"points\":0,\"rank\":2,\"joinedAt\":\"2026-11-03T16:07:19.7256871\",\"connectionStatus\":\"Offline\"}}"
+    },
+    {
+      "name": "match continues while a player is offline",
+      "ok": true,
+      "detail": "question index 1"
+    },
+    {
+      "name": "reconnect restores the same live question for the returning player",
+      "ok": true,
+      "detail": "question 14"
+    },
+    {
+      "name": "reconnect returns the player to Online",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reconnect restores personal server score/power-up state",
+      "ok": true,
+      "detail": "{\"score\":0,\"powerUps\":{\"fiftyFifty\":{\"used\":false,\"questionId\":null,\"eliminatedKeys\":[]},\"doublePoints\":{\"used\":false,\"targetQuestionId\":null,\"isFinalQuestion\":false}}}"
+    },
+    {
+      "name": "match continues and finishes even when every client disconnects",
+      "ok": true,
+      "detail": "phase Finished, results 2"
+    },
+    {
+      "name": "all-disconnect match persists final results",
+      "ok": true,
+      "detail": "status 200 rows 2"
+    },
+    {
+      "name": "no uncaught page errors or console errors during the run",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

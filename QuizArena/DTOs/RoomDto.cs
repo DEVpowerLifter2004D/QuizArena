@@ -18,9 +18,16 @@ namespace QuizArena.DTOs
 
         public bool IsSoloMode { get; set; } = false;  // THÊM
 
-        public string Status { get; set; } = "Open";
+        public string GameMode { get; set; } = "Casual";
+
+        public string Status { get; set; } = "Waiting";
+
+        public int CurrentQuestionIndex { get; set; }
 
         public DateTime CreatedAt { get; set; }
+
+        public DateTime? StartedAt { get; set; }
+        public DateTime? EndedAt { get; set; }
 
         public int CategoryId { get; set; }  // Giữ nếu vẫn dùng category fallback
 
@@ -34,7 +41,7 @@ namespace QuizArena.DTOs
 
         public bool IsPublic { get; set; } = true;  // THÊM: Phòng công khai hay private
 
-        public List<PlayerDto> Players { get; set; } // ← THÊM
+        public List<PlayerDto> Players { get; set; } = new(); // ← THÊM
 
     }
 }

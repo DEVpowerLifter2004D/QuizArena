@@ -67,6 +67,29 @@ public static class TestHelpers
         return provider.GetRequiredService<IServiceScopeFactory>();
     }
 
+    public static IServiceScopeFactory CreateRoomScopeFactory(AppDbContext ctx)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(ctx);
+        services.AddScoped<QuizArena.Interfaces.IRoomMatchRepository, QuizArena.Repositories.RoomMatchRepository>();
+        var provider = services.BuildServiceProvider();
+        return provider.GetRequiredService<IServiceScopeFactory>();
+    }
+
+    public static (Mock<IHubContext<GameHub>> hub, SignalRCapture capture) CreateMockGameHub()
+    {
+        var capture = new SignalRCapture();
+        var hubContext = new Mock<IHubContext<GameHub>>();
+
+        var clientProxy = new CapturingClientProxy(capture);
+
+        var clients = new Mock<IHubClients>();
+        clients.Setup(c => c.Group(It.IsAny<string>())).Returns(clientProxy);
+        hubContext.Setup(h => h.Clients).Returns(clients.Object);
+
+        return (hubContext, capture);
+    }
+
     public static (Mock<IHubContext<QuickMatchHub>> hub, SignalRCapture capture) CreateMockHub()
     {
         var capture = new SignalRCapture();

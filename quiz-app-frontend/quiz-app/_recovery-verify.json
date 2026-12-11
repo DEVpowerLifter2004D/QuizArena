@@ -1,0 +1,40 @@
+{
+  "roomId": 81,
+  "matchId": "aea549ac-5638-42aa-bf63-d9125e76e364",
+  "gameStateStatus": 200,
+  "gameStateCode": null,
+  "gameStateMessage": "Trận đấu bị gián đoạn do sự cố kết nối máy chủ.",
+  "phase": "Aborted",
+  "match": {
+    "matchId": "aea549ac-5638-42aa-bf63-d9125e76e364",
+    "status": "Aborted",
+    "startedAt": null,
+    "endedAt": null,
+    "abortedAt": "2026-11-02T16:38:08.6255037",
+    "abortReason": "Server_Restart_Interruption"
+  },
+  "me": {
+    "userId": 0,
+    "score": 0,
+    "rank": 0,
+    "connectionStatus": "Online",
+    "answer": null,
+    "answerHistory": [],
+    "powerUps": {
+      "fiftyFifty": {
+        "used": false,
+        "questionId": null,
+        "eliminatedKeys": []
+      },
+      "doublePoints": {
+        "used": false,
+        "targetQuestionId": null,
+        "isFinalQuestion": false
+      }
+    }
+  },
+  "leaderboardCount": 0,
+  "roomStatus": "Aborted",
+  "resultsStatus": 200,
+  "resultsCount": 0
+}

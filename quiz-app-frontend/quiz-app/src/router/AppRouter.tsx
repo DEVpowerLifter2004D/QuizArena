@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { PrivateRoute } from './PrivateRoute';
 import RoomPage from '../pages/RoomPage';
+import AnswerReviewPage from '../features/room/components/AnswerReviewPage';
 
 const LandingPage       = lazy(() => import('../pages/LandingPage'));
 const HomePage          = lazy(() => import('../pages/HomePage'));
@@ -42,6 +43,7 @@ const AppRouter = () => {
           <Route path="/arena"     element={<ArenaPage />} />
           <Route path="/quick-match" element={<QuickMatchPage />} />
           <Route path="/ai-battle" element={<AiBattlePage />} />
+          <Route path="/room/:roomCode/review" element={<AnswerReviewPage />} />
           <Route path="/room/:roomCode" element={<RoomPage />} />
           <Route path="/flashcard/:quizSetId" element={<FlashcardPage />} />
           <Route path="/test/:quizSetId" element={<TestPage />} />

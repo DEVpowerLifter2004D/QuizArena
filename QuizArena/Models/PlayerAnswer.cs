@@ -3,11 +3,11 @@ using System.Text.Json.Serialization;
 
 namespace QuizArena.Models
 {
-    // Cau tra loi cua tung user cho tung cau hoi trong 1 room.
-    //
-    // Cong thuc diem goi y:
-    //   Dung: 100 + max(0, (TimePerQuestion - TimeSpent) * 2)
-    //   Sai : 0
+    /// <summary>
+    /// One persisted answer (or explicit timeout row) for a Room match question.
+    /// Scoring is server-authoritative: PointsAwarded and ResponseTimeMs are
+    /// calculated from server receipt time, never from client input.
+    /// </summary>
     public class PlayerAnswer
     {
         [Key]
@@ -17,6 +17,11 @@ namespace QuizArena.Models
         public int RoomId { get; set; }
         [JsonIgnore]
         public Room Room { get; set; } = null!;
+
+        /// <summary>Null only for legacy answers created before match persistence.</summary>
+        public Guid? MatchId { get; set; }
+        [JsonIgnore]
+        public RoomMatch? Match { get; set; }
 
         [Required]
         public int UserId { get; set; }
@@ -28,17 +33,34 @@ namespace QuizArena.Models
         [JsonIgnore]
         public Question Question { get; set; } = null!;
 
-        // Key cua option user chon: "A", "B", "C", "D"...
-        // Khop voi QuestionOption.Key de biet chon dap an nao
+        public int? QuestionIndex { get; set; }
+
+        /// <summary>
+        /// Legacy single key kept for compatibility/review.
+        /// </summary>
         [Required]
         [MaxLength(5)]
         public string ChosenOptionKey { get; set; } = string.Empty;
 
+        /// <summary>Normalized, sorted CSV of all keys selected by the player.</summary>
+        [MaxLength(50)]
+        public string? ChosenOptionKeys { get; set; }
+
         public bool IsCorrect { get; set; }
+
+        /// <summary>Answered | Timeout | NoAnswer</summary>
+        [Required]
+        [MaxLength(20)]
+        public string AnswerStatus { get; set; } = "Answered";
+
+        public int PointsAwarded { get; set; }
+
+        /// <summary>Server receipt time minus question start, in milliseconds.</summary>
+        public int ResponseTimeMs { get; set; }
 
         public DateTime AnsweredAt { get; set; } = DateTime.UtcNow;
 
-        // So giay tu luc cau hoi hien ra den luc user chon - dung tinh bonus diem nhanh
+        /// <summary>Legacy client-supplied value; never used for scoring.</summary>
         public int TimeSpent { get; set; } = 0;
     }
 }
