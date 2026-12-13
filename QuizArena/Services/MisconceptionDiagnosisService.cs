@@ -67,7 +67,8 @@ public class MisconceptionDiagnosisService : IMisconceptionDiagnosisService
         var ordered = learningEvents.Select((e, position) => new { Event = e, Position = position })
             .Where(x => !x.Event.DiagnosisProcessedAt.HasValue)
             .OrderBy(x => Utc(x.Event.AnsweredAt)).ThenBy(x => x.Event.Id > 0 ? 0 : 1)
-            .ThenBy(x => x.Event.Id > 0 ? x.Event.Id : x.Position).ToList();
+            .ThenBy(x => x.Event.SessionSequence.HasValue ? 1 : 0)
+            .ThenBy(x => x.Event.SessionSequence ?? (x.Event.Id > 0 ? x.Event.Id : x.Position)).ToList();
         var candidates = new List<LearningEvent>();
         foreach (var item in ordered)
         {
@@ -189,14 +190,15 @@ public class MisconceptionDiagnosisService : IMisconceptionDiagnosisService
         var time = Utc(e.AnsweredAt);
         if (cycle == null)
             return parent.Status == MisconceptionStatuses.Resolved &&
-                AtOrBeforeBoundary(e, parent.LastEvidenceAnsweredAt ?? parent.ResolvedAt, parent.LastEvidenceLearningEventId);
-        if (AtOrBeforeBoundary(e, cycle.EvidenceNotBefore, cycle.EvidenceBoundaryEventId)) return true;
+                AtOrBeforeBoundary(e, parent.LastEvidenceAnsweredAt ?? parent.ResolvedAt, parent.LastEvidenceLearningEventId, parent.LastEvidenceLearningEvent);
+        if (AtOrBeforeBoundary(e, cycle.EvidenceNotBefore, cycle.EvidenceBoundaryEventId, cycle.EvidenceBoundaryEvent)) return true;
         var start = Utc(cycle.StartedAt);
         if (time > start) return false;
         if (time == start)
         {
             var first = cycle.Evidences.Where(x => x.Id > 0).OrderBy(x => x.Id).FirstOrDefault()
                 ?? cycle.Evidences.FirstOrDefault();
+            if (CompareSessionSequence(e, first?.LearningEvent) is > 0) return false;
             if (e.Id <= 0 || first == null || first.LearningEventId <= 0 || e.Id > first.LearningEventId) return false;
         }
         if (!supporting) return true; // Recovery before the current cycle is never admitted.
@@ -207,25 +209,33 @@ public class MisconceptionDiagnosisService : IMisconceptionDiagnosisService
         return !(cycle.CycleNumber == 1 && Utc(parent.CreatedAt) >= processingStartedAt);
     }
 
-    private static bool AtOrBeforeBoundary(LearningEvent e, DateTime? boundary, int? boundaryId)
+    private static bool AtOrBeforeBoundary(LearningEvent e, DateTime? boundary, int? boundaryId, LearningEvent? boundaryEvent)
     {
         if (!boundary.HasValue) return false;
         var comparison = Utc(e.AnsweredAt).CompareTo(Utc(boundary.Value));
+        if (comparison == 0 && CompareSessionSequence(e, boundaryEvent) is int sequenceComparison)
+            return sequenceComparison <= 0;
         return comparison < 0 || comparison == 0 && e.Id > 0 && boundaryId > 0 && e.Id <= boundaryId;
     }
 
     private static void AdvanceWatermark(UserMisconception parent, LearningEvent e)
     {
         var time = Utc(e.AnsweredAt);
+        var sequence = CompareSessionSequence(e, parent.LastEvidenceLearningEvent);
         if (!parent.LastEvidenceAnsweredAt.HasValue || time > Utc(parent.LastEvidenceAnsweredAt.Value) ||
             time == Utc(parent.LastEvidenceAnsweredAt.Value) &&
-                (e.Id == 0 || !parent.LastEvidenceLearningEventId.HasValue || e.Id > parent.LastEvidenceLearningEventId))
+                (sequence.HasValue ? sequence > 0 : e.Id == 0 || !parent.LastEvidenceLearningEventId.HasValue || e.Id > parent.LastEvidenceLearningEventId))
         {
             parent.LastEvidenceAnsweredAt = time;
             parent.LastEvidenceLearningEvent = e;
             if (e.Id > 0) parent.LastEvidenceLearningEventId = e.Id;
         }
     }
+
+    private static int? CompareSessionSequence(LearningEvent e, LearningEvent? other) =>
+        other?.SessionSequence is int previous && e.SessionSequence is int next &&
+        (e.SessionId > 0 && e.SessionId == other.SessionId || e.Session != null && ReferenceEquals(e.Session, other.Session))
+            ? next.CompareTo(previous) : null;
 
     private static void SetBoundary(MisconceptionCycle cycle, UserMisconception parent)
     {

@@ -17,6 +17,15 @@ public sealed class HardeningSqlFactAttribute : FactAttribute
     }
 }
 
+public sealed class HardeningSqlTheoryAttribute : TheoryAttribute
+{
+    public HardeningSqlTheoryAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("QUIZARENA_HARDENING_SQLSERVER")))
+            Skip = "Requires dedicated QuizArenaHardeningTests LocalDB disposable databases.";
+    }
+}
+
 /// <summary>Destructive fixtures are restricted to a dedicated LocalDB instance and generated databases.</summary>
 public abstract class HardeningSqlDatabase : IAsyncLifetime
 {

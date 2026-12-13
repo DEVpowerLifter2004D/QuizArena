@@ -296,6 +296,9 @@ namespace QuizArena.Migrations
 
             modelBuilder.Entity("QuizArena.Models.LearningEvent", b =>
                 {
+                    b.Property<int?>("SessionSequence").HasColumnType("int");
+                    b.Property<string>("SrsResult").HasMaxLength(40).HasColumnType("nvarchar(40)");
+
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
@@ -379,7 +382,9 @@ namespace QuizArena.Migrations
                     b.HasIndex("UserId", "QuestionId", "Mode", "AttemptNo")
                         .IsUnique();
 
-                    b.ToTable("LearningEvents");
+                    b.HasIndex("SessionId", "SessionSequence").IsUnique().HasFilter("[SessionSequence] IS NOT NULL");
+
+                    b.ToTable("LearningEvents", t => t.HasCheckConstraint("CK_LearningEvents_SessionSequence", "[SessionSequence] IS NULL OR [SessionSequence] > 0"));
                 });
 
             modelBuilder.Entity("QuizArena.Models.MisconceptionCycle", b =>
@@ -690,6 +695,8 @@ namespace QuizArena.Migrations
 
             modelBuilder.Entity("QuizArena.Models.Question", b =>
                 {
+                    b.Property<Guid>("CalibrationVersion").IsConcurrencyToken().HasColumnType("uniqueidentifier");
+
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
@@ -1360,6 +1367,9 @@ namespace QuizArena.Migrations
 
             modelBuilder.Entity("QuizArena.Models.StudyAnswer", b =>
                 {
+                    b.Property<int?>("SessionSequence").HasColumnType("int");
+                    b.Property<string>("ChosenOptionKeysJson").HasColumnType("nvarchar(max)");
+
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
@@ -1398,11 +1408,16 @@ namespace QuizArena.Migrations
 
                     b.HasIndex("SessionId");
 
-                    b.ToTable("StudyAnswers");
+                    b.HasIndex("SessionId", "SessionSequence").IsUnique().HasFilter("[SessionSequence] IS NOT NULL");
+
+                    b.ToTable("StudyAnswers", t => t.HasCheckConstraint("CK_StudyAnswers_SessionSequence", "[SessionSequence] IS NULL OR [SessionSequence] > 0"));
                 });
 
             modelBuilder.Entity("QuizArena.Models.StudySession", b =>
                 {
+                    b.Property<string>("PayloadHash").HasMaxLength(64).HasColumnType("nvarchar(64)");
+                    b.Property<int?>("PayloadHashVersion").HasColumnType("int");
+
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");

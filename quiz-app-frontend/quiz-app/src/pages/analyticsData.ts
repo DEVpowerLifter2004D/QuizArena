@@ -3,6 +3,8 @@ export type AnalyticsRange = '7d' | '30d' | '3m';
 export type PerformanceMode = 'ALL' | 'LEARN' | 'TEST' | 'EXAM' | 'AI_BATTLE';
 
 export interface AnalyticsOverview {
+  hasObjectiveAccuracy?: boolean;
+  objectiveAccuracy?: number | null;
   questionsAnswered: number;
   accuracy: number;
   studyMinutes: number;
@@ -13,6 +15,8 @@ export interface AnalyticsOverview {
 }
 
 export interface PerformancePoint {
+  hasObjectiveAccuracy?: boolean;
+  objectiveAccuracy?: number | null;
   date: string;
   label: string;
   accuracy: number;
@@ -29,6 +33,8 @@ export interface TopicPerformance {
 }
 
 export interface StudyActivity {
+  hasObjectiveAccuracy?: boolean;
+  objectiveAccuracy?: number | null;
   date: string;
   weekday: string;
   day: number;

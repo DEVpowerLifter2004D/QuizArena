@@ -246,8 +246,12 @@ public class StudySessionTests
         var svc = CreateService(ctx);
         var key = Guid.NewGuid();
 
-        var first = await svc.FinishSessionAsync(1, Req("TEST", key, 12, (101, 1, "A")));
-        var second = await svc.FinishSessionAsync(1, Req("TEST", key, 12, (101, 1, "A"), (102, 1, "A")));
+        var request = Req("TEST", key, 12, (101, 1, "A"));
+        var first = await svc.FinishSessionAsync(1, request);
+        var second = await svc.FinishSessionAsync(1, request);
+        var changed = Req("TEST", key, 12, (101, 1, "A"), (102, 1, "A"));
+        changed.StartedAt = request.StartedAt;
+        await Assert.ThrowsAsync<ConflictException>(() => svc.FinishSessionAsync(1, changed));
 
         Assert.False(first.WasAlreadyRecorded);
         Assert.True(second.WasAlreadyRecorded);

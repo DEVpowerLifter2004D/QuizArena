@@ -23,6 +23,9 @@ namespace QuizArena.Models
         /// </summary>
         [Required]
         public Guid ClientKey { get; set; }
+        /// <summary>Null for legacy sessions, whose original payload cannot be verified.</summary>
+        [MaxLength(64)] public string? PayloadHash { get; set; }
+        public int? PayloadHashVersion { get; set; }
 
         [Required]
         public int UserId { get; set; }

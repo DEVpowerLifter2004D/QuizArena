@@ -29,6 +29,8 @@ interface StudyShellProps {
   progressLabel?: string;
   headerExtra?: ReactNode;
   styles?: string;
+  onBeforeNavigate?: (go: () => void) => void | Promise<void>;
+  saveNotice?: ReactNode;
 }
 
 export default function StudyShell({
@@ -40,6 +42,8 @@ export default function StudyShell({
   progressLabel,
   headerExtra,
   styles,
+  onBeforeNavigate,
+  saveNotice,
 }: StudyShellProps) {
   const navigate = useNavigate();
   const { quizSetId } = useParams();
@@ -59,7 +63,8 @@ export default function StudyShell({
 
   const onStudyItem = (item: StudyMenuItem) => {
     setStudyOpen(false);
-    navigate(routeFor(item.key));
+    const go = () => navigate(routeFor(item.key));
+    if (onBeforeNavigate) void onBeforeNavigate(go); else go();
   };
 
   const activeItem =
@@ -70,6 +75,7 @@ export default function StudyShell({
     <div className="qp-page">
       <style>{studyShellCSS}</style>
       {styles && <style>{styles}</style>}
+      {saveNotice}
 
       <header className="qp-topbar">
         <div className="qp-topbar-left">
@@ -138,7 +144,7 @@ export default function StudyShell({
 
         <div className="qp-topbar-right">
           {headerExtra}
-          <button type="button" className="qp-btn qp-btn--icon" onClick={() => navigate('/quiz-sets')} aria-label="Đóng">
+          <button type="button" className="qp-btn qp-btn--icon" onClick={() => { const go = () => navigate('/quiz-sets'); if (onBeforeNavigate) void onBeforeNavigate(go); else go(); }} aria-label="Đóng">
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>

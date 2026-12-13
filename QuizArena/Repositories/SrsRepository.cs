@@ -37,10 +37,6 @@ public class SrsRepository : MasteryRepository, ISrsRepository
     { cancellationToken.ThrowIfCancellationRequested(); _context.LearningEvents.Add(learningEvent); return Task.CompletedTask; }
     public Task<List<UserConceptMastery>> GetUserConceptMasteriesAsync(int userId, List<int> conceptIds, CancellationToken cancellationToken = default) =>
         _context.UserConceptMasteries.Where(m => m.UserId == userId && conceptIds.Contains(m.ConceptId)).ToListAsync(cancellationToken);
-    public Task AddUserConceptMasteryAsync(UserConceptMastery mastery, CancellationToken cancellationToken = default)
-    { cancellationToken.ThrowIfCancellationRequested(); AddProjectionRow(mastery); return Task.CompletedTask; }
-    public Task UpdateUserConceptMasteryAsync(UserConceptMastery mastery, CancellationToken cancellationToken = default)
-    { cancellationToken.ThrowIfCancellationRequested(); _context.Update(mastery); return Task.CompletedTask; }
     public Task<List<int>> GetAuthoritativeConceptIdsForQuestionAsync(int questionId, CancellationToken cancellationToken = default) =>
         _context.QuestionConcepts.Where(m => m.QuestionId == questionId && (m.Source == "MANUAL" || m.Source == "RULE"))
             .Select(m => m.ConceptId).ToListAsync(cancellationToken);
@@ -116,7 +112,8 @@ public class SrsRepository : MasteryRepository, ISrsRepository
         var data = await _context.Users.Where(u => u.Id == userId).Select(u => new
         {
             Reviewed = events.Count(), Today = events.Count(e => e.AnsweredAt >= start && e.AnsweredAt < end),
-            Correct = events.Count(e => e.IsCorrect == true), Tracked = states.Count(),
+            Correct = events.Count(e => e.Mode != "REVIEW" && e.IsCorrect == true),
+            Objective = events.Count(e => e.Mode != "REVIEW" && e.IsCorrect != null), Tracked = states.Count(),
             Due = states.Count(s => s.NextReviewAt <= now), Overdue = states.Count(s => s.NextReviewAt < now),
             Again = events.Count(e => e.ReviewRating == "AGAIN"), Hard = events.Count(e => e.ReviewRating == "HARD"),
             Good = events.Count(e => e.ReviewRating == "GOOD"), Easy = events.Count(e => e.ReviewRating == "EASY"),
@@ -127,7 +124,8 @@ public class SrsRepository : MasteryRepository, ISrsRepository
         return new SrsStatisticsAggregate
         {
             TotalReviewed = data.Reviewed, TotalReviewsToday = data.Today, TotalTrackedQuestions = data.Tracked,
-            TotalDue = data.Due, TotalOverdue = data.Overdue, SuccessRate = data.Reviewed == 0 ? 0 : (double)data.Correct / data.Reviewed,
+            TotalDue = data.Due, TotalOverdue = data.Overdue, SuccessRate = data.Objective == 0 ? 0 : (double)data.Correct / data.Objective,
+            ObjectiveReviewCount = data.Objective, ObjectiveAccuracy = data.Objective == 0 ? null : (double)data.Correct / data.Objective,
             ReviewsByRating = ratings.Where(r => r.Value > 0).ToDictionary(r => r.Key, r => r.Value),
         };
     }

@@ -11,21 +11,30 @@ public class QuizReviewService : IQuizReviewService
 
     public async Task StageAsync(IReadOnlyList<LearningEvent> events, CancellationToken cancellationToken = default)
     {
-        var eligibleEvents = events.Where(e => !e.SrsProcessedAt.HasValue &&
-            e.Mode is "LEARN" or "TEST" or "EXAM" or "SMART_PRACTICE" &&
+        // Legacy persisted events with no sequence/receipt are never backfilled.
+        var pending = LearningEventOrder.Order(events.Where(e => !e.SrsProcessedAt.HasValue &&
+            (e.Id <= 0 || e.SessionSequence.HasValue))).ToList();
+        var eligibleEvents = pending.Where(e => (e.Mode is "LEARN" or "TEST" or "EXAM" or "SMART_PRACTICE") &&
+            e.ReviewRating == null && (e.ReviewMethod == null || e.ReviewMethod == "QUIZ") &&
             (e.IsCorrect == true && e.Outcome == LearningOutcomes.Correct || e.IsCorrect == false && e.Outcome == LearningOutcomes.Incorrect)).ToList();
+        foreach (var e in pending.Except(eligibleEvents))
+        { e.SrsProcessedAt = e.AnsweredAt; e.SrsResult = SrsSchedulingPolicy.Ineligible; }
         if (eligibleEvents.Count == 0) return;
         var questionIds = eligibleEvents.Select(e => e.QuestionId).Distinct().ToArray();
         var eligibleQuestions = await _repository.GetEligibleQuestionIdsAsync(questionIds, cancellationToken);
-        var now = DateTime.UtcNow;
         foreach (var group in eligibleEvents.GroupBy(e => e.UserId))
         {
             var states = (await _repository.GetReviewStatesAsync(group.Key, questionIds, cancellationToken)).ToDictionary(s => s.QuestionId);
             foreach (var e in group)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (e.SrsProcessedAt.HasValue || !eligibleQuestions.Contains(e.QuestionId)) continue;
-                if (!states.TryGetValue(e.QuestionId, out var state))
+                var now = DateTime.SpecifyKind(e.AnsweredAt, DateTimeKind.Utc);
+                if (e.SrsProcessedAt.HasValue) continue;
+                e.SrsProcessedAt = now;
+                if (!eligibleQuestions.Contains(e.QuestionId))
+                { e.SrsResult = SrsSchedulingPolicy.Ineligible; continue; }
+                var isNew = !states.TryGetValue(e.QuestionId, out var state);
+                if (isNew)
                 {
                     state = new UserReviewState { UserId = e.UserId, QuestionId = e.QuestionId, CreatedAt = now };
                     states.Add(e.QuestionId, state);
@@ -34,11 +43,9 @@ public class QuizReviewService : IQuizReviewService
                 // No trustworthy response time exists. Correct -> GOOD, incorrect -> AGAIN.
                 // This deliberately never infers EASY from a fast guess.
                 var quality = e.IsCorrect == true ? 4 : 0;
-                var schedule = SM2Scheduler.Compute(state, quality, now);
-                state.RepetitionCount = schedule.RepetitionCount; state.IntervalDays = schedule.IntervalDays;
-                state.EaseFactor = schedule.EaseFactor; state.LapseCount = schedule.LapseCount;
-                state.LastReviewedAt = schedule.LastReviewedAt; state.NextReviewAt = schedule.NextReviewAt; state.UpdatedAt = now;
-                e.QualityScore = quality; e.ReviewMethod = "QUIZ"; e.SrsProcessedAt = now;
+                var decision = SrsSchedulingPolicy.Evaluate(isNew ? null : state, quality, now);
+                SrsSchedulingPolicy.Apply(state!, decision, now);
+                e.QualityScore = quality; e.ReviewMethod = "QUIZ"; e.SrsResult = decision.Outcome;
                 // ReviewRating stays null: quiz evidence is objective, never a claimed self-rating.
             }
         }

@@ -21,6 +21,9 @@ namespace QuizArena.Mappers
                 .ForMember(dest => dest.OptionD, opt => opt.MapFrom(src => src.Options.OrderBy(o => o.DisplayOrder).Skip(3).Select(o => o.Text).FirstOrDefault()))
                 .ForMember(dest => dest.CorrectAnswer, opt => opt.MapFrom(src => src.Options.OrderBy(o => o.DisplayOrder).Where(o => o.IsCorrect).Select(o => o.Text).FirstOrDefault()));
             CreateMap<QuestionDto, Question>()
+                .ForMember(dest => dest.Options, opt => opt.Ignore())
+                .ForMember(dest => dest.CalibratedDifficulty, opt => opt.Ignore())
+                .ForMember(dest => dest.CalibrationVersion, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatorId, opt => opt.MapFrom(src => src.UserId))
                 .ForMember(dest => dest.Creator, opt => opt.Ignore())
                 .ForMember(dest => dest.Category, opt => opt.Ignore())

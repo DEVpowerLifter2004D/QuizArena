@@ -1,11 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { quizSetApi, type QuestionDto } from '../api/quizSetApi';
-import {
-  newStudyClientKey,
-  trackStudySessionFinish,
-  type StudyAnswerInput,
-} from '../api/studySessionApi';
+import { useLearningSession } from '../hooks/useLearningSession';
+import LearningSaveNotice from '../components/LearningSaveNotice';
 
 const OPTION_KEYS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
@@ -155,6 +152,9 @@ const NavItem = memo(function NavItem({ label, state, target, onJump }: NavItemP
 export default function QuizPlayPage() {
   const navigate = useNavigate();
   const { quizSetId } = useParams();
+  const session = useLearningSession('LEARN', Number(quizSetId));
+  const retryAnswerLock = useRef(false);
+  const leave = (to: string) => { setShowResults(true); void session.leave(() => navigate(to)); };
 
   const [originalQuestions, setOriginalQuestions] = useState<QuestionDto[]>([]);
   const [setTitle, setSetTitle] = useState('Bộ đề');
@@ -183,12 +183,6 @@ export default function QuizPlayPage() {
   const recordsRef = useRef(records);
   const armedIndexRef = useRef<number | null>(null);
 
-  // ── Analytics tracking (Phase 2A): fire-and-forget, never blocks the result UI ──
-  // attemptsRef: questionId -> ordered chosen-key lists (first attempt + retries).
-  const startedAtRef = useRef<string | null>(null);
-  const clientKeyRef = useRef<string | null>(null);
-  const trackSentRef = useRef(false);
-  const attemptsRef = useRef(new Map<number, string[][]>());
 
   useEffect(() => {
     recordsRef.current = records;
@@ -214,10 +208,6 @@ export default function QuizPlayPage() {
         setRetryQueue([]);
         setIsRetrying(false);
         setRetryWrongCount(0);
-        startedAtRef.current = new Date().toISOString();
-        clientKeyRef.current = null;
-        trackSentRef.current = false;
-        attemptsRef.current = new Map();
         if (detail) {
           setSetTitle(detail.title || 'Bộ đề');
           setCategoryName(detail.categoryName || detail.category?.name || 'Practice');
@@ -279,21 +269,22 @@ export default function QuizPlayPage() {
   }, []);
 
   const [retryResult, setRetryResult] = useState<'correct' | 'wrong' | null>(null);
+  useEffect(() => { if (retryResult === null) retryAnswerLock.current = false; }, [index, isRetrying, retryResult]);
 
   const grade = useCallback(
     (chosenKeys: string[]) => {
-      if (!question) return;
+      if (!question || session.isFinalized) return;
 
       if (isRetrying) {
+        if (retryAnswerLock.current) return;
+        retryAnswerLock.current = true;
         const chosenSet = new Set(chosenKeys);
         const isCorrect =
           chosenSet.size === correctKeySet.size &&
           [...chosenSet].every(key => correctKeySet.has(key));
 
         if (question.id) {
-          const list = attemptsRef.current.get(question.id) ?? [];
-          list.push(chosenKeys);
-          attemptsRef.current.set(question.id, list);
+          session.record({ questionId: question.id, chosenOptionKey: chosenKeys[0] ?? null, chosenOptionKeys: chosenKeys, timeSpentSeconds: null });
         }
         if (isCorrect) {
           setRetryResult('correct');
@@ -314,15 +305,15 @@ export default function QuizPlayPage() {
       
       if (recordsRef.current[index]) return;
       if (question.id) {
-        const list = attemptsRef.current.get(question.id) ?? [];
-        list.push(chosenKeys);
-        attemptsRef.current.set(question.id, list);
+        session.record({ questionId: question.id, chosenOptionKey: chosenKeys[0] ?? null, chosenOptionKeys: chosenKeys, timeSpentSeconds: null });
       }
       const chosenSet = new Set(chosenKeys);
       const isCorrect =
         chosenSet.size === correctKeySet.size &&
         [...chosenSet].every(key => correctKeySet.has(key));
 
+      recordsRef.current = [...recordsRef.current];
+      recordsRef.current[index] = { chosenKeys, isCorrect };
       if (isCorrect) armedIndexRef.current = index;
       setRecords(prev => {
         if (prev[index]) return prev;
@@ -341,40 +332,12 @@ export default function QuizPlayPage() {
 
       if (settings.soundEnabled) playFeedbackSound(isCorrect);
     },
-    [correctKeySet, index, question, settings.soundEnabled, isRetrying, correctKeySet],
+    [correctKeySet, index, question, settings.soundEnabled, isRetrying, session.isFinalized, session.record],
   );
 
-  // ── Analytics tracking (Phase 2A): exactly one POST when the session is fully
-  // mastered (final result). Intermediate passes are not tracked — the attempts
-  // buffer already holds the full first-attempt + retry history at that point.
   useEffect(() => {
-    if (!showResults || !isFullyMastered || trackSentRef.current) return;
-    const startedAt = startedAtRef.current;
-    const setId = Number(quizSetId);
-    if (!startedAt || !Number.isFinite(setId) || setId <= 0) return;
-    if (!clientKeyRef.current) clientKeyRef.current = newStudyClientKey();
-    const answers: StudyAnswerInput[] = [];
-    attemptsRef.current.forEach((attempts, questionId) => {
-      attempts.forEach((keys, i) => {
-        answers.push({
-          questionId,
-          attemptNo: i + 1,
-          chosenOptionKey: keys[0] ?? null,
-          chosenOptionKeys: keys,
-          timeSpentSeconds: null,
-        });
-      });
-    });
-    if (answers.length === 0) return;
-    trackSentRef.current = true;
-    trackStudySessionFinish({
-      clientKey: clientKeyRef.current,
-      mode: 'LEARN',
-      quizSetId: setId,
-      startedAt,
-      answers,
-    });
-  }, [showResults, isFullyMastered, quizSetId]);
+    if (showResults) void session.finish();
+  }, [showResults, session.finish]);
 
   const toggleOption = useCallback(
     (key: string) => {
@@ -586,13 +549,13 @@ export default function QuizPlayPage() {
   const onStudyItem = (item: StudyMenuItem) => {
     setStudyActive(item.key);
     setStudyOpen(false);
-    if (item.to) { navigate(item.to); return; }
+    if (item.to) { leave(item.to); return; }
     switch (item.key) {
-      case 'learn': navigate(`/quiz/${quizSetId}`); break;
-      case 'cards': navigate(`/flashcard/${quizSetId}`); break;
-      case 'test': navigate(`/test/${quizSetId}`); break;
-      case 'exam': navigate(`/exam/${quizSetId}`); break;
-      case 'stats': navigate('/analytics'); break;
+      case 'learn': leave(`/quiz/${quizSetId}`); break;
+      case 'cards': leave(`/flashcard/${quizSetId}`); break;
+      case 'test': leave(`/test/${quizSetId}`); break;
+      case 'exam': leave(`/exam/${quizSetId}`); break;
+      case 'stats': leave('/analytics'); break;
     }
   };
 
@@ -616,6 +579,7 @@ export default function QuizPlayPage() {
   return (
     <div className="qp-page">
       <style>{quizPlayPageCSS}</style>
+      <LearningSaveNotice status={session.status} error={session.error} retry={() => session.finish()} />
 
       {/* ── Top bar ── */}
       <header className={`qp-topbar ${isRetrying ? 'qp-topbar--smart' : ''}`}>
@@ -763,7 +727,8 @@ export default function QuizPlayPage() {
               </>
             )}
           </div>
-          <button type="button" className="qp-btn qp-btn--icon" onClick={() => navigate('/quiz-sets')} aria-label="Đóng">
+          <button type="button" className="qp-btn" onClick={() => { setShowResults(true); void session.finish(); }}>Kết thúc phiên</button>
+          <button type="button" className="qp-btn qp-btn--icon" onClick={() => leave('/quiz-sets')} aria-label="Đóng">
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>
@@ -855,7 +820,7 @@ export default function QuizPlayPage() {
                 <span className="material-symbols-outlined">error</span>
                 <h2>Không thể tải câu hỏi</h2>
                 <p>{error}</p>
-                <button type="button" className="qp-primary-btn" onClick={() => navigate('/quiz-sets')}>
+                <button type="button" className="qp-primary-btn" onClick={() => leave('/quiz-sets')}>
                   Quay lại
                 </button>
               </div>
@@ -868,7 +833,7 @@ export default function QuizPlayPage() {
                 <span className="material-symbols-outlined">quiz</span>
                 <h2>Bộ đề trống</h2>
                 <p>Bộ đề này chưa có câu hỏi nào để làm.</p>
-                <button type="button" className="qp-primary-btn" onClick={() => navigate('/quiz-sets')}>
+                <button type="button" className="qp-primary-btn" onClick={() => leave('/quiz-sets')}>
                   Quay lại
                 </button>
               </div>
@@ -1080,26 +1045,26 @@ export default function QuizPlayPage() {
       )}
 
       {/* ── Results overlay ── */}
-      {showResults && isFullyMastered && (
+      {showResults && (
         <div className="qp-overlay">
           <div className="qp-results qp-results--completed">
             <div className="qp-results-confetti">
               <span className="material-symbols-outlined">celebration</span>
             </div>
             <p className="qp-results-kicker">HOÀN THÀNH!</p>
-            <h2 className="qp-results-title qp-results-title--success">100%</h2>
+            <h2 className="qp-results-title qp-results-title--success">{total ? Math.round(records.filter(r => r?.isCorrect).length / total * 100) : 0}%</h2>
             <p className="qp-results-sub">
-              Bạn đã trả lời đúng <b>{masteredCount}</b>/{total} câu
+              Lần đầu trả lời đúng <b>{records.filter(r => r?.isCorrect).length}</b>/{total} câu
             </p>
             <div className="qp-results-bar">
               <div style={{ width: '100%' }} />
             </div>
             <p className="qp-results-mastery">
               <span className="material-symbols-outlined">local_fire_department</span>
-              Bạn đã làm chủ bài luyện tập!
+              Đã kết thúc phiên luyện tập.
             </p>
             <div className="qp-results-actions">
-              <button type="button" className="qp-primary-btn" onClick={() => navigate('/quiz-sets')}>
+              <button type="button" className="qp-primary-btn" onClick={() => leave('/quiz-sets')}>
                 <span className="material-symbols-outlined">check</span>
                 Hoàn tất
               </button>

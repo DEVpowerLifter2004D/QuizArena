@@ -11,6 +11,8 @@ namespace QuizArena.Models
         public int TotalTrackedQuestions { get; set; }
         public int TotalReviewsToday { get; set; }
         public double SuccessRate { get; set; }
+        public int ObjectiveReviewCount { get; set; }
+        public double? ObjectiveAccuracy { get; set; }
         public Dictionary<string, int> ReviewsByRating { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     }
 }

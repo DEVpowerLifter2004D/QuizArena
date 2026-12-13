@@ -28,6 +28,23 @@ public class MisconceptionTests
         var subtopic = new SubTopic { Name = "Diagnosis subtopic", Category = category };
         var concept = new Concept { Name = "Diagnosis concept", SubTopic = subtopic };
         context.Users.Add(user);
+        // Legacy migration fixtures cannot insert new mapped columns before the additive migration exists.
+        if (context.Database.IsRelational() && await context.Database.SqlQueryRaw<int>(
+            "SELECT CASE WHEN COL_LENGTH('Questions','CalibrationVersion') IS NULL THEN 0 ELSE 1 END AS Value").SingleAsync() == 0)
+        {
+            context.Concepts.Add(concept);
+            await context.SaveChangesAsync();
+            for (var i = 1; i <= 6; i++)
+            {
+                var text = $"Diagnosis question {i}";
+                var now = DateTime.UtcNow;
+                await context.Database.ExecuteSqlInterpolatedAsync($"INSERT Questions(QuestionText,CreatorId,CategoryId,IsApproved,Difficulty,QuestionType,CreatedAt) VALUES({text},{user.Id},{category.Id},1,1,N'MultipleChoice',{now})");
+                var id = await context.Questions.Where(q => q.QuestionText == text).Select(q => q.Id).SingleAsync();
+                await context.Database.ExecuteSqlInterpolatedAsync($"INSERT QuestionOption(QuestionId,[Key],[Text],IsCorrect,DisplayOrder) VALUES({id},N'A',N'Correct option',1,0),({id},N'B',N'Wrong option',0,1)");
+                context.QuestionConcepts.Add(new QuestionConcept { QuestionId = id, ConceptId = concept.Id });
+            }
+            await context.SaveChangesAsync(); context.ChangeTracker.Clear(); return;
+        }
         for (var i = 1; i <= 6; i++)
         {
             var question = new Question

@@ -22,6 +22,8 @@ const TestPage      = lazy(() => import('../pages/TestPage'));
 const SmartPracticePage = lazy(() => import('../pages/SmartPracticePage'));
 const ExamPage      = lazy(() => import('../pages/ExamPage'));
 const AnalyticsPage = lazy(() => import('../pages/AnalyticsPage'));
+const SrsReviewPage = lazy(() => import('../pages/SrsReviewPage'));
+const LearningProgressPage = lazy(() => import('../pages/LearningProgressPage'));
 
 const AppRouter = () => {
   return (
@@ -50,6 +52,9 @@ const AppRouter = () => {
           <Route path="/smart-practice/:quizSetId" element={<SmartPracticePage />} />
           <Route path="/exam/:quizSetId" element={<ExamPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/srs" element={<SrsReviewPage />} />
+          <Route path="/learning-progress" element={<LearningProgressPage />} />
+          <Route path="/learning-progress/diagnoses/:diagnosisId" element={<LearningProgressPage />} />
         </Route>
 
         {/* REDIRECT */}

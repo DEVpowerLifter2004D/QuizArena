@@ -66,7 +66,7 @@ public class SrsSqlIntegrationTests : HardeningSqlDatabase
         var (user, questions) = await IdentityAsync();
         var request = HardeningTests.Request(Guid.NewGuid(), (questions[0], 1, true), (questions[1], 1, false));
         var sameKey = HardeningTests.Request(request.ClientKey, (questions[0], 1, true), (questions[1], 1, false));
-        sameKey.Mode = "LEARN"; // Different local gates force a REAL SQL ClientKey race; first owner result wins.
+        sameKey.StartedAt = request.StartedAt; // Same normalized payload; independent contexts force the real SQL race.
         var barrier = new SqlCommitBarrier();
         await using var left = NewContext(barrier); await using var right = NewContext(barrier);
         var responses = await Task.WhenAll(SrsLearningIntegrationTests.Finish(left).FinishSessionAsync(user, request), SrsLearningIntegrationTests.Finish(right).FinishSessionAsync(user, sameKey));
@@ -224,7 +224,7 @@ public class SrsMigrationTests : HardeningSqlDatabase
         Assert.Equal(1, (await Context.UserReviewStates.SingleAsync()).RepetitionCount);
         Assert.Empty(await Context.Set<UserLearningProgress>().ToListAsync());
         await new SrsService(new SrsRepository(Context)).ProcessReviewAsync(new() { QuestionId = q, Rating = "GOOD" }, user, "new");
-        Assert.Equal(2, (await Context.UserReviewStates.SingleAsync()).RepetitionCount);
+        Assert.Equal(1, (await Context.UserReviewStates.SingleAsync()).RepetitionCount);
         Assert.NotNull((await Context.LearningEvents.SingleAsync()).SrsProcessedAt);
     }
 
@@ -262,4 +262,96 @@ public class SrsMigrationTests : HardeningSqlDatabase
         var orphan = await Assert.ThrowsAsync<SqlException>(() => Context.Database.ExecuteSqlInterpolatedAsync($"INSERT UserReviewStates(UserId,QuestionId,RepetitionCount,IntervalDays,EaseFactor,LapseCount,NextReviewAt,CreatedAt,UpdatedAt) VALUES(2147483647,{q},0,0,2.5,0,{now},{now},{now})"));
         Assert.Equal(547, orphan.Number); Assert.Empty(await Context.UserReviewStates.ToListAsync());
     }
+
+    private const string FinalMigration = "20261213120000_FinalizeLearningConsistency";
+    private const string LearningBaseline = "20261213002842_HardenSrsLearningFlow";
+
+    [HardeningSqlFact]
+    public async Task ExactFinalMigration_IsDiscoverable_AndEmptyChainMatchesRuntimeSnapshot()
+    {
+        var migrations = Context.GetService<IMigrationsAssembly>().Migrations;
+        Assert.Contains(LearningBaseline, migrations.Keys); Assert.Contains(FinalMigration, migrations.Keys);
+        await Context.Database.MigrateAsync();
+        Assert.Equal(FinalMigration, (await Context.Database.GetAppliedMigrationsAsync()).Last());
+        Assert.Empty(await Context.Database.GetPendingMigrationsAsync()); Assert.False(Context.Database.HasPendingModelChanges());
+        var property = Context.Model.FindEntityType(typeof(Question))!.FindProperty(nameof(Question.CalibrationVersion))!;
+        Assert.True(property.IsConcurrencyToken); Assert.Equal("uniqueidentifier", property.GetColumnType());
+        Assert.True(Context.Model.FindEntityType(typeof(LearningEvent))!.FindProperty(nameof(LearningEvent.SessionSequence))!.IsNullable);
+    }
+
+    private async Task<(int User, int Question, int Session)> SeedFinalLegacyAsync()
+    {
+        await Context.GetService<IMigrator>().MigrateAsync(LearningBaseline);
+        await MisconceptionTests.SeedAsync(Context);
+        var user = await Context.Users.Select(u => u.Id).FirstAsync(); var q = await Context.Questions.Select(q => q.Id).FirstAsync();
+        var now = DateTime.UtcNow; var key = Guid.NewGuid();
+        await Context.Database.ExecuteSqlInterpolatedAsync($"INSERT StudySessions(ClientKey,UserId,Mode,StartedAt,FinishedAt,DurationSeconds,TotalQuestions,CorrectCount) VALUES({key},{user},N'TEST',{now},{now},0,1,1)");
+        var session = await Context.StudySessions.Select(s => s.Id).SingleAsync();
+        await Context.Database.ExecuteSqlInterpolatedAsync($"INSERT StudyAnswers(SessionId,QuestionId,AttemptNo,ChosenOptionKey,IsCorrect,Outcome,AnsweredAt) VALUES({session},{q},1,N'A',1,N'CORRECT',{now})");
+        await Context.Database.ExecuteSqlInterpolatedAsync($"INSERT LearningEvents(UserId,QuestionId,Mode,AttemptNo,Outcome,IsCorrect,AnsweredAt,DifficultySnapshot,SessionId,CreatedAt) VALUES({user},{q},N'TEST',1,N'CORRECT',1,{now},1,{session},{now})");
+        Context.UserReviewStates.Add(new() { UserId = user, QuestionId = q, RepetitionCount = 1, IntervalDays = 1,
+            EaseFactor = 2.5m, LastReviewedAt = now, NextReviewAt = now.AddDays(1), CreatedAt = now, UpdatedAt = now });
+        await Context.SaveChangesAsync();
+        await Context.Database.ExecuteSqlInterpolatedAsync($"INSERT SrsIdempotencyRecords(UserId,Endpoint,[Key],PayloadHash,ResponseJson,CreatedAt,HashVersion) VALUES({user},N'POST /api/srs/review',N'legacy',{new string('a',64)},N'{{}}',{now},0)");
+        Context.ChangeTracker.Clear(); return (user,q,session);
+    }
+
+    [HardeningSqlFact]
+    public async Task FinalUpgrade_PreservesHistoricalRows_AndDoesNotInventNullableMetadataOrReceipts()
+    {
+        var legacy = await SeedFinalLegacyAsync(); await Context.Database.MigrateAsync();
+        var session = await Context.StudySessions.SingleAsync(); var answer = await Context.StudyAnswers.SingleAsync();
+        var e = await Context.LearningEvents.SingleAsync(); var receipt = await Context.SrsIdempotencyRecords.SingleAsync();
+        Assert.Equal(legacy.Session,session.Id); Assert.Equal("A",answer.ChosenOptionKey); Assert.True(answer.IsCorrect);
+        Assert.Null(session.PayloadHash); Assert.Null(session.PayloadHashVersion);
+        Assert.Null(answer.ChosenOptionKeysJson); Assert.Null(answer.SessionSequence);
+        Assert.Null(e.SessionSequence); Assert.Null(e.SrsResult); Assert.Null(e.SrsProcessedAt); Assert.Null(e.DiagnosisProcessedAt);
+        Assert.Equal(1,e.AttemptNo); Assert.Equal(legacy.Session,e.SessionId);
+        Assert.Equal("{}",receipt.ResponseJson); Assert.Equal(0,receipt.HashVersion);
+        Assert.Equal(1,(await Context.UserReviewStates.SingleAsync()).RepetitionCount);
+        Assert.Equal(Guid.Empty,(await Context.Questions.SingleAsync(q=>q.Id==legacy.Question)).CalibrationVersion);
+        await new QuizReviewService(new SrsRepository(Context)).StageAsync(new[]{e}); await Context.SaveChangesAsync();
+        Assert.Null(e.SrsProcessedAt); Assert.Equal(1,(await Context.UserReviewStates.SingleAsync()).RepetitionCount);
+        Assert.Equal(FinalMigration,(await Context.Database.GetAppliedMigrationsAsync()).Last());
+    }
+
+    [HardeningSqlFact]
+    public async Task PopulatedFinalMigration_RollbackPreservesBaseRows_ButExplicitlyLosesNewMetadata()
+    {
+        await Context.Database.MigrateAsync(); await MisconceptionTests.SeedAsync(Context);
+        var user=await Context.Users.Select(u=>u.Id).FirstAsync();
+        var q=await Context.Questions.Include(q=>q.Options).FirstAsync(); q.QuestionType="MultipleCorrect";
+        q.Options.Single(o=>o.Key=="B").IsCorrect=true; await Context.SaveChangesAsync();
+        var request=HardeningTests.Request(Guid.NewGuid(),(q.Id,1,true)); request.Answers[0].ChosenOptionKeys=new(){"A","B"};
+        await SrsLearningIntegrationTests.Finish(Context).FinishSessionAsync(user,request);
+        Assert.NotNull((await Context.StudyAnswers.SingleAsync()).ChosenOptionKeysJson);
+        Assert.NotNull((await Context.StudySessions.SingleAsync()).PayloadHash);
+        Context.ChangeTracker.Clear(); await Context.GetService<IMigrator>().MigrateAsync(LearningBaseline);
+        Assert.Equal(LearningBaseline,(await Context.Database.GetAppliedMigrationsAsync()).Last());
+        Assert.DoesNotContain(FinalMigration,await Context.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(1,await Context.StudySessions.Select(s=>s.Id).CountAsync());
+        Assert.Equal(1,await Context.StudyAnswers.Select(s=>s.Id).CountAsync());
+        Assert.Equal(1,await Context.LearningEvents.Select(e=>e.Id).CountAsync());
+        Assert.Equal(1,await Context.Database.SqlQueryRaw<int>("SELECT CASE WHEN COL_LENGTH('StudyAnswers','ChosenOptionKeysJson') IS NULL THEN 1 ELSE 0 END AS Value").SingleAsync());
+        await Context.Database.MigrateAsync();
+        Assert.Null((await Context.StudyAnswers.SingleAsync()).ChosenOptionKeysJson); // Rollback was NOT lossless.
+        Assert.Null((await Context.StudySessions.SingleAsync()).PayloadHash);
+        Assert.Null((await Context.LearningEvents.SingleAsync()).SessionSequence);
+        Assert.NotNull((await Context.LearningEvents.SingleAsync()).SrsProcessedAt); // Old scheduling receipt survives this migration's Down.
+        Assert.Equal(FinalMigration,(await Context.Database.GetAppliedMigrationsAsync()).Last());
+        Assert.False(Context.Database.HasPendingModelChanges());
+    }
+
+    [HardeningSqlTheory]
+    [InlineData(-1,0,2.5,0)] [InlineData(1,0,2.5,0)] [InlineData(0,-1,2.5,0)]
+    [InlineData(0,0,1.29,0)] [InlineData(0,0,100.0,0)] [InlineData(0,0,2.5,-1)]
+    [InlineData(2147483647,1,2.5,0)] [InlineData(0,3652059,2.5,0)]
+    public async Task FullSchedulingCheckBoundaries_RejectInvalidDirectSql(int repetition,int interval,double ease,int lapse)
+    {
+        await Context.Database.MigrateAsync(); await MisconceptionTests.SeedAsync(Context);
+        var user=await Context.Users.Select(u=>u.Id).FirstAsync(); var q=await Context.Questions.Select(q=>q.Id).FirstAsync(); var now=DateTime.UtcNow;
+        var failure=await Assert.ThrowsAsync<SqlException>(()=>Context.Database.ExecuteSqlInterpolatedAsync($"INSERT UserReviewStates(UserId,QuestionId,RepetitionCount,IntervalDays,EaseFactor,LapseCount,NextReviewAt,CreatedAt,UpdatedAt) VALUES({user},{q},{repetition},{interval},{(decimal)ease},{lapse},{now},{now},{now})"));
+        Assert.Equal(547,failure.Number); Assert.Empty(await Context.UserReviewStates.ToListAsync());
+    }
+
 }

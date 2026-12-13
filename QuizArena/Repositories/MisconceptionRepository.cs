@@ -32,8 +32,13 @@ public class MisconceptionRepository : IMisconceptionRepository
             .SingleOrDefault(x => x.UserId == userId && x.ConceptId == conceptId);
         if (local != null) return local;
         return await _context.UserMisconceptions
+            .Include(x => x.LastEvidenceLearningEvent)
             .Include(x => x.Cycles.Where(c => c.EndedAt == null))
-                .ThenInclude(c => c.Evidences.OrderBy(e => e.Id).Take(1))
+                .ThenInclude(c => c.Evidences.OrderBy(e => e.LearningEvent.SessionSequence.HasValue ? 1 : 0)
+                    .ThenBy(e => e.LearningEvent.SessionSequence.HasValue ? e.LearningEvent.AnsweredAt : DateTime.MinValue)
+                    .ThenBy(e => e.LearningEvent.SessionSequence ?? e.Id).ThenBy(e => e.Id).Take(1))
+                    .ThenInclude(e => e.LearningEvent)
+            .Include(x => x.Cycles.Where(c => c.EndedAt == null)).ThenInclude(c => c.EvidenceBoundaryEvent)
             .SingleOrDefaultAsync(x => x.UserId == userId && x.ConceptId == conceptId, cancellationToken);
     }
 

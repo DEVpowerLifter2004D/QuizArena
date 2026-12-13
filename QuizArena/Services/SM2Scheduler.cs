@@ -40,11 +40,7 @@ namespace QuizArena.Services
                 LapseCount = 0,
             };
 
-            if (state.RepetitionCount < 0 || state.RepetitionCount == int.MaxValue || state.LapseCount < 0 ||
-                state.LapseCount == int.MaxValue || state.IntervalDays < 0 || state.IntervalDays > MaxIntervalDays ||
-                state.EaseFactor < MinEaseFactor || state.EaseFactor > 99.99m ||
-                (state.RepetitionCount > 0 && state.IntervalDays == 0))
-                throw new ConflictException("Stored review scheduling state is invalid. Please contact support.");
+            ValidateState(state);
             if (quality >= 3 && state.RepetitionCount == int.MaxValue - 1 || quality < 3 && state.LapseCount == int.MaxValue - 1)
                 throw new ConflictException("Review scheduling counter capacity has been reached.");
 
@@ -55,43 +51,38 @@ namespace QuizArena.Services
 
             if (quality < 3)
             {
-                // Lapse: reset repetition, count lapse, restart interval at 1 day.
                 nextRepetition = 0;
                 nextLapse = state.LapseCount + 1;
                 nextInterval = 1;
             }
             else
             {
-                // Success: advance repetition.
                 nextRepetition = state.RepetitionCount + 1;
-
-                if (nextRepetition == 1)
-                    nextInterval = 1;
-                else if (nextRepetition == 2)
-                    nextInterval = 6;
-                else
-                    nextInterval = (int)Math.Min(remainingCalendarDays, Math.Ceiling(state.IntervalDays * state.EaseFactor));
-
-                // Standard SM-2 ease factor update.
+                // Selected variant: interval uses PREVIOUS EF; then quality updates EF.
+                nextInterval = nextRepetition == 1 ? 1 : nextRepetition == 2 ? 6 :
+                    (int)Math.Min(remainingCalendarDays, Math.Ceiling(state.IntervalDays * state.EaseFactor));
             }
 
             var difference = 5 - quality;
             var efDelta = 0.1m - difference * (0.08m + difference * 0.02m);
             nextEase = Math.Clamp(state.EaseFactor + efDelta, MinEaseFactor, 99.99m);
             nextInterval = Math.Min(nextInterval, remainingCalendarDays);
-
-            var nextReview = now.AddDays(nextInterval);
-
             return new Sm2Result
             {
-                Quality = quality,
-                RepetitionCount = nextRepetition,
-                IntervalDays = nextInterval,
-                EaseFactor = nextEase,
-                LapseCount = nextLapse,
-                LastReviewedAt = now,
-                NextReviewAt = nextReview,
+                Quality = quality, RepetitionCount = nextRepetition, IntervalDays = nextInterval,
+                EaseFactor = nextEase, LapseCount = nextLapse, LastReviewedAt = now,
+                NextReviewAt = now.AddDays(nextInterval),
             };
+        }
+
+        public static void ValidateState(UserReviewState? state)
+        {
+            if (state == null) return;
+            if (state.RepetitionCount < 0 || state.RepetitionCount == int.MaxValue || state.LapseCount < 0 ||
+                state.LapseCount == int.MaxValue || state.IntervalDays < 0 || state.IntervalDays > MaxIntervalDays ||
+                state.EaseFactor < MinEaseFactor || state.EaseFactor > 99.99m ||
+                (state.RepetitionCount > 0 && state.IntervalDays == 0))
+                throw new ConflictException("Stored review scheduling state is invalid. Please contact support.");
         }
 
         public sealed record Sm2Result
@@ -101,7 +92,7 @@ namespace QuizArena.Services
             public int IntervalDays { get; init; }
             public decimal EaseFactor { get; init; }
             public int LapseCount { get; init; }
-            public DateTime LastReviewedAt { get; init; }
+            public DateTime? LastReviewedAt { get; init; }
             public DateTime NextReviewAt { get; init; }
         }
     }

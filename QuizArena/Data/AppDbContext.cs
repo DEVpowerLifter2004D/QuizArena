@@ -62,6 +62,15 @@ public DbSet<SrsIdempotencyRecord> SrsIdempotencyRecords { get; set; } = null!;
         {
             base.OnModelCreating(modelBuilder);
             MisconceptionModelConfiguration.Configure(modelBuilder);
+            modelBuilder.Entity<Question>().Property(q => q.CalibrationVersion).IsConcurrencyToken();
+            modelBuilder.Entity<LearningEvent>().ToTable(t =>
+                t.HasCheckConstraint("CK_LearningEvents_SessionSequence", "[SessionSequence] IS NULL OR [SessionSequence] > 0"));
+            modelBuilder.Entity<StudyAnswer>().ToTable(t =>
+                t.HasCheckConstraint("CK_StudyAnswers_SessionSequence", "[SessionSequence] IS NULL OR [SessionSequence] > 0"));
+            modelBuilder.Entity<LearningEvent>().HasIndex(e => new { e.SessionId, e.SessionSequence }).IsUnique()
+                .HasFilter("[SessionSequence] IS NOT NULL");
+            modelBuilder.Entity<StudyAnswer>().HasIndex(e => new { e.SessionId, e.SessionSequence }).IsUnique()
+                .HasFilter("[SessionSequence] IS NOT NULL");
             modelBuilder.Entity<UserLearningProgress>(entity =>
             {
                 entity.ToTable("UserLearningProgress");

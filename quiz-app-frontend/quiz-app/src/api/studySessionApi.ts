@@ -10,6 +10,7 @@ export type FlashcardOutcome = 'SELF_MASTERED' | 'SELF_NOT_MASTERED';
 export interface StudyAnswerInput {
   questionId: number;
   attemptNo: number;
+  sequence?: number;
   chosenOptionKey: string | null;
   chosenOptionKeys?: string[];
   timeSpentSeconds: number | null;
@@ -19,9 +20,18 @@ export interface StudyAnswerInput {
 export interface FinishStudySessionPayload {
   clientKey: string;
   mode: StudySessionMode;
-  quizSetId: number;
+  quizSetId: number | null;
   startedAt: string;
   answers: StudyAnswerInput[];
+}
+
+export interface StudySessionResult {
+  sessionId: number;
+  wasAlreadyRecorded: boolean;
+  hasObjectiveAccuracy: boolean;
+  objectiveAccuracy: number | null;
+  selfMasteredCount: number | null;
+  selfNotMasteredCount: number | null;
 }
 
 export const studySessionApi = {

@@ -402,7 +402,7 @@ function Calendar({ activities }: { activities: StudyActivity[] }) {
                   tabIndex={0}
                   aria-label={
                     act
-                      ? `${dateLabel}: ${act.questions} questions, ${act.accuracy}% accuracy, ${act.studyMinutes} minutes`
+                      ? `${dateLabel}: ${act.questions} questions, ${act.questions > 0 ? `${act.accuracy}% accuracy` : 'chưa có chấm điểm khách quan'}, ${act.studyMinutes} minutes`
                       : `${dateLabel}: no activity`
                   }
                   className={styles.calCell}
@@ -415,7 +415,7 @@ function Calendar({ activities }: { activities: StudyActivity[] }) {
                   {active && (
                     <span className={styles.calTooltip}>
                       <div className={styles.calTipDate}>{dateLabel}</div>
-                      <div className={styles.calTipRow}>{act!.questions} questions · {act!.accuracy}% · {act!.studyMinutes}m</div>
+                      <div className={styles.calTipRow}>{act!.questions} questions · {act!.questions > 0 ? `${act!.accuracy}%` : 'Chưa có chấm điểm'} · {act!.studyMinutes}m</div>
                     </span>
                   )}
                 </button>
@@ -584,9 +584,9 @@ export default function AnalyticsPage() {
                 <StatCard
                   icon="target"
                   label="Accuracy"
-                  value={`${data.overview.accuracy}%`}
+                   value={data.overview.questionsAnswered > 0 ? `${data.overview.objectiveAccuracy ?? data.overview.accuracy}%` : 'Chưa có chấm điểm'}
                   delta={{
-                    text: formatDelta(data.overview.accuracyDelta),
+                     text: data.overview.questionsAnswered > 0 ? formatDelta(data.overview.accuracyDelta) : 'Không tính tự đánh giá',
                     direction: data.overview.accuracyDelta >= 0 ? 'up' : 'down',
                   }}
                 />
@@ -632,7 +632,7 @@ export default function AnalyticsPage() {
                   ))}
                 </div>
               </div>
-              <PerformanceChart points={data.performance} />
+              <PerformanceChart points={data.performance.filter(p => p.questions > 0)} />
             </section>
 
             {/* D. Strength / Weakness */}

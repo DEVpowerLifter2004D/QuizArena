@@ -68,7 +68,7 @@ public class HardeningTests
         var replay = await service.ProcessReviewAsync(new() { QuestionId = q, Rating = "GOOD" }, userId, "key-1");
         Assert.Equal(JsonSerializer.Serialize(first), JsonSerializer.Serialize(replay));
         Assert.Equal(Enumerable.Range(1, 5), await context.LearningEvents.OrderBy(x => x.AttemptNo).Select(x => x.AttemptNo).ToListAsync());
-        Assert.Equal(5, (await context.UserReviewStates.SingleAsync()).RepetitionCount);
+        Assert.Equal(1, (await context.UserReviewStates.SingleAsync()).RepetitionCount);
         Assert.Equal(5, await context.SrsIdempotencyRecords.CountAsync());
         Assert.Equal(5, await context.StudySessions.CountAsync());
         Assert.Empty(await context.MisconceptionEvidence.ToListAsync());
@@ -123,7 +123,7 @@ public class HardeningTests
         await Assert.ThrowsAsync<DbUpdateException>(() => new SrsService(repository.Object)
             .ProcessReviewAsync(new() { QuestionId = 1, Rating = "GOOD" }, 1, null));
         repository.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-        repository.Verify(x => x.ClearTracking(), Times.Never);
+        repository.Verify(x => x.ClearTracking(), Times.Once);
     }
 
     [Theory]

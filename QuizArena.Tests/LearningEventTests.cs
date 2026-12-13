@@ -156,8 +156,8 @@ public class LearningEventTests
         SeedSet(ctx);
         var svc = new StudySessionService(ctx);
         var key = Guid.NewGuid();
-        Func<Task<StudySessionResultDto>> send = () => svc.FinishSessionAsync(1,
-            Payload("SMART_PRACTICE", 12, key, Objective(101, "A")));
+        var request = Payload("SMART_PRACTICE", 12, key, Objective(101, "A"));
+        Func<Task<StudySessionResultDto>> send = () => svc.FinishSessionAsync(1, request);
 
         var first = await send();
         var second = await send();

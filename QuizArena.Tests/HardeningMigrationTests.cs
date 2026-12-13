@@ -51,7 +51,8 @@ public class HardeningMigrationTests : HardeningSqlDatabase
         var questionId = await Context.Questions.OrderBy(x => x.Id).Select(x => x.Id).FirstAsync();
         var now = DateTime.UtcNow;
         var session = new StudySession { ClientKey = Guid.NewGuid(), UserId = userId, Mode = "REVIEW", StartedAt = now, FinishedAt = now, TotalQuestions = 1, CorrectCount = 1 };
-        Context.StudySessions.Add(session);
+        await Context.Database.ExecuteSqlInterpolatedAsync($"INSERT StudySessions(ClientKey,UserId,Mode,StartedAt,FinishedAt,DurationSeconds,TotalQuestions,CorrectCount) VALUES({session.ClientKey},{userId},N'REVIEW',{now},{now},0,1,1)");
+        session.Id = await Context.StudySessions.Select(s => s.Id).SingleAsync();
         Context.UserReviewStates.Add(new UserReviewState
         {
             UserId = userId, QuestionId = questionId, RepetitionCount = 1, IntervalDays = 1,
@@ -79,6 +80,9 @@ public class HardeningMigrationTests : HardeningSqlDatabase
         Assert.Equal(1, source.AttemptNo);
         Assert.Equal(seed.SessionId, source.SessionId);
         Assert.Null(source.DiagnosisProcessedAt); // No historical diagnosis backfill.
+        Assert.Null(source.SrsProcessedAt);
+        Assert.Null(source.SessionSequence);
+        Assert.Null(source.SrsResult);
         Assert.Equal(1, (await Context.UserReviewStates.SingleAsync()).RepetitionCount);
         Context.ChangeTracker.Clear();
         await new QuizArena.Services.SrsService(new QuizArena.Repositories.SrsRepository(Context))

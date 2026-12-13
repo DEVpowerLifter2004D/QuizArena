@@ -27,13 +27,13 @@ public class UserConceptMasteryService : IUserConceptMasteryService
         var events = await _repository.GetProjectionEventsAsync(userId, cancellationToken);
         var mappings = await _repository.GetProjectionMappingsAsync(events.Select(e => e.QuestionId).Distinct().ToArray(), cancellationToken);
         var calculated = MasteryCalculator.Calculate(userId, events, mappings, cancellationToken);
-        var previous = await _repository.GetProjectionRowsAsync(userId, cancellationToken);
-        _repository.RemoveProjectionRows(previous.Where(m => !calculated.ContainsKey(m.ConceptId)));
+        var previous = (await _repository.GetProjectionRowsAsync(userId, cancellationToken)).ToDictionary(m => m.ConceptId);
+        _repository.RemoveProjectionRows(previous.Values.Where(m => !calculated.ContainsKey(m.ConceptId)));
         var now = DateTime.UtcNow;
         foreach (var pair in calculated)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var row = previous.SingleOrDefault(m => m.ConceptId == pair.Key);
+            var row = previous.GetValueOrDefault(pair.Key);
             if (row == null) { row = pair.Value; _repository.AddProjectionRow(row); }
             else
             {
@@ -44,7 +44,6 @@ public class UserConceptMasteryService : IUserConceptMasteryService
             }
             row.UpdatedAt = now;
         }
-        await _repository.RecalibrateAsync(events, cancellationToken);
     }
 
     public Task<List<MasteryDto>> RebuildUserAsync(int userId) => RebuildUserAsync(userId, CancellationToken.None);

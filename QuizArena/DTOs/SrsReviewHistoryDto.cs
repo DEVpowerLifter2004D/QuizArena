@@ -7,6 +7,7 @@ namespace QuizArena.DTOs
     /// </summary>
     public class SrsReviewHistoryDto
     {
+        public string? SchedulingOutcome { get; set; }
         [JsonPropertyName("questionId")]
         public int QuestionId { get; set; }
 

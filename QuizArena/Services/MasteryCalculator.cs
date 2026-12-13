@@ -11,9 +11,7 @@ public static class MasteryCalculator
         var result = new Dictionary<int, UserConceptMastery>();
         // The unique stream key is a durable tie-breaker even BEFORE SQL assigns IDs.
         // Never use temporary EF identities or the client array order for a replay.
-        var events = source.DistinctBy(e => (e.UserId, e.QuestionId, e.Mode, e.AttemptNo))
-            .OrderBy(e => e.AnsweredAt).ThenBy(e => e.Mode, StringComparer.Ordinal)
-            .ThenBy(e => e.QuestionId).ThenBy(e => e.AttemptNo);
+        var events = LearningEventOrder.Order(source.DistinctBy(e => (e.UserId, e.QuestionId, e.Mode, e.AttemptNo)));
         foreach (var e in events)
         {
             cancellationToken.ThrowIfCancellationRequested();

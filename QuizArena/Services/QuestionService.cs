@@ -42,6 +42,8 @@ namespace QuizArena.Services
             await ThrowIfDuplicateInQuizSetAsync(questionDto.QuizSetId, questionDto.QuestionText, excludeQuestionId: null);
 
             var question = _mapper.Map<Question>(questionDto);
+            question.Options = questionDto.Options.Select(o => new QuestionOption
+            { Key = o.Key, Text = o.Text, ImageUrl = o.ImageUrl, IsCorrect = o.IsCorrect, DisplayOrder = o.DisplayOrder }).ToList();
             question.CreatorId = questionDto.UserId;
             // Phase 1 governance: approval state is server-controlled.
             // Client-supplied IsApproved is ignored (see UserProfile mapping) and
@@ -130,7 +132,15 @@ namespace QuizArena.Services
                     "Question {QuestionId} edited by owner {UserId}; reset to draft for re-review.",
                     questionId, userId);
             }
-            question.Options = _mapper.Map<List<QuestionOption>>(questionDto.Options);
+            // Reuse tracked options by normalized key; client option identities cannot attach a foreign graph.
+            var previousOptions = question.Options.ToDictionary(o => o.Key, StringComparer.OrdinalIgnoreCase);
+            question.Options = questionDto.Options.Select(o =>
+            {
+                var option = previousOptions.GetValueOrDefault(o.Key) ?? new QuestionOption();
+                option.Key = o.Key; option.Text = o.Text; option.ImageUrl = o.ImageUrl;
+                option.IsCorrect = o.IsCorrect; option.DisplayOrder = o.DisplayOrder;
+                return option;
+            }).ToList();
             await ThrowIfDuplicateInQuizSetAsync(question.QuizSetId, question.QuestionText, excludeQuestionId: questionId);
             await _questionRepository.UpdateQuestionAsync(question);
             return _mapper.Map<QuestionDto>(question);

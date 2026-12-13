@@ -7,6 +7,8 @@ namespace QuizArena.DTOs
     /// </summary>
     public class AnalyticsOverviewDto
     {
+        public bool HasObjectiveAccuracy => QuestionsAnswered > 0;
+        public int? ObjectiveAccuracy => HasObjectiveAccuracy ? Accuracy : null;
         public int QuestionsAnswered { get; set; }
         public int Accuracy { get; set; }
         public int StudyMinutes { get; set; }
@@ -18,6 +20,8 @@ namespace QuizArena.DTOs
 
     public class PerformancePointDto
     {
+        public bool HasObjectiveAccuracy => Questions > 0;
+        public int? ObjectiveAccuracy => HasObjectiveAccuracy ? Accuracy : null;
         public string Date { get; set; } = string.Empty;
         public string Label { get; set; } = string.Empty;
         public int Accuracy { get; set; }
@@ -37,6 +41,8 @@ namespace QuizArena.DTOs
 
     public class StudyActivityDto
     {
+        public bool HasObjectiveAccuracy => Questions > 0;
+        public int? ObjectiveAccuracy => HasObjectiveAccuracy ? Accuracy : null;
         public string Date { get; set; } = string.Empty;
         public string Weekday { get; set; } = string.Empty;
         public int Day { get; set; }

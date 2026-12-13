@@ -53,6 +53,8 @@ namespace QuizArena.Models
         /// </summary>
         [Range(1, 3)]
         public int? CalibratedDifficulty { get; set; }
+        /// <summary>Question-scoped optimistic calibration fence, changed on every aggregate write.</summary>
+        [JsonIgnore] public Guid CalibrationVersion { get; set; } = Guid.NewGuid();
 
         // "MultipleChoice" | "TrueFalse" | "MultipleCorrect" (mo rong sau)
         [Required]

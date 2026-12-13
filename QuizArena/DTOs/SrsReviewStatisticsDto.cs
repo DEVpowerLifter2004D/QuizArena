@@ -29,6 +29,9 @@ namespace QuizArena.DTOs
 
         [JsonPropertyName("successRate")]
         public double SuccessRate { get; set; }
+        public int ObjectiveReviewCount { get; set; }
+        public bool HasObjectiveAccuracy { get; set; }
+        public double? ObjectiveAccuracy { get; set; }
 
         [JsonPropertyName("totalTrackedQuestions")]
         public int TotalTrackedQuestions { get; set; }

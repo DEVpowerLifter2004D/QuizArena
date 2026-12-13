@@ -75,8 +75,19 @@ namespace QuizArena.Repositories
 
         public async Task UpdateQuestionAsync(Question question)
         {
-            _context.Questions.Update(question);
-            await _context.SaveChangesAsync();
+            // Services load a tracked entity. Never broadly Update a stale question graph:
+            // calibration is exclusively owned by the learning writer.
+            if (_context.Entry(question).State == EntityState.Detached)
+                throw new ConflictException("Question must be reloaded before it can be edited.");
+            _context.ChangeTracker.DetectChanges();
+            _context.Entry(question).Property(q => q.CalibratedDifficulty).IsModified = false;
+            _context.Entry(question).Property(q => q.CalibrationVersion).IsModified = false;
+            try { await _context.SaveChangesAsync(); }
+            catch (DbUpdateConcurrencyException)
+            {
+                _context.ChangeTracker.Clear();
+                throw new ConflictException("Question changed concurrently. Reload it and retry the edit.");
+            }
         }
 
         public async Task DeleteQuestionAsync(int questionId)

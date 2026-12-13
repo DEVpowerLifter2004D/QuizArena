@@ -105,6 +105,8 @@ namespace QuizArena.Models
         /// <summary>Owning solo session (1:1 with the sibling StudyAnswer).</summary>
         [Required]
         public int SessionId { get; set; }
+        /// <summary>Validated 1-based order in the owning session; null for historical events.</summary>
+        public int? SessionSequence { get; set; }
         [JsonIgnore]
         public StudySession Session { get; set; } = null!;
 
@@ -114,6 +116,7 @@ namespace QuizArena.Models
         public DateTime? DiagnosisProcessedAt { get; set; }
         /// <summary>Atomic scheduling receipt. Historical events are never automatically backfilled.</summary>
         public DateTime? SrsProcessedAt { get; set; }
+        [MaxLength(40)] public string? SrsResult { get; set; }
         /// <summary>Receipt outcome; legacy receipts remain nullable and are never automatically replayed.</summary>
         [MaxLength(40)] public string? DiagnosisResult { get; set; }
 

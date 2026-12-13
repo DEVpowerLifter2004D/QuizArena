@@ -22,7 +22,12 @@ public class MasteryRepository : IMasteryRepository
 
     public async Task<List<LearningEvent>> GetProjectionEventsAsync(int userId, CancellationToken cancellationToken = default)
     {
-        var stored = await _context.LearningEvents.AsNoTracking().Where(e => e.UserId == userId).ToListAsync(cancellationToken);
+        var stored = await _context.LearningEvents.AsNoTracking().Where(e => e.UserId == userId)
+            .Select(e => new LearningEvent
+            {
+                UserId = e.UserId, QuestionId = e.QuestionId, Mode = e.Mode, AttemptNo = e.AttemptNo,
+                Outcome = e.Outcome, AnsweredAt = e.AnsweredAt, SessionSequence = e.SessionSequence,
+            }).ToListAsync(cancellationToken);
         return stored.Concat(_context.ChangeTracker.Entries<LearningEvent>()
             .Where(e => e.State == EntityState.Added && e.Entity.UserId == userId).Select(e => e.Entity)).ToList();
     }
@@ -53,22 +58,37 @@ public class MasteryRepository : IMasteryRepository
 
     public async Task RecalibrateAsync(IReadOnlyList<LearningEvent> events, CancellationToken cancellationToken = default)
     {
-        var ids = events.Select(e => e.QuestionId).Distinct().ToArray();
+        var ids = events.Where(e => e.IsCorrect.HasValue && (e.Mode is "LEARN" or "TEST" or "EXAM" or "SMART_PRACTICE") &&
+                e.ReviewRating == null).Select(e => e.QuestionId).Distinct().OrderBy(id => id).ToArray();
         if (ids.Length == 0) return;
+        // Read the question fence BEFORE aggregate history. Change it even if the category is unchanged.
+        // Fresh query matters when the grading query already tracked a Question before a rival commit.
+        var fences = await _context.Questions.AsNoTracking().Where(q => ids.Contains(q.Id)).OrderBy(q => q.Id)
+            .Select(q => new { q.Id, q.CalibrationVersion }).ToListAsync(cancellationToken);
+        var local = _context.Questions.Local.ToDictionary(q => q.Id);
+        var questions = new List<Question>();
+        foreach (var fence in fences)
+        {
+            if (!local.TryGetValue(fence.Id, out var question))
+            { question = new Question { Id = fence.Id }; _context.Attach(question); }
+            _context.Entry(question).Property(q => q.CalibrationVersion).OriginalValue = fence.CalibrationVersion;
+            question.CalibrationVersion = Guid.NewGuid();
+            questions.Add(question);
+        }
         // Aggregate global calibration in SQL; never materialize every user's answers.
         var stored = await _context.LearningEvents.AsNoTracking().Where(e => ids.Contains(e.QuestionId) && e.IsCorrect != null &&
-                e.Mode != "REVIEW" && e.ReviewRating == null)
+                (e.Mode == "LEARN" || e.Mode == "TEST" || e.Mode == "EXAM" || e.Mode == "SMART_PRACTICE") && e.ReviewRating == null)
             .GroupBy(e => e.QuestionId).Select(g => new { QuestionId = g.Key, Total = g.Count(), Correct = g.Count(e => e.IsCorrect == true) })
             .ToListAsync(cancellationToken);
         var groups = stored.ToDictionary(e => e.QuestionId, e => (e.Total, e.Correct));
         foreach (var group in _context.ChangeTracker.Entries<LearningEvent>()
-            .Where(e => e.State == EntityState.Added && e.Entity.IsCorrect != null && e.Entity.Mode != "REVIEW" && e.Entity.ReviewRating == null)
+            .Where(e => e.State == EntityState.Added && e.Entity.IsCorrect != null &&
+                (e.Entity.Mode == "LEARN" || e.Entity.Mode == "TEST" || e.Entity.Mode == "EXAM" || e.Entity.Mode == "SMART_PRACTICE") && e.Entity.ReviewRating == null)
             .Select(e => e.Entity).GroupBy(e => e.QuestionId))
         {
             var previous = groups.GetValueOrDefault(group.Key);
             groups[group.Key] = (previous.Total + group.Count(), previous.Correct + group.Count(e => e.IsCorrect == true));
         }
-        var questions = await _context.Questions.Where(q => ids.Contains(q.Id)).ToListAsync(cancellationToken);
         foreach (var q in questions)
         {
             if (!groups.TryGetValue(q.Id, out var stats) || stats.Total < UserConceptMasteryService.MinCalibrationSample)

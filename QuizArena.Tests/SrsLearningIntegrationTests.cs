@@ -55,7 +55,7 @@ public class SrsLearningIntegrationTests
         Assert.Equal(3, events.Count); Assert.Equal(3, await context.StudyAnswers.CountAsync());
         Assert.All(events, e => { Assert.NotNull(e.SrsProcessedAt); Assert.Equal("QUIZ", e.ReviewMethod); Assert.Null(e.ReviewRating); Assert.Null(e.TimeSpentSeconds); });
         Assert.Equal(new[] { 0, 4, 4 }, events.Select(e => e.QualityScore!.Value));
-        Assert.Equal(1, (await context.UserReviewStates.SingleAsync(s => s.QuestionId == questions[0])).RepetitionCount);
+        Assert.Equal(0, (await context.UserReviewStates.SingleAsync(s => s.QuestionId == questions[0])).RepetitionCount);
         Assert.Equal(3, before.SeenCount); Assert.Single(await context.MisconceptionEvidence.ToListAsync());
         var replay = await finish.FinishSessionAsync(user, request);
         Assert.Equal(first.SessionId, replay.SessionId); Assert.True(replay.WasAlreadyRecorded);
@@ -64,7 +64,7 @@ public class SrsLearningIntegrationTests
         var rebuilt = (await Mastery(context).RebuildUserAsync(user)).Single();
         Assert.Equal(before.MasteryScore, rebuilt.MasteryScore); Assert.Equal(before.SeenCount, rebuilt.SeenCount);
         Assert.Single(await context.StudySessions.ToListAsync()); Assert.Equal(3, await context.LearningEvents.CountAsync());
-        Assert.Equal(1, (await context.UserReviewStates.SingleAsync(s => s.QuestionId == questions[0])).RepetitionCount);
+        Assert.Equal(0, (await context.UserReviewStates.SingleAsync(s => s.QuestionId == questions[0])).RepetitionCount);
         Assert.Equal(3, (await new SrsService(new SrsRepository(context)).GetStatisticsAsync(user)).TotalReviewed);
     }
 
@@ -156,7 +156,8 @@ public class SrsLearningIntegrationTests
         Assert.Equal(questions[1].Id, historyNext.Items.Single().QuestionId);
         var stats = await service.GetStatisticsAsync(user);
         Assert.Equal(2, stats.TotalDue); Assert.Equal(2, stats.TotalOverdue); Assert.Equal(2, stats.TotalTrackedQuestions);
-        Assert.Equal(3, stats.TotalReviewed); Assert.Equal(1.0, stats.SuccessRate); Assert.Null(stats.TotalMastered);
+        Assert.Equal(3, stats.TotalReviewed); Assert.Equal(0.0, stats.SuccessRate); Assert.Null(stats.TotalMastered);
+        Assert.False(stats.HasObjectiveAccuracy); Assert.Null(stats.ObjectiveAccuracy);
         Assert.Empty((await service.GetDueReviewsAsync(user + 1, 1, 20)).Items);
         Assert.Empty((await service.GetReviewHistoryAsync(user + 1, null, null, null, null, 1, 20)).Items);
         await Assert.ThrowsAsync<ValidException>(() => service.GetReviewHistoryAsync(user, null, DateTime.UtcNow, DateTime.UtcNow.AddDays(-1), null, 1, 20));

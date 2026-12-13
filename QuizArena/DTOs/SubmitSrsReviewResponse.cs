@@ -16,6 +16,8 @@ namespace QuizArena.DTOs
 
     public class SrsReviewData
     {
+        [JsonPropertyName("schedulingApplied")] public bool SchedulingApplied { get; set; }
+        [JsonPropertyName("schedulingOutcome")] public string? SchedulingOutcome { get; set; }
         [JsonPropertyName("questionId")]
         public int QuestionId { get; set; }
 

@@ -69,16 +69,6 @@ namespace QuizArena.Interfaces
         /// </summary>
         Task<List<UserConceptMastery>> GetUserConceptMasteriesAsync(int userId, List<int> conceptIds, CancellationToken cancellationToken = default);
 
-        /// <summary>
-        /// Adds a new UserConceptMastery row.
-        /// </summary>
-        Task AddUserConceptMasteryAsync(UserConceptMastery mastery, CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// Updates an existing UserConceptMastery row.
-        /// </summary>
-        Task UpdateUserConceptMasteryAsync(UserConceptMastery mastery, CancellationToken cancellationToken = default);
-
         // --- QuestionConcept (authoritative concept mapping for mastery) ---
 
         /// <summary>

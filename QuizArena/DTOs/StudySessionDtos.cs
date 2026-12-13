@@ -10,6 +10,8 @@ namespace QuizArena.DTOs
 
         /// <summary>1-based attempt number per question. AttemptNo = 1 is canonical for analytics.</summary>
         public int AttemptNo { get; set; } = 1;
+        /// <summary>Optional actual answer order; provide contiguous 1..N for every answer or omit all.</summary>
+        public int? Sequence { get; set; }
 
         /// <summary>Single chosen key ("A".."H"). Null/empty = left unanswered (graded incorrect).</summary>
         public string? ChosenOptionKey { get; set; }
@@ -60,6 +62,10 @@ namespace QuizArena.DTOs
         public int CorrectCount { get; set; }
 
         public float Accuracy { get; set; }
+        public bool HasObjectiveAccuracy { get; set; }
+        public float? ObjectiveAccuracy { get; set; }
+        public int? SelfMasteredCount { get; set; }
+        public int? SelfNotMasteredCount { get; set; }
         public int DurationSeconds { get; set; }
 
         /// <summary>True when this clientKey was already recorded (idempotent replay).</summary>

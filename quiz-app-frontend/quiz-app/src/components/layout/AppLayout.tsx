@@ -13,6 +13,8 @@ const mainLinks = [
   { href: '/dashboard', icon: 'dashboard', label: 'Dashboard' },
   { href: '/arena', icon: 'sports_esports', label: 'Arena' },
   { href: '/quiz-sets', icon: 'category', label: 'Quiz Sets' },
+  { href: '/srs', icon: 'event_repeat', label: 'Ôn tập SRS' },
+  { href: '/learning-progress', icon: 'insights', label: 'Tiến độ học tập' },
   { href: '/ai-battle', icon: 'smart_toy', label: 'AI Battle', badge: 'BETA' },
 ];
 

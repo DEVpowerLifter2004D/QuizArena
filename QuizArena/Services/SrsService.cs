@@ -51,11 +51,12 @@ namespace QuizArena.Services
             if (request == null || request.QuestionId <= 0) throw new ValidException("A positive questionId is required.");
             SrsInput.Key(idempotencyKey);
             cancellationToken.ThrowIfCancellationRequested();
+            var operationTime = DateTime.UtcNow;
             for (var attempt = 1; ; attempt++)
             {
                 try
                 {
-                    return await ProcessReviewCoreAsync(request, userId, idempotencyKey, cancellationToken);
+                    return await ProcessReviewCoreAsync(request, userId, idempotencyKey, operationTime, cancellationToken);
                 }
                 catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException ||
                     SqlServerWriteConflicts.IsUniqueViolation(ex,
@@ -74,11 +75,12 @@ namespace QuizArena.Services
                         throw new ConflictException("Concurrent review could not be committed. Please retry.");
                     }
                 }
+                catch { _repository.ClearTracking(); throw; }
             }
         }
 
         private async Task<SubmitSrsReviewResponse> ProcessReviewCoreAsync(
-            SubmitSrsReviewRequest request, int userId, string? idempotencyKey, CancellationToken cancellationToken = default)
+            SubmitSrsReviewRequest request, int userId, string? idempotencyKey, DateTime operationTime, CancellationToken cancellationToken = default)
         {
             // 1. Normalize + validate rating.
             var ratingNormalized = (request.Rating ?? string.Empty).Trim().ToUpperInvariant();
@@ -125,7 +127,7 @@ namespace QuizArena.Services
             // 4. Concurrency: read-compute-write cycle under DB backstop.
             //    Unique index (UserId, QuestionId) + RowVersion optimistic concurrency
             //    handle multi-instance races; no SemaphoreSlim as sole mechanism.
-            var now = DateTime.UtcNow;
+            var now = operationTime;
             var state = await _repository.GetByUserAndQuestionAsync(userId, request.QuestionId, cancellationToken);
             bool isNew = state == null;
 
@@ -145,20 +147,15 @@ namespace QuizArena.Services
             }
 
             // 5. Run SM-2 scheduler.
-            var sm2 = SM2Scheduler.Compute(state, quality);
+            var decision = SrsSchedulingPolicy.Evaluate(isNew ? null : state, quality, now);
+            var sm2 = decision.Schedule;
 
             // 6. Update state fields.
-            state.RepetitionCount = sm2.RepetitionCount;
-            state.IntervalDays = sm2.IntervalDays;
-            state.EaseFactor = sm2.EaseFactor;
-            state.LastReviewedAt = sm2.LastReviewedAt;
-            state.NextReviewAt = sm2.NextReviewAt;
-            state.LapseCount = sm2.LapseCount;
-            state.UpdatedAt = now;
+            SrsSchedulingPolicy.Apply(state, decision, now);
 
             if (isNew)
                 await _repository.AddAsync(state, cancellationToken);
-            else
+            else if (decision.Applied)
                 await _repository.UpdateAsync(state, cancellationToken);
 
             // 7. Write LearningEvent. SessionId (required FK) is satisfied by a
@@ -175,7 +172,7 @@ namespace QuizArena.Services
                 FinishedAt = now,
                 DurationSeconds = 0,
                 TotalQuestions = 1,
-                CorrectCount = isCorrect ? 1 : 0,
+                CorrectCount = 0, // A subjective self-rating is not objective accuracy.
             };
             await _repository.AddStudySessionAsync(session, cancellationToken);
 
@@ -185,19 +182,21 @@ namespace QuizArena.Services
                 QuestionId = request.QuestionId,
                 Mode = "REVIEW",
                 AttemptNo = await _repository.GetNextReviewAttemptAsync(userId, request.QuestionId, cancellationToken),
-                Outcome = isCorrect ? LearningOutcomes.Correct : LearningOutcomes.Incorrect,
-                IsCorrect = isCorrect,
+                Outcome = isCorrect ? LearningOutcomes.SelfMastered : LearningOutcomes.SelfNotMastered,
+                IsCorrect = null,
                 TimeSpentSeconds = null,
                 AnsweredAt = now,
                 DifficultySnapshot = question.Difficulty,
                 CategoryIdSnapshot = question.CategoryId,
                 QuizSetId = null,
                 Session = session,
+                SessionSequence = 1,
                 QualityScore = quality,
                 ReviewMethod = "SM2",
                 ReviewRating = ratingNormalized,
                 CreatedAt = now,
                 SrsProcessedAt = now,
+                SrsResult = decision.Outcome,
             };
             await _repository.AddLearningEventAsync(learningEvent, cancellationToken);
 
@@ -208,6 +207,8 @@ namespace QuizArena.Services
             // 9. Build response data + durable idempotency record (added to tracker
             //    before the atomic save so everything commits in one transaction).
             var data = BuildResponseData(state, sm2, quality, ratingNormalized);
+            data.SchedulingApplied = decision.Applied;
+            data.SchedulingOutcome = decision.Outcome;
             var response = new SubmitSrsReviewResponse
             {
                 Success = true,
@@ -312,6 +313,9 @@ namespace QuizArena.Services
                 TotalReviewsToday = aggregate.TotalReviewsToday,
                 ReviewsByRating = aggregate.ReviewsByRating,
                 SuccessRate = aggregate.SuccessRate,
+                ObjectiveReviewCount = aggregate.ObjectiveReviewCount,
+                ObjectiveAccuracy = aggregate.ObjectiveAccuracy,
+                HasObjectiveAccuracy = aggregate.ObjectiveReviewCount > 0,
                 TotalTrackedQuestions = aggregate.TotalTrackedQuestions,
             };
         }

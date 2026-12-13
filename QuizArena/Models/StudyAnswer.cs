@@ -37,6 +37,9 @@ namespace QuizArena.Models
         /// </summary>
         [MaxLength(5)]
         public string? ChosenOptionKey { get; set; }
+        /// <summary>Complete normalized option set. Null means historical selection is unknown.</summary>
+        public string? ChosenOptionKeysJson { get; set; }
+        public int? SessionSequence { get; set; }
 
         /// <summary>
         /// Server-graded from QuestionOptions. Null = ungraded review

@@ -33,7 +33,7 @@ public class HardeningSqlTests : HardeningSqlDatabase
             new SrsService(new SrsRepository(left), MisconceptionTests.Diagnosis(left)).ProcessReviewAsync(new() { QuestionId = questionId, Rating = "GOOD" }, userId, "concurrent-left"),
             new SrsService(new SrsRepository(right), MisconceptionTests.Diagnosis(right)).ProcessReviewAsync(new() { QuestionId = questionId, Rating = "GOOD" }, userId, "concurrent-right"));
         Assert.Equal(Enumerable.Range(1, 5), await Context.LearningEvents.OrderBy(x => x.AttemptNo).Select(x => x.AttemptNo).ToListAsync());
-        Assert.Equal(5, (await Context.UserReviewStates.SingleAsync()).RepetitionCount);
+        Assert.Equal(1, (await Context.UserReviewStates.SingleAsync()).RepetitionCount);
         Assert.Equal(5, await Context.SrsIdempotencyRecords.CountAsync());
         Assert.Equal(5, await Context.LearningEvents.CountAsync(x => x.DiagnosisProcessedAt != null));
         Assert.Empty(await Context.MisconceptionEvidence.ToListAsync());

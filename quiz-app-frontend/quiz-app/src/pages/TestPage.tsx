@@ -1,11 +1,9 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { quizSetApi, type QuestionDto } from '../api/quizSetApi';
-import {
-  newStudyClientKey,
-  trackStudySessionFinish,
-  type StudyAnswerInput,
-} from '../api/studySessionApi';
+import type { StudyAnswerInput } from '../api/studySessionApi';
+import { useLearningSession } from '../hooks/useLearningSession';
+import LearningSaveNotice from '../components/LearningSaveNotice';
 import StudyShell from './StudyShell';
 import StudySidebar, { studySidebarCSS, type StudyNavState } from './StudySidebar';
 
@@ -20,6 +18,9 @@ type TestPhase = 'playing' | 'submit-confirm' | 'result';
 export default function TestPage() {
   const navigate = useNavigate();
   const { quizSetId } = useParams();
+  const session = useLearningSession('TEST', Number(quizSetId));
+  const answerOrder = useRef<number[]>([]);
+  const saveNotice = <LearningSaveNotice status={session.status} error={session.error} retry={() => session.finish()} />;
   const [questions, setQuestions] = useState<QuestionDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -33,9 +34,6 @@ export default function TestPage() {
   const mainRef = useRef<HTMLElement>(null);
 
   // ── Analytics tracking (Phase 2A): fire-and-forget, never blocks the result UI ──
-  const startedAtRef = useRef<string | null>(null);
-  const clientKeyRef = useRef<string | null>(null);
-  const trackSentRef = useRef(false);
   const dataRef = useRef<{ questions: QuestionDto[]; records: Map<number, AnswerRecord> }>({
     questions: [],
     records: new Map(),
@@ -67,7 +65,6 @@ export default function TestPage() {
         if (!active) return;
         setQuestions(data);
         setSetTitle(detail?.title || 'Bộ đề');
-        startedAtRef.current = new Date().toISOString();
         const timeLimit = Math.min(Math.max(data.length * 60, 300), 1800);
         setTimeLeft(timeLimit);
       })
@@ -93,54 +90,42 @@ export default function TestPage() {
   };
 
   const toggleOption = useCallback((key: string) => {
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || session.isFinalized) return;
+    session.markDirty();
+    if (!answerOrder.current.includes(index)) answerOrder.current.push(index);
     setRecords(prev => {
       const next = new Map(prev);
       const existing = next.get(index);
-      const chosen = existing ? [...existing.chosenKeys] : [];
+      const chosen = question?.questionType === 'MultipleCorrect' ? (existing ? [...existing.chosenKeys] : []) : (existing?.chosenKeys.includes(key) ? [key] : []);
       const pos = chosen.indexOf(key);
       if (pos >= 0) chosen.splice(pos, 1);
       else chosen.push(key);
       next.set(index, { chosenKeys: chosen });
       return next;
     });
-  }, [index, phase]);
+  }, [index, phase, question, session.isFinalized]);
 
-  const trackTestFinish = useCallback(() => {
-    if (trackSentRef.current) return;
-    const startedAt = startedAtRef.current;
-    const setId = Number(quizSetId);
-    if (!startedAt || !Number.isFinite(setId) || setId <= 0) return;
-    if (!clientKeyRef.current) clientKeyRef.current = newStudyClientKey();
+  const collectAnswers = (all = true): StudyAnswerInput[] => {
     const { questions: qs, records: recs } = dataRef.current;
-    const answers: StudyAnswerInput[] = [];
-    qs.forEach((q, i) => {
-      if (!q.id) return;
+    const order = [...answerOrder.current, ...qs.map((_, i) => i).filter(i => !answerOrder.current.includes(i))];
+    return order.filter(i => qs[i]?.id && (all || recs.has(i))).map((i, sequence) => {
       const keys = recs.get(i)?.chosenKeys ?? [];
-      answers.push({
-        questionId: q.id,
-        attemptNo: 1,
-        chosenOptionKey: keys[0] ?? null,
-        chosenOptionKeys: keys,
-        timeSpentSeconds: null,
-      });
+      return { questionId: qs[i].id!, attemptNo: 1, sequence: sequence + 1,
+        chosenOptionKey: keys[0] ?? null, chosenOptionKeys: [...keys], timeSpentSeconds: null };
     });
-    if (answers.length === 0) return;
-    trackSentRef.current = true;
-    trackStudySessionFinish({
-      clientKey: clientKeyRef.current,
-      mode: 'TEST',
-      quizSetId: setId,
-      startedAt,
-      answers,
-    });
-  }, [quizSetId]);
+  };
+  const trackTestFinish = () => { void session.finish(collectAnswers()); };
+  const beforeNavigate = async (go: () => void) => {
+    const answers = collectAnswers(false);
+    if (answers.length) setPhase('result');
+    await session.leave(go, answers);
+  };
 
   const handleSubmit = useCallback(() => {
     setShowSubmitModal(false);
     setPhase('result');
     trackTestFinish();
-  }, [trackTestFinish]);
+  }, [session.finish, records, questions]);
 
   const correctCount = useMemo(() => {
     let count = 0;
@@ -187,13 +172,13 @@ export default function TestPage() {
   };
 
   if (loading) return (
-    <StudyShell activeKey="test" title="Kiểm tra" styles={testCSS}>
+    <StudyShell onBeforeNavigate={beforeNavigate} saveNotice={saveNotice} activeKey="test" title="Kiểm tra" styles={testCSS}>
       <div className="test-loading"><div className="test-spinner" /><p>Đang tải...</p></div>
     </StudyShell>
   );
 
   if (error) return (
-    <StudyShell activeKey="test" title="Kiểm tra" styles={testCSS}>
+    <StudyShell onBeforeNavigate={beforeNavigate} saveNotice={saveNotice} activeKey="test" title="Kiểm tra" styles={testCSS}>
       <div className="test-loading"><p style={{ color: '#EF4444' }}>{error}</p>
         <button className="test-btn test-btn--ghost" onClick={() => navigate(-1)}>Quay lại</button>
       </div>
@@ -203,7 +188,7 @@ export default function TestPage() {
   if (phase === 'result') {
     const pct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
     return (
-      <StudyShell activeKey="test" title="Kiểm tra" styles={testCSS}>
+      <StudyShell onBeforeNavigate={beforeNavigate} saveNotice={saveNotice} activeKey="test" title="Kiểm tra" styles={testCSS}>
         <div className="test-result">
           <h1 className="test-result-title">Kết quả kiểm tra</h1>
           <div className="test-result-score">
@@ -228,7 +213,7 @@ export default function TestPage() {
             {wrongCount > 0 && (
               <button
                 className="test-btn test-btn--primary"
-                onClick={() => navigate(`/smart-practice/${quizSetId}`, {
+                onClick={() => void beforeNavigate(() => navigate(`/smart-practice/${quizSetId}`, {
                   state: {
                     wrongQuestions: questions.filter((q, i) => {
                       const rec = records.get(i);
@@ -239,7 +224,7 @@ export default function TestPage() {
                     }),
                     fromTest: true,
                   },
-                })}
+                }))}
               >
                 <span className="material-symbols-outlined">local_fire_department</span>
                 Ôn lại {wrongCount} câu sai
@@ -249,7 +234,7 @@ export default function TestPage() {
               <span className="material-symbols-outlined">visibility</span>
               Xem lại đáp án
             </button>
-            <button className="test-btn test-btn--ghost" onClick={() => navigate('/quiz-sets')}>
+            <button className="test-btn test-btn--ghost" onClick={() => void beforeNavigate(() => navigate('/quiz-sets'))}>
               <span className="material-symbols-outlined">home</span>
               Về trang chủ
             </button>
@@ -265,7 +250,7 @@ export default function TestPage() {
     : '--';
 
   return (
-    <StudyShell
+    <StudyShell onBeforeNavigate={beforeNavigate} saveNotice={saveNotice}
       activeKey="test"
       title="Kiểm tra"
       subtitle={setTitle}
@@ -357,7 +342,7 @@ export default function TestPage() {
                         key={opt.key}
                         className={cls}
                         onClick={() => toggleOption(opt.key)}
-                        disabled={phase !== 'playing'}
+                        disabled={phase !== 'playing' || session.isFinalized}
                       >
                         <span className="test-opt-key">{opt.key}</span>
                         <span className="test-opt-text">{opt.text}</span>

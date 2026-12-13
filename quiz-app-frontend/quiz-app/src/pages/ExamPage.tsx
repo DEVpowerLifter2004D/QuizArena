@@ -1,11 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { quizSetApi, type QuestionDto } from '../api/quizSetApi';
-import {
-  newStudyClientKey,
-  trackStudySessionFinish,
-  type StudyAnswerInput,
-} from '../api/studySessionApi';
+import type { StudyAnswerInput } from '../api/studySessionApi';
+import { useLearningSession } from '../hooks/useLearningSession';
+import LearningSaveNotice from '../components/LearningSaveNotice';
 import StudyShell from './StudyShell';
 import StudySidebar, { studySidebarCSS, type StudyNavState } from './StudySidebar';
 
@@ -20,6 +18,9 @@ type ExamPhase = 'playing' | 'submit-confirm' | 'result';
 export default function ExamPage() {
   const navigate = useNavigate();
   const { quizSetId } = useParams();
+  const session = useLearningSession('EXAM', Number(quizSetId));
+  const answerOrder = useRef<number[]>([]);
+  const saveNotice = <LearningSaveNotice status={session.status} error={session.error} retry={() => session.finish()} />;
   const [questions, setQuestions] = useState<QuestionDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -34,9 +35,6 @@ export default function ExamPage() {
   const [showExpiredModal, setShowExpiredModal] = useState(false);
 
   // ── Analytics tracking (Phase 2A): fire-and-forget, never blocks the result UI ──
-  const startedAtRef = useRef<string | null>(null);
-  const clientKeyRef = useRef<string | null>(null);
-  const trackSentRef = useRef(false);
   const dataRef = useRef<{ questions: QuestionDto[]; records: Map<number, AnswerRecord> }>({
     questions: [],
     records: new Map(),
@@ -70,7 +68,6 @@ export default function ExamPage() {
         if (!active) return;
         setQuestions(data);
         setSetTitle(detail?.title || 'Đề thi');
-        startedAtRef.current = new Date().toISOString();
         const timeLimit = Math.min(Math.max(data.length * 90, 600), 5400);
         setTotalTime(timeLimit);
         setTimeLeft(timeLimit);
@@ -97,55 +94,43 @@ export default function ExamPage() {
   };
 
   const toggleOption = useCallback((key: string) => {
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || session.isFinalized) return;
+    session.markDirty();
+    if (!answerOrder.current.includes(index)) answerOrder.current.push(index);
     setRecords(prev => {
       const next = new Map(prev);
       const existing = next.get(index);
-      const chosen = existing ? [...existing.chosenKeys] : [];
+      const chosen = question?.questionType === 'MultipleCorrect' ? (existing ? [...existing.chosenKeys] : []) : (existing?.chosenKeys.includes(key) ? [key] : []);
       const pos = chosen.indexOf(key);
       if (pos >= 0) chosen.splice(pos, 1);
       else chosen.push(key);
       next.set(index, { chosenKeys: chosen });
       return next;
     });
-  }, [index, phase]);
+  }, [index, phase, question, session.isFinalized]);
 
-  const trackExamFinish = useCallback(() => {
-    if (trackSentRef.current) return;
-    const startedAt = startedAtRef.current;
-    const setId = Number(quizSetId);
-    if (!startedAt || !Number.isFinite(setId) || setId <= 0) return;
-    if (!clientKeyRef.current) clientKeyRef.current = newStudyClientKey();
+  const collectAnswers = (all = true): StudyAnswerInput[] => {
     const { questions: qs, records: recs } = dataRef.current;
-    const answers: StudyAnswerInput[] = [];
-    qs.forEach((q, i) => {
-      if (!q.id) return;
+    const order = [...answerOrder.current, ...qs.map((_, i) => i).filter(i => !answerOrder.current.includes(i))];
+    return order.filter(i => qs[i]?.id && (all || recs.has(i))).map((i, sequence) => {
       const keys = recs.get(i)?.chosenKeys ?? [];
-      answers.push({
-        questionId: q.id,
-        attemptNo: 1,
-        chosenOptionKey: keys[0] ?? null,
-        chosenOptionKeys: keys,
-        timeSpentSeconds: null,
-      });
+      return { questionId: qs[i].id!, attemptNo: 1, sequence: sequence + 1,
+        chosenOptionKey: keys[0] ?? null, chosenOptionKeys: [...keys], timeSpentSeconds: null };
     });
-    if (answers.length === 0) return;
-    trackSentRef.current = true;
-    trackStudySessionFinish({
-      clientKey: clientKeyRef.current,
-      mode: 'EXAM',
-      quizSetId: setId,
-      startedAt,
-      answers,
-    });
-  }, [quizSetId]);
+  };
+  const trackExamFinish = () => { void session.finish(collectAnswers()); };
+  const beforeNavigate = async (go: () => void) => {
+    const answers = collectAnswers(false);
+    if (answers.length) setPhase('result');
+    await session.leave(go, answers);
+  };
 
   const handleSubmit = useCallback((autoSubmit = false) => {
     setShowSubmitModal(false);
     setShowExpiredModal(false);
     setPhase('result');
     trackExamFinish();
-  }, [trackExamFinish]);
+  }, [session.finish, records, questions]);
 
   const correctCount = useMemo(() => {
     let count = 0;
@@ -200,13 +185,13 @@ export default function ExamPage() {
   };
 
   if (loading) return (
-    <StudyShell activeKey="exam" title="Đề thi" subtitle={setTitle} styles={examCSS}>
+    <StudyShell onBeforeNavigate={beforeNavigate} saveNotice={saveNotice} activeKey="exam" title="Đề thi" subtitle={setTitle} styles={examCSS}>
       <div className="exam-loading"><div className="exam-spinner" /><p>Đang tải đề thi...</p></div>
     </StudyShell>
   );
 
   if (error) return (
-    <StudyShell activeKey="exam" title="Đề thi" subtitle={setTitle} styles={examCSS}>
+    <StudyShell onBeforeNavigate={beforeNavigate} saveNotice={saveNotice} activeKey="exam" title="Đề thi" subtitle={setTitle} styles={examCSS}>
       <div className="exam-loading"><p style={{ color: '#EF4444' }}>{error}</p>
         <button className="exam-btn exam-btn--ghost" onClick={() => navigate(-1)}>Quay lại</button>
       </div>
@@ -216,7 +201,7 @@ export default function ExamPage() {
   if (phase === 'result') {
     const pct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
     return (
-      <StudyShell activeKey="exam" title="Đề thi" subtitle={setTitle} styles={examCSS}>
+      <StudyShell onBeforeNavigate={beforeNavigate} saveNotice={saveNotice} activeKey="exam" title="Đề thi" subtitle={setTitle} styles={examCSS}>
         <div className="exam-result">
           <h1 className="exam-result-title">Kết quả đề thi</h1>
           <div className="exam-result-score">
@@ -238,7 +223,7 @@ export default function ExamPage() {
             </div>
           </div>
           <div className="exam-result-actions">
-            <button className="exam-btn exam-btn--ghost" onClick={() => navigate('/quiz-sets')}>
+            <button className="exam-btn exam-btn--ghost" onClick={() => void beforeNavigate(() => navigate('/quiz-sets'))}>
               <span className="material-symbols-outlined">home</span>
               Về trang chủ
             </button>
@@ -249,7 +234,7 @@ export default function ExamPage() {
   }
 
   return (
-    <StudyShell
+    <StudyShell onBeforeNavigate={beforeNavigate} saveNotice={saveNotice}
       activeKey="exam"
       title="Đề thi"
       subtitle={setTitle}

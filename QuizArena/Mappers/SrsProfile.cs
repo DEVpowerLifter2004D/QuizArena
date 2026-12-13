@@ -28,6 +28,7 @@ namespace QuizArena.Mappers
                 .ForMember(dest => dest.HasState, opt => opt.MapFrom(src => true));
 
             CreateMap<LearningEvent, DTOs.SrsReviewHistoryDto>()
+                .ForMember(dest => dest.SchedulingOutcome, opt => opt.MapFrom(src => src.SrsResult))
                 .ForMember(dest => dest.QuestionId, opt => opt.MapFrom(src => src.QuestionId))
                 .ForMember(dest => dest.QuestionText, opt => opt.MapFrom(src => src.Question != null ? src.Question.QuestionText : null))
                 .ForMember(dest => dest.Rating, opt => opt.MapFrom(src => src.ReviewRating))
@@ -35,7 +36,7 @@ namespace QuizArena.Mappers
                 .ForMember(dest => dest.ReviewMethod, opt => opt.MapFrom(src => src.ReviewMethod))
                 .ForMember(dest => dest.AttemptNo, opt => opt.MapFrom(src => src.AttemptNo))
                 .ForMember(dest => dest.AnsweredAt, opt => opt.MapFrom(src => DateTime.SpecifyKind(src.AnsweredAt, DateTimeKind.Utc)))
-                .ForMember(dest => dest.IsCorrect, opt => opt.MapFrom(src => src.IsCorrect))
+                .ForMember(dest => dest.IsCorrect, opt => opt.MapFrom(src => src.Mode == "REVIEW" ? (bool?)null : src.IsCorrect))
                 .ForMember(dest => dest.Outcome, opt => opt.MapFrom(src => src.Outcome))
                 .ForMember(dest => dest.NextReviewAt, opt => opt.MapFrom(src => src.Question != null ? null : default(DateTime?)))
                 .ForMember(dest => dest.IntervalDays, opt => opt.MapFrom(src => src.Question != null ? null : default(int?)));
