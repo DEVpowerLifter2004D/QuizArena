@@ -4,11 +4,15 @@ namespace QuizArena.Interfaces
 {
     /// <summary>
     /// Phase 2B: deterministic, rule-based concept mastery derived exclusively
-    /// from the LearningEvent stream. The sole writer is RebuildUserAsync
-    /// (delete + full replay); rows are never hand-edited and never ML-inferred.
+    /// from the LearningEvent stream. StageRebuildAsync and RebuildUserAsync
+    /// share one calculator and optimistic fence; staging never commits.
     /// </summary>
     public interface IUserConceptMasteryService
     {
+        Task StageRebuildAsync(int userId, CancellationToken cancellationToken = default);
+        Task<List<MasteryDto>> RebuildUserAsync(int userId, CancellationToken cancellationToken);
+        Task<List<MasteryDto>> GetUserMasteryAsync(int userId, CancellationToken cancellationToken);
+        Task<MasteryDto?> GetUserMasteryForConceptAsync(int userId, int conceptId, CancellationToken cancellationToken);
         /// <summary>
         /// Recomputes one user's mastery from all of their LearningEvents and
         /// recalibrates touched questions. Deterministic: same history always

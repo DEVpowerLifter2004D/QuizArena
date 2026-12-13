@@ -1,0 +1,1143 @@
+﻿
+==================================================
+FILE: QuizArena\Data\AppDbContext.cs
+==================================================
+using Microsoft.EntityFrameworkCore;
+using QuizArena.Models;
+
+namespace QuizArena.Data
+{
+    public class AppDbContext : DbContext
+    {
+        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+        // DbSets - THÊM MỚI + GIỮ CŨ
+        public DbSet<EmailVerification> EmailVerifications { get; set; }
+
+        public DbSet<User> Users { get; set; } = null!;
+        public DbSet<Category> Categories { get; set; } = null!;
+        public DbSet<Question> Questions { get; set; } = null!;
+        public DbSet<Room> Rooms { get; set; } = null!;
+        public DbSet<RoomPlayer> RoomPlayers { get; set; } = null!;  // <-- THÊM
+        public DbSet<QuizSet> QuizSets { get; set; } = null!;        // <-- THÊM
+        public DbSet<PlayerAnswer> PlayerAnswers { get; set; } = null!;
+        public DbSet<Result> Results { get; set; } = null!;
+        public DbSet<PasswordResetToken> PasswordResetTokens { get; set; } = null!;
+
+        // Room match lifecycle (gameplay persistence)
+        public DbSet<RoomMatch> RoomMatches { get; set; } = null!;
+        public DbSet<RoomQuestion> RoomQuestions { get; set; } = null!;
+
+        // Quick Match
+        public DbSet<QuickMatchMatch> QuickMatchMatches { get; set; } = null!;
+        public DbSet<QuickMatchMatchQuestion> QuickMatchMatchQuestions { get; set; } = null!;
+        public DbSet<QuickMatchAnswer> QuickMatchAnswers { get; set; } = null!;
+        public DbSet<UserQuestionHistory> UserQuestionHistories { get; set; } = null!;
+
+        // Solo study + AI Battle analytics persistence (Phase 1)
+        public DbSet<StudySession> StudySessions { get; set; } = null!;
+        public DbSet<StudyAnswer> StudyAnswers { get; set; } = null!;
+        public DbSet<AiBattle> AiBattles { get; set; } = null!;
+        public DbSet<AiBattleAnswer> AiBattleAnswers { get; set; } = null!;
+
+        // Phase 2A: unified append-only learning event stream.
+        public DbSet<LearningEvent> LearningEvents { get; set; } = null!;
+
+        // Phase 2B: knowledge taxonomy + mastery foundation.
+        public DbSet<SubTopic> SubTopics { get; set; } = null!;
+        public DbSet<Concept> Concepts { get; set; } = null!;
+        public DbSet<KnowledgePoint> KnowledgePoints { get; set; } = null!;
+        public DbSet<QuestionConcept> QuestionConcepts { get; set; } = null!;
+        public DbSet<UserConceptMastery> UserConceptMasteries { get; set; } = null!;
+
+        // Phase 2D: append-only recommendation exposure log.
+        public DbSet<RecommendationImpression> RecommendationImpressions { get; set; } = null!;
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            // 1. Cấu hình Index và Unique
+            modelBuilder.Entity<Room>()
+                .HasIndex(r => r.RoomCode)
+                .IsUnique();
+
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.Email)
+                .IsUnique();
+
+            modelBuilder.Entity<PasswordResetToken>()
+                .HasIndex(t => t.Token)
+                .IsUnique();
+
+            // 2. Quan hệ Host - Room
+            modelBuilder.Entity<Room>()
+                .HasOne(r => r.Host)
+                .WithMany(u => u.HostedRooms)
+                .HasForeignKey(r => r.HostId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<Room>()
+
+       .HasOne(r => r.QuizSet)
+       .WithMany()
+       .HasForeignKey(r => r.QuizSetId)
+       .OnDelete(DeleteBehavior.Restrict); // 🔥 QUAN TRỌNG
+           
+            // 4. Quan hệ RoomPlayer (Bảng trung gian)
+            modelBuilder.Entity<RoomPlayer>()
+                .HasOne(rp => rp.Room)
+                .WithMany(r => r.Players)
+                .HasForeignKey(rp => rp.RoomId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<RoomPlayer>()
+                .HasOne(rp => rp.User)
+                .WithMany(u => u.RoomPlayers) // Đã sửa: trỏ đúng vào List<RoomPlayer> trong User
+                .HasForeignKey(rp => rp.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // 5. Quan hệ PlayerAnswer
+            modelBuilder.Entity<PlayerAnswer>()
+                .HasOne(pa => pa.User)
+                .WithMany(u => u.PlayerAnswers)
+                .HasForeignKey(pa => pa.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<PlayerAnswer>()
+                .HasOne(pa => pa.Question)
+                .WithMany(q => q.PlayerAnswers)
+                .HasForeignKey(pa => pa.QuestionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<PlayerAnswer>()
+                .HasOne(pa => pa.Room)
+                .WithMany(r => r.PlayerAnswers)
+                .HasForeignKey(pa => pa.RoomId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // 5b. Room match lifecycle
+            modelBuilder.Entity<RoomPlayer>()
+                .HasIndex(rp => new { rp.RoomId, rp.UserId })
+                .IsUnique();
+
+            modelBuilder.Entity<RoomMatch>()
+                .HasIndex(m => new { m.RoomId, m.Status });
+            // SQL Server filtered unique index; a room may have many historical
+            // matches but at most one Active match at a time.
+            modelBuilder.Entity<RoomMatch>()
+                .HasIndex(m => m.RoomId)
+                .IsUnique()
+                .HasFilter("[Status] = 'Active'")
+                .HasDatabaseName("UX_RoomMatch_ActivePerRoom");
+
+            modelBuilder.Entity<RoomMatch>()
+                .HasOne(m => m.Room)
+                .WithMany(r => r.Matches)
+                .HasForeignKey(m => m.RoomId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<RoomQuestion>()
+                .HasIndex(q => new { q.MatchId, q.QuestionIndex })
+                .IsUnique();
+            modelBuilder.Entity<RoomQuestion>()
+                .HasIndex(q => new { q.MatchId, q.QuestionId })
+                .IsUnique();
+
+            modelBuilder.Entity<RoomQuestion>()
+                .HasOne(q => q.Match)
+                .WithMany(m => m.Questions)
+                .HasForeignKey(q => q.MatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<RoomQuestion>()
+                .HasOne(q => q.Question)
+                .WithMany()
+                .HasForeignKey(q => q.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<PlayerAnswer>()
+                .HasIndex(pa => new { pa.RoomId, pa.QuestionId });
+            modelBuilder.Entity<PlayerAnswer>()
+                .HasIndex(pa => new { pa.MatchId, pa.UserId });
+            // Filtered unique answer: one answer/timeout row per player per
+            // match question. Legacy rows with NULL MatchId are ignored.
+            modelBuilder.Entity<PlayerAnswer>()
+                .HasIndex(pa => new { pa.MatchId, pa.UserId, pa.QuestionId })
+                .IsUnique()
+                .HasFilter("[MatchId] IS NOT NULL")
+                .HasDatabaseName("UX_PlayerAnswer_Match_User_Question");
+
+            modelBuilder.Entity<PlayerAnswer>()
+                .HasOne(pa => pa.Match)
+                .WithMany()
+                .HasForeignKey(pa => pa.MatchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Result>()
+                .HasIndex(r => new { r.MatchId, r.UserId })
+                .IsUnique()
+                .HasFilter("[MatchId] IS NOT NULL")
+                .HasDatabaseName("UX_Result_Match_User");
+
+            modelBuilder.Entity<Result>()
+                .HasOne(r => r.Match)
+                .WithMany(m => m.Results)
+                .HasForeignKey(r => r.MatchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // 6. Quan hệ Result
+            modelBuilder.Entity<Result>()
+                .HasOne(res => res.User)
+                .WithMany(u => u.Results)
+                .HasForeignKey(res => res.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<Result>()
+                .HasOne(res => res.Room)
+                .WithMany(r => r.Results)
+                .HasForeignKey(res => res.RoomId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // 7. Quan hệ Question
+            modelBuilder.Entity<Question>()
+                .HasOne(q => q.QuizSet)
+                .WithMany(qs => qs.Questions)
+                .HasForeignKey(q => q.QuizSetId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<Question>()
+                .HasOne(q => q.Category)
+                .WithMany(c => c.Questions)
+                .HasForeignKey(q => q.CategoryId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Question>()
+                .HasOne(q => q.Creator)
+                .WithMany(u => u.CreatedQuestions)
+                .HasForeignKey(q => q.CreatorId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            // 8. Quan hệ PasswordResetToken
+            modelBuilder.Entity<PasswordResetToken>()
+                .HasOne(prt => prt.User)
+                .WithMany(u => u.PasswordResetTokens) // Đã sửa: trỏ đúng vào List trong User
+                .HasForeignKey(prt => prt.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ── Quick Match entities ──────────────────────────────────────
+
+            // QuickMatchMatch — composite unique on MatchId + QuestionOrder
+            modelBuilder.Entity<QuickMatchMatchQuestion>()
+                .HasIndex(mq => new { mq.MatchId, mq.QuestionOrder })
+                .IsUnique();
+
+            // QuickMatchAnswer — unique on (MatchId, UserId, MatchQuestionId)
+            modelBuilder.Entity<QuickMatchAnswer>()
+                .HasIndex(a => new { a.MatchId, a.UserId, a.MatchQuestionId })
+                .IsUnique();
+
+            // UserQuestionHistory — composite primary key (UserId, QuestionId)
+            modelBuilder.Entity<UserQuestionHistory>()
+                .HasKey(qh => new { qh.UserId, qh.QuestionId });
+
+            // QuickMatchMatch → PlayerA (User)
+            modelBuilder.Entity<QuickMatchMatch>()
+                .HasOne(m => m.PlayerA)
+                .WithMany(u => u.QuickMatchMatchesAsPlayerA)
+                .HasForeignKey(m => m.PlayerAId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // QuickMatchMatch → PlayerB (User)
+            modelBuilder.Entity<QuickMatchMatch>()
+                .HasOne(m => m.PlayerB)
+                .WithMany(u => u.QuickMatchMatchesAsPlayerB)
+                .HasForeignKey(m => m.PlayerBId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // QuickMatchMatch → Topic (Category)
+            modelBuilder.Entity<QuickMatchMatch>()
+                .HasOne(m => m.Topic)
+                .WithMany(c => c.QuickMatchMatches)
+                .HasForeignKey(m => m.TopicId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // QuickMatchMatchQuestion → Match
+            modelBuilder.Entity<QuickMatchMatchQuestion>()
+                .HasOne(mq => mq.Match)
+                .WithMany(m => m.MatchQuestions)
+                .HasForeignKey(mq => mq.MatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // QuickMatchMatchQuestion → Question
+            modelBuilder.Entity<QuickMatchMatchQuestion>()
+                .HasOne(mq => mq.Question)
+                .WithMany(q => q.QuickMatchMatchQuestions)
+                .HasForeignKey(mq => mq.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // QuickMatchAnswer → Match
+            modelBuilder.Entity<QuickMatchAnswer>()
+                .HasOne(a => a.Match)
+                .WithMany(m => m.Answers)
+                .HasForeignKey(a => a.MatchId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // QuickMatchAnswer → MatchQuestion
+            modelBuilder.Entity<QuickMatchAnswer>()
+                .HasOne(a => a.MatchQuestion)
+                .WithMany()
+                .HasForeignKey(a => a.MatchQuestionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // QuickMatchAnswer → User
+            modelBuilder.Entity<QuickMatchAnswer>()
+                .HasOne(a => a.User)
+                .WithMany(u => u.QuickMatchAnswers)
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // UserQuestionHistory → User
+            modelBuilder.Entity<UserQuestionHistory>()
+                .HasOne(qh => qh.User)
+                .WithMany(u => u.QuestionHistory)
+                .HasForeignKey(qh => qh.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // UserQuestionHistory → Question
+            modelBuilder.Entity<UserQuestionHistory>()
+                .HasOne(qh => qh.Question)
+                .WithMany(q => q.QuestionHistory)
+                .HasForeignKey(qh => qh.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ── StudySession / StudyAnswer / AiBattle analytics persistence (Phase 1) ──
+
+            // StudySession.ClientKey — unique (idempotent finish POST, no double-count on retry)
+            modelBuilder.Entity<StudySession>()
+                .HasIndex(s => s.ClientKey)
+                .IsUnique();
+
+            // StudySession per-user range + topic queries
+            modelBuilder.Entity<StudySession>()
+                .HasIndex(s => new { s.UserId, s.StartedAt });
+            modelBuilder.Entity<StudySession>()
+                .HasIndex(s => new { s.UserId, s.CategoryId, s.StartedAt });
+
+            // StudySession → User (analytics history must survive; never cascade)
+            modelBuilder.Entity<StudySession>()
+                .HasOne(s => s.User)
+                .WithMany()
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // StudySession → QuizSet (keep the session, null the ref on set delete)
+            modelBuilder.Entity<StudySession>()
+                .HasOne(s => s.QuizSet)
+                .WithMany()
+                .HasForeignKey(s => s.QuizSetId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // StudySession → Category (never cascade-delete analytics on category delete)
+            modelBuilder.Entity<StudySession>()
+                .HasOne(s => s.Category)
+                .WithMany()
+                .HasForeignKey(s => s.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // StudyAnswer → Session (child answers cascade from their parent session)
+            modelBuilder.Entity<StudyAnswer>()
+                .HasOne(a => a.Session)
+                .WithMany(s => s.Answers)
+                .HasForeignKey(a => a.SessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // StudyAnswer → Question (never cascade-delete analytics on question delete)
+            modelBuilder.Entity<StudyAnswer>()
+                .HasOne(a => a.Question)
+                .WithMany()
+                .HasForeignKey(a => a.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // AiBattle → User (analytics history must survive; never cascade)
+            modelBuilder.Entity<AiBattle>()
+                .HasOne(b => b.User)
+                .WithMany()
+                .HasForeignKey(b => b.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // AiBattle → QuizSet (keep the battle, null the ref on set delete)
+            modelBuilder.Entity<AiBattle>()
+                .HasOne(b => b.QuizSet)
+                .WithMany()
+                .HasForeignKey(b => b.QuizSetId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // AiBattle → Category (never cascade-delete analytics on category delete)
+            modelBuilder.Entity<AiBattle>()
+                .HasOne(b => b.Category)
+                .WithMany()
+                .HasForeignKey(b => b.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // AiBattleAnswer → Battle (child answers cascade from their parent battle)
+            modelBuilder.Entity<AiBattleAnswer>()
+                .HasOne(a => a.Battle)
+                .WithMany(b => b.Answers)
+                .HasForeignKey(a => a.BattleId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // AiBattle per-user recency queries
+            modelBuilder.Entity<AiBattle>()
+                .HasIndex(b => new { b.UserId, b.FinishedAt });
+
+            // ── Phase 2A: LearningEvent (unified append-only event stream) ──
+
+            // 1:1 grain with the sibling StudyAnswer inside one session commit.
+            modelBuilder.Entity<LearningEvent>()
+                .HasIndex(e => new { e.SessionId, e.QuestionId, e.AttemptNo })
+                .IsUnique();
+
+            // Final audit: makes the server-sequenced AttemptNo race-safe.
+            // Concurrent finishes read the same MAX(AttemptNo); without this index
+            // both would insert the same number silently. With it, the loser gets
+            // a constraint violation and the service recomputes (bounded retry).
+            modelBuilder.Entity<LearningEvent>()
+                .HasIndex(e => new { e.UserId, e.QuestionId, e.Mode, e.AttemptNo })
+                .IsUnique();
+
+            // Future analytics access paths: recency, per-question history, per-mode history.
+            modelBuilder.Entity<LearningEvent>()
+                .HasIndex(e => new { e.UserId, e.AnsweredAt });
+            modelBuilder.Entity<LearningEvent>()
+                .HasIndex(e => new { e.UserId, e.QuestionId, e.Mode });
+            modelBuilder.Entity<LearningEvent>()
+                .HasIndex(e => new { e.QuestionId, e.AnsweredAt });
+
+            // Analytics history must survive; never cascade-delete events.
+            modelBuilder.Entity<LearningEvent>()
+                .HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<LearningEvent>()
+                .HasOne(e => e.Question)
+                .WithMany()
+                .HasForeignKey(e => e.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<LearningEvent>()
+                .HasOne(e => e.Session)
+                .WithMany()
+                .HasForeignKey(e => e.SessionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ── Phase 2B: knowledge taxonomy (Category → SubTopic → Concept → KnowledgePoint) ──
+
+            // Names are unique per parent (case-insensitivity follows the DB collation).
+            modelBuilder.Entity<SubTopic>()
+                .HasIndex(s => new { s.CategoryId, s.Name })
+                .IsUnique();
+            modelBuilder.Entity<Concept>()
+                .HasIndex(c => new { c.SubTopicId, c.Name })
+                .IsUnique();
+            modelBuilder.Entity<KnowledgePoint>()
+                .HasIndex(k => new { k.ConceptId, k.Name })
+                .IsUnique();
+
+            // Strict hierarchy, required parents. Restrict (never cascade): deleting
+            // taxonomy must never silently wipe concepts, mappings, or mastery rows.
+            modelBuilder.Entity<SubTopic>()
+                .HasOne(s => s.Category)
+                .WithMany(c => c.SubTopics)
+                .HasForeignKey(s => s.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Concept>()
+                .HasOne(c => c.SubTopic)
+                .WithMany(s => s.Concepts)
+                .HasForeignKey(c => c.SubTopicId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<KnowledgePoint>()
+                .HasOne(k => k.Concept)
+                .WithMany(c => c.KnowledgePoints)
+                .HasForeignKey(k => k.ConceptId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ── Phase 2B: Question ↔ Concept link ──
+
+            modelBuilder.Entity<QuestionConcept>()
+                .HasIndex(qc => new { qc.QuestionId, qc.ConceptId })
+                .IsUnique();
+            modelBuilder.Entity<QuestionConcept>()
+                .HasIndex(qc => qc.ConceptId);
+
+            // Join rows are links, not history: they follow their endpoints.
+            modelBuilder.Entity<QuestionConcept>()
+                .HasOne(qc => qc.Question)
+                .WithMany(q => q.QuestionConcepts)
+                .HasForeignKey(qc => qc.QuestionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<QuestionConcept>()
+                .HasOne(qc => qc.Concept)
+                .WithMany(c => c.QuestionConcepts)
+                .HasForeignKey(qc => qc.ConceptId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ── Phase 2B: user concept mastery (derived, rebuildable) ──
+
+            modelBuilder.Entity<UserConceptMastery>()
+                .HasIndex(m => new { m.UserId, m.ConceptId })
+                .IsUnique();
+            modelBuilder.Entity<UserConceptMastery>()
+                .HasIndex(m => new { m.UserId, m.UpdatedAt });
+
+            // Mastery is derived history: never cascade-delete it.
+            modelBuilder.Entity<UserConceptMastery>()
+                .HasOne(m => m.User)
+                .WithMany()
+                .HasForeignKey(m => m.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<UserConceptMastery>()
+                .HasOne(m => m.Concept)
+                .WithMany()
+                .HasForeignKey(m => m.ConceptId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ── Phase 2D: recommendation impression (append-only exposure log) ──
+
+            // Only the recency-ordered read path matters; JSON payloads need no relational index.
+            modelBuilder.Entity<RecommendationImpression>()
+                .HasIndex(i => new { i.UserId, i.CreatedAt });
+            modelBuilder.Entity<RecommendationImpression>()
+                .HasIndex(i => i.CreatedAt);
+
+            // Exposure history must survive; never cascade-delete impressions.
+            // No update/delete code paths exist for this entity by design.
+            modelBuilder.Entity<RecommendationImpression>()
+                .HasOne(i => i.User)
+                .WithMany()
+                .HasForeignKey(i => i.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        }
+    }
+}
+
+==================================================
+FILE: QuizArena\Models\StudySession.cs
+==================================================
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace QuizArena.Models
+{
+    /// <summary>
+    /// One solo study session (Learn / Test / Exam / Smart Practice / Practice).
+    /// Written once, at session finish, with a single request (fire-and-forget from the result screen).
+    ///
+    /// Analytics semantics:
+    ///   - studyMinutes = SUM(DurationSeconds) / 60 (elapsed session time, server-clamped).
+    ///   - CategoryId is SERVER-RESOLVED from QuizSet.CategoryId â€” never trusted from frontend.
+    ///   - CorrectCount = distinct questions correct on FIRST attempt (AttemptNo = 1).
+    /// </summary>
+    public class StudySession
+    {
+        [Key]
+        public int Id { get; set; }
+
+        /// <summary>
+        /// Client-generated idempotency key. Unique index â€” a retried finish POST
+        /// must not double-count analytics.
+        /// </summary>
+        [Required]
+        public Guid ClientKey { get; set; }
+
+        [Required]
+        public int UserId { get; set; }
+        [JsonIgnore]
+        public User User { get; set; } = null!;
+
+        /// <summary>"LEARN" | "TEST" | "EXAM" | "SMART_PRACTICE" | "FLASHCARD" â€” server-validated whitelist.</summary>
+        [Required]
+        [MaxLength(20)]
+        public string Mode { get; set; } = string.Empty;
+
+        public int? QuizSetId { get; set; }
+        [JsonIgnore]
+        public QuizSet? QuizSet { get; set; }
+
+        /// <summary>
+        /// Denormalized topic for join-free rollups. Server-resolved from QuizSet.CategoryId.
+        /// Null = custom set without a category.
+        /// </summary>
+        public int? CategoryId { get; set; }
+        [JsonIgnore]
+        public Category? Category { get; set; }
+
+        public DateTime StartedAt { get; set; } = DateTime.UtcNow;
+        public DateTime FinishedAt { get; set; } = DateTime.UtcNow;
+
+        /// <summary>Elapsed session time in seconds (studyMinutes source for solo modes).</summary>
+        public int DurationSeconds { get; set; } = 0;
+
+        /// <summary>Distinct questions presented in this session.</summary>
+        public int TotalQuestions { get; set; } = 0;
+
+        /// <summary>Distinct questions answered correctly on first attempt. Canonical accuracy numerator.</summary>
+        public int CorrectCount { get; set; } = 0;
+
+        // Navigation
+        [JsonIgnore] public List<StudyAnswer> Answers { get; set; } = new();
+    }
+}
+
+
+==================================================
+FILE: QuizArena\Models\StudyAnswer.cs
+==================================================
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace QuizArena.Models
+{
+    /// <summary>
+    /// One graded answer attempt inside a <see cref="StudySession"/>.
+    /// Every attempt is persisted (including retries), but analytics must use
+    /// AttemptNo = 1 as the canonical attempt: retries must not inflate the
+    /// primary question count or accuracy.
+    /// </summary>
+    public class StudyAnswer
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        public int SessionId { get; set; }
+        [JsonIgnore]
+        public StudySession Session { get; set; } = null!;
+
+        [Required]
+        public int QuestionId { get; set; }
+        [JsonIgnore]
+        public Question Question { get; set; } = null!;
+
+        /// <summary>
+        /// 1-based attempt number per question within the session.
+        /// AttemptNo = 1 is canonical for questionsAnswered and accuracy.
+        /// </summary>
+        [Required]
+        public int AttemptNo { get; set; } = 1;
+
+        /// <summary>
+        /// Key of the option the user selected ("A".."H"). Null = left unanswered
+        /// (server grades it as incorrect so denominators match the result screen).
+        /// </summary>
+        [MaxLength(5)]
+        public string? ChosenOptionKey { get; set; }
+
+        /// <summary>
+        /// Server-graded from QuestionOptions. Null = ungraded review
+        /// (e.g. flashcards) â€” excluded from the accuracy denominator.
+        /// </summary>
+        public bool? IsCorrect { get; set; }
+
+        /// <summary>
+        /// Phase 2A: outcome semantics. Objective modes store CORRECT / INCORRECT
+        /// (derived server-side, mirroring <see cref="IsCorrect"/>). FLASHCARD
+        /// stores the user's self-assessment (SELF_MASTERED / SELF_NOT_MASTERED)
+        /// with <see cref="IsCorrect"/> left null, so future mastery calculations
+        /// can distinguish subjective self-assessment from objective correctness.
+        /// Null = legacy rows written before Phase 2A.
+        /// </summary>
+        [MaxLength(32)]
+        public string? Outcome { get; set; }
+
+        public int? TimeSpentSeconds { get; set; }
+
+        public DateTime AnsweredAt { get; set; } = DateTime.UtcNow;
+    }
+}
+
+
+==================================================
+FILE: QuizArena\Models\LearningEvent.cs
+==================================================
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace QuizArena.Models
+{
+    /// <summary>
+    /// Phase 2A: canonical outcome vocabulary for learning data.
+    /// Objective modes (LEARN / TEST / EXAM / SMART_PRACTICE) use CORRECT /
+    /// INCORRECT, always derived server-side from QuestionOptions â€” never from
+    /// the client. FLASHCARD uses SELF_MASTERED / SELF_NOT_MASTERED, which record
+    /// the user's self-assessment ("ÄÃ£ thuá»™c" / "ChÆ°a thuá»™c") with IsCorrect left
+    /// null, so future mastery models can tell subjective self-assessment apart
+    /// from objective correctness.
+    /// </summary>
+    public static class LearningOutcomes
+    {
+        public const string Correct = "CORRECT";
+        public const string Incorrect = "INCORRECT";
+        public const string SelfMastered = "SELF_MASTERED";
+        public const string SelfNotMastered = "SELF_NOT_MASTERED";
+
+        public static readonly IReadOnlySet<string> FlashcardOutcomes =
+            new HashSet<string>(StringComparer.Ordinal) { SelfMastered, SelfNotMastered };
+    }
+
+    /// <summary>
+    /// Phase 2A: unified append-only learning event stream (SQL Server is the
+    /// source of truth; no Python/FastAPI involved).
+    ///
+    /// Grain: exactly one row per actual answer attempt that the server accepted.
+    /// Solo modes (LEARN / TEST / EXAM / SMART_PRACTICE / FLASHCARD) write one
+    /// LearningEvent per StudyAnswer inside the same transaction (SessionId links
+    /// them 1:1), so there is exactly one canonical event per attempt â€” never
+    /// double-counted. Game modes (QuickMatch / Room / AI Battle) keep their own
+    /// tables untouched in Phase 2A; future phases may project them here.
+    ///
+    /// AttemptNo is server-sequenced per (UserId, QuestionId, Mode): the first
+    /// accepted event for that triple is 1, the next is 2, and so on â€” regardless
+    /// of sessions, page reloads, or retry passes. This differs from
+    /// StudyAnswer.AttemptNo, which is session-scoped (restarts at 1 per session).
+    ///
+    /// DifficultySnapshot / CategoryIdSnapshot freeze the question context at
+    /// answer time: later edits to Question.Difficulty / CategoryId must never
+    /// rewrite history. All snapshots are server-derived, never client-supplied.
+    /// </summary>
+    public class LearningEvent
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        public int UserId { get; set; }
+        [JsonIgnore]
+        public User User { get; set; } = null!;
+
+        [Required]
+        public int QuestionId { get; set; }
+        [JsonIgnore]
+        public Question Question { get; set; } = null!;
+
+        /// <summary>Solo mode: LEARN | TEST | EXAM | SMART_PRACTICE | FLASHCARD.</summary>
+        [Required]
+        [MaxLength(20)]
+        public string Mode { get; set; } = string.Empty;
+
+        /// <summary>Server-sequenced attempt number per (UserId, QuestionId, Mode), 1-based.</summary>
+        [Required]
+        public int AttemptNo { get; set; } = 1;
+
+        /// <summary>See <see cref="LearningOutcomes"/>.</summary>
+        [Required]
+        [MaxLength(32)]
+        public string Outcome { get; set; } = string.Empty;
+
+        /// <summary>Mirror of the graded result. Null for flashcard self-assessment.</summary>
+        public bool? IsCorrect { get; set; }
+
+        /// <summary>Seconds the user spent, when measured. Null = not measured (never fabricated).</summary>
+        public int? TimeSpentSeconds { get; set; }
+
+        /// <summary>Authoritative server timestamp (mirrors the session FinishedAt).</summary>
+        [Required]
+        public DateTime AnsweredAt { get; set; } = DateTime.UtcNow;
+
+        /// <summary>Question.Difficulty frozen at answer time.</summary>
+        [Required]
+        public int DifficultySnapshot { get; set; }
+
+        /// <summary>Effective CategoryId frozen at answer time. Null = uncategorized.</summary>
+        public int? CategoryIdSnapshot { get; set; }
+
+        /// <summary>QuizSet context at answer time, when the session had one.</summary>
+        public int? QuizSetId { get; set; }
+
+        /// <summary>Owning solo session (1:1 with the sibling StudyAnswer).</summary>
+        [Required]
+        public int SessionId { get; set; }
+        [JsonIgnore]
+        public StudySession Session { get; set; } = null!;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+}
+
+
+==================================================
+FILE: QuizArena\Models\UserQuestionHistory.cs
+==================================================
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace QuizArena.Models
+{
+    /// <summary>
+    /// Per-user, per-question history record. Tracks when a user last saw a question
+    /// and their correct/wrong counts â€” used by Question Selection Engine to avoid
+    /// recently-seen questions and prefer questions the user struggled with.
+    /// Composite primary key: (UserId, QuestionId).
+    /// </summary>
+    public class UserQuestionHistory
+    {
+        [Required]
+        public int UserId { get; set; }
+        [JsonIgnore]
+        public User User { get; set; } = null!;
+
+        [Required]
+        public int QuestionId { get; set; }
+        [JsonIgnore]
+        public Question Question { get; set; } = null!;
+
+        /// <summary>UTC timestamp when this user last encountered this question.</summary>
+        public DateTime LastSeenAt { get; set; } = DateTime.UtcNow;
+
+        /// <summary>Number of times the user answered this question correctly.</summary>
+        public int CorrectCount { get; set; } = 0;
+
+        /// <summary>Number of times the user answered this question incorrectly.</summary>
+        public int WrongCount { get; set; } = 0;
+    }
+}
+
+
+==================================================
+FILE: QuizArena\Models\Question.cs
+==================================================
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace QuizArena.Models
+{
+    // Cau hoi - khong luu option truc tiep, thay bang QuestionOption rieng.
+    // Ho tro: 2/3/4/5 dap an, multiple correct answers, True/False...
+    // CorrectAnswer da chuyen sang QuestionOption.IsCorrect
+    public class Question
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        public int CreatorId { get; set; }
+        [JsonIgnore]
+        public User Creator { get; set; } = null!;
+
+        // NULL = Custom Mode (khong phan loai)
+        // Co ID = Quick Play (thuoc category he thong)
+        public int? CategoryId { get; set; }
+        [JsonIgnore]
+        public Category? Category { get; set; }
+
+        // NULL = pool chung cua category
+        // Co ID = thuoc bo de cu the
+        public int? QuizSetId { get; set; }
+        [JsonIgnore]
+        public QuizSet? QuizSet { get; set; }
+
+        [Required]
+        [MaxLength(1000)]
+        public string QuestionText { get; set; } = string.Empty;
+
+        // URL anh minh hoa (optional)
+        [MaxLength(500)]
+        public string? ImageUrl { get; set; }
+
+        // Giai thich dap an dung - quan trong nhat cho muc tieu "hoc tu sai lam"
+        [MaxLength(2000)]
+        public string? ExplanationText { get; set; }
+
+        // 1 = De, 2 = Trung binh, 3 = Kho
+        [Required]
+        [Range(1, 3)]
+        public int Difficulty { get; set; } = 1;
+
+        /// <summary>
+        /// Phase 2B: calibrated difficulty 1-3 derived deterministically from
+        /// actual LearningEvent history (see mastery service). Null = insufficient
+        /// evidence. Never overwrites <see cref="Difficulty"/> (self-declared) and
+        /// never rewrites historical LearningEvent.DifficultySnapshot rows.
+        /// </summary>
+        [Range(1, 3)]
+        public int? CalibratedDifficulty { get; set; }
+
+        // "MultipleChoice" | "TrueFalse" | "MultipleCorrect" (mo rong sau)
+        [Required]
+        [MaxLength(30)]
+        public string QuestionType { get; set; } = "MultipleChoice";
+
+        // Phase 1 governance: new questions are DRAFT by default.
+        // false = draft / awaiting admin review (server-controlled, never from client)
+        // true  = approved via the admin approval endpoint only.
+        public bool IsApproved { get; set; } = false;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        // Navigation
+        public List<QuestionOption> Options { get; set; } = new();
+        [JsonIgnore] public List<QuestionConcept> QuestionConcepts { get; set; } = new();
+        [JsonIgnore] public List<PlayerAnswer> PlayerAnswers { get; set; } = new();
+        [JsonIgnore] public List<BookmarkedQuestion> BookmarkedByUsers { get; set; } = new();
+        // Quick Match
+        [JsonIgnore] public List<QuickMatchMatchQuestion> QuickMatchMatchQuestions { get; set; } = new();
+        [JsonIgnore] public List<UserQuestionHistory> QuestionHistory { get; set; } = new();
+    }
+}
+
+==================================================
+FILE: QuizArena\Models\QuestionConcept.cs
+==================================================
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace QuizArena.Models
+{
+    /// <summary>
+    /// Phase 2B: allowed provenance of a <see cref="QuestionConcept"/> mapping.
+    /// String convention matches the codebase (uppercase constants like
+    /// "LEARN", "MultipleChoice", "Casual").
+    /// </summary>
+    public static class ConceptMappingSources
+    {
+        /// <summary>Confirmed by a human (admin/staff). Authoritative for mastery.</summary>
+        public const string Manual = "MANUAL";
+        /// <summary>Produced by a deterministic system rule. Authoritative for mastery.</summary>
+        public const string Rule = "RULE";
+        /// <summary>Suggested by AI. NEVER authoritative: excluded from mastery.</summary>
+        public const string Ai = "AI";
+        /// <summary>Bulk-imported from an external source. Excluded from mastery.</summary>
+        public const string Imported = "IMPORTED";
+
+        public static readonly IReadOnlySet<string> All =
+            new HashSet<string>(StringComparer.Ordinal) { Manual, Rule, Ai, Imported };
+
+        /// <summary>Sources trusted by the mastery calculator.</summary>
+        public static readonly IReadOnlySet<string> Authoritative =
+            new HashSet<string>(StringComparer.Ordinal) { Manual, Rule };
+    }
+
+    /// <summary>
+    /// Phase 2B: many-to-many link between Question and Concept.
+    /// A question may have 0, 1, or many concepts; unmapped questions are
+    /// honestly represented as unmapped (never fabricated).
+    /// AI-suggested mappings stay visibly distinct from human-confirmed ones
+    /// via <see cref="Source"/> and are excluded from mastery (see
+    /// <see cref="ConceptMappingSources"/>).
+    /// </summary>
+    public class QuestionConcept
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        public int QuestionId { get; set; }
+        [JsonIgnore]
+        public Question Question { get; set; } = null!;
+
+        [Required]
+        public int ConceptId { get; set; }
+        [JsonIgnore]
+        public Concept Concept { get; set; } = null!;
+
+        /// <summary>One of <see cref="ConceptMappingSources"/>; server-validated.</summary>
+        [Required]
+        [MaxLength(20)]
+        public string Source { get; set; } = ConceptMappingSources.Manual;
+
+        /// <summary>
+        /// Optional mapper confidence 0-100. Informational only in Phase 2B:
+        /// never treated as ground truth, never used by mastery.
+        /// </summary>
+        public int? Confidence { get; set; }
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+}
+
+
+==================================================
+FILE: QuizArena\Models\Concept.cs
+==================================================
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace QuizArena.Models
+{
+    /// <summary>
+    /// Phase 2B: stable mastery-tracking unit of the knowledge taxonomy.
+    /// SubTopic 1â”€â”€N Concept. Concepts are the grain of <see cref="UserConceptMastery"/>.
+    /// </summary>
+    public class Concept
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        public int SubTopicId { get; set; }
+        [JsonIgnore]
+        public SubTopic SubTopic { get; set; } = null!;
+
+        [Required]
+        [MaxLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        [MaxLength(500)]
+        public string? Description { get; set; }
+
+        public bool IsActive { get; set; } = true;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        [JsonIgnore]
+        public List<KnowledgePoint> KnowledgePoints { get; set; } = new();
+        [JsonIgnore]
+        public List<QuestionConcept> QuestionConcepts { get; set; } = new();
+    }
+}
+
+
+==================================================
+FILE: QuizArena\Models\UserConceptMastery.cs
+==================================================
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace QuizArena.Models
+{
+    /// <summary>
+    /// Phase 2B: deterministic, rule-based mastery of one concept by one user,
+    /// derived exclusively from the <see cref="LearningEvent"/> stream (never
+    /// written by clients). Rows are fully recomputed by
+    /// UserConceptMasteryService.RebuildUserAsync, so they are always
+    /// reproducible from history â€” never hand-edited, never ML-inferred.
+    ///
+    /// CorrectCount/WrongCount mix objective outcomes (CORRECT/INCORRECT) and
+    /// flashcard self-assessments (SELF_MASTERED/SELF_NOT_MASTERED); the two
+    /// stay distinguishable in the underlying LearningEvents. MasteryScore is
+    /// null while SeenCount is 0 (honest "unknown", never fabricated).
+    /// </summary>
+    public class UserConceptMastery
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        public int UserId { get; set; }
+        [JsonIgnore]
+        public User User { get; set; } = null!;
+
+        [Required]
+        public int ConceptId { get; set; }
+        [JsonIgnore]
+        public Concept Concept { get; set; } = null!;
+
+        /// <summary>EMA mastery 0..1. Null = no evidence yet.</summary>
+        public double? MasteryScore { get; set; }
+
+        /// <summary>LearningEvents applied (objective + self-assessment).</summary>
+        public int SeenCount { get; set; } = 0;
+
+        /// <summary>CORRECT objective outcomes + SELF_MASTERED self-assessments.</summary>
+        public int CorrectCount { get; set; } = 0;
+
+        /// <summary>INCORRECT objective outcomes + SELF_NOT_MASTERED self-assessments.</summary>
+        public int WrongCount { get; set; } = 0;
+
+        public DateTime? LastSeenAt { get; set; }
+        public DateTime? LastCorrectAt { get; set; }
+        public DateTime? LastWrongAt { get; set; }
+
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    }
+}
+
+
+==================================================
+FILE: QuizArena\Models\KnowledgePoint.cs
+==================================================
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace QuizArena.Models
+{
+    /// <summary>
+    /// Phase 2B: atomic learning point of the knowledge taxonomy.
+    /// Concept 1â”€â”€N KnowledgePoint. Reserved for future recommendation use;
+    /// Phase 2B persists the structure but computes mastery at Concept grain only.
+    /// </summary>
+    public class KnowledgePoint
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        public int ConceptId { get; set; }
+        [JsonIgnore]
+        public Concept Concept { get; set; } = null!;
+
+        [Required]
+        [MaxLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        [MaxLength(500)]
+        public string? Description { get; set; }
+
+        public bool IsActive { get; set; } = true;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+}
+
+
+==================================================
+FILE: QuizArena\Models\User.cs
+==================================================
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace QuizArena.Models
+{
+    public class User
+    {
+        [Key] public int Id { get; set; }
+        [Required][MaxLength(50)] public string Username { get; set; } = string.Empty;
+        [Required][MaxLength(100)] public string Email { get; set; } = string.Empty;
+        [Required][JsonIgnore] public string PasswordHash { get; set; } = string.Empty;
+        // Role: User hoac Admin - khong can bang rieng
+        [Required][MaxLength(20)] public string Role { get; set; } = "User";
+        [MaxLength(500)] public string? AvatarUrl { get; set; }
+        public bool IsBanned { get; set; } = false;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        // Stats cache
+        public int MatchesPlayed { get; set; } = 0;
+        public int Wins { get; set; } = 0;
+        // --- Quick Match competition stats (THÊM MỚI) ---
+        // XP = tiến trình (progression), Rating = kỹ năng (skill) — tách riêng
+        public int Xp { get; set; } = 0;
+        public int Rating { get; set; } = 1000; // base rating khi tạo tài khoản
+        // Battle Streak = số trận thắng liên tiếp (reset khi thua)
+        public int BattleStreak { get; set; } = 0;
+        // Learning Streak = số câu trả lời đúng liên tiếp (KHÔNG bị reset khi thua trận)
+        public int LearningStreak { get; set; } = 0;
+        // Navigation
+        [JsonIgnore] public List<Room> HostedRooms { get; set; } = new();
+        [JsonIgnore] public List<RoomPlayer> RoomPlayers { get; set; } = new();
+        [JsonIgnore] public List<PlayerAnswer> PlayerAnswers { get; set; } = new();
+        [JsonIgnore] public List<Result> Results { get; set; } = new();
+        [JsonIgnore] public List<QuizSet> CreatedQuizSets { get; set; } = new();
+        [JsonIgnore] public List<Question> CreatedQuestions { get; set; } = new();
+        [JsonIgnore] public List<BookmarkedQuestion> BookmarkedQuestions { get; set; } = new();
+        [JsonIgnore] public List<PasswordResetToken> PasswordResetTokens { get; set; } = new();
+        // Quick Match
+        [JsonIgnore] public List<QuickMatchMatch> QuickMatchMatchesAsPlayerA { get; set; } = new();
+        [JsonIgnore] public List<QuickMatchMatch> QuickMatchMatchesAsPlayerB { get; set; } = new();
+        [JsonIgnore] public List<QuickMatchAnswer> QuickMatchAnswers { get; set; } = new();
+        [JsonIgnore] public List<UserQuestionHistory> QuestionHistory { get; set; } = new();
+    }
+}

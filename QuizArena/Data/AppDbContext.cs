@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using QuizArena.Models;
 
 namespace QuizArena.Data
@@ -6,6 +6,11 @@ namespace QuizArena.Data
     public class AppDbContext : DbContext
     {
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+        public DbSet<UserMisconception> UserMisconceptions { get; set; } = null!;
+        public DbSet<MisconceptionCycle> MisconceptionCycles { get; set; } = null!;
+        public DbSet<MisconceptionEvidence> MisconceptionEvidence { get; set; } = null!;
+        public DbSet<MisconceptionStateTransition> MisconceptionStateTransitions { get; set; } = null!;
 
         // DbSets - THÊM MỚI + GIỮ CŨ
         public DbSet<EmailVerification> EmailVerifications { get; set; }
@@ -19,6 +24,10 @@ namespace QuizArena.Data
         public DbSet<PlayerAnswer> PlayerAnswers { get; set; } = null!;
         public DbSet<Result> Results { get; set; } = null!;
         public DbSet<PasswordResetToken> PasswordResetTokens { get; set; } = null!;
+public DbSet<UserReviewState> UserReviewStates { get; set; } = null!;
+public DbSet<SrsIdempotencyRecord> SrsIdempotencyRecords { get; set; } = null!;
+
+
 
         // Room match lifecycle (gameplay persistence)
         public DbSet<RoomMatch> RoomMatches { get; set; } = null!;
@@ -52,6 +61,67 @@ namespace QuizArena.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            MisconceptionModelConfiguration.Configure(modelBuilder);
+            modelBuilder.Entity<UserLearningProgress>(entity =>
+            {
+                entity.ToTable("UserLearningProgress");
+                entity.HasKey(x => x.UserId);
+                entity.Property(x => x.UserId).ValueGeneratedNever();
+                entity.Property(x => x.Version).IsConcurrencyToken();
+                entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity<UserReviewState>().HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+
+modelBuilder.Entity<UserReviewState>(entity =>
+{
+    entity.ToTable("UserReviewStates", table => table.HasCheckConstraint("CK_UserReviewStates_Scheduling",
+        "[RepetitionCount] BETWEEN 0 AND 2147483646 AND [LapseCount] BETWEEN 0 AND 2147483646 AND " +
+        "[IntervalDays] BETWEEN 0 AND 3652058 AND [EaseFactor] BETWEEN 1.30 AND 99.99 AND ([RepetitionCount]=0 OR [IntervalDays]>0)"));
+    entity.HasKey(x => x.Id);
+
+    entity.HasIndex(x => new
+    {
+        x.UserId,
+        x.QuestionId
+    }).IsUnique();
+
+    entity.HasIndex(x => new
+    {
+        x.UserId,
+        x.NextReviewAt
+    });
+
+    entity.Property(x => x.EaseFactor)
+        .HasPrecision(4, 2);
+
+    entity.Property(x => x.RowVersion)
+        .IsRowVersion();
+
+    entity.HasOne(x => x.Question)
+        .WithMany(q => q.UserReviewStates)
+        .HasForeignKey(x => x.QuestionId)
+        .OnDelete(DeleteBehavior.Restrict);
+});
+
+modelBuilder.Entity<SrsIdempotencyRecord>(entity =>
+{
+    entity.HasKey(x => x.Id);
+
+    entity.HasIndex(x => new
+    {
+        x.UserId,
+        x.Endpoint,
+        x.Key
+    }).IsUnique();
+
+    entity.Property(x => x.PayloadHash)
+        .HasMaxLength(64);
+
+    entity.Property(x => x.ResponseJson)
+        .IsRequired();
+});
+
+
 
             // 1. Cấu hình Index và Unique
             modelBuilder.Entity<Room>()

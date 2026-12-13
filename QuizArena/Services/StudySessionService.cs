@@ -36,7 +36,7 @@ namespace QuizArena.Services
         /// Final audit: bounded commit retries for AttemptNo races. Happy path
         /// always commits on iteration 1 (identical query count to before).
         /// </summary>
-        private const int MaxCommitAttempts = 3;
+        private const int MaxCommitAttempts = SqlServerWriteConflicts.MaxCommitAttempts;
 
         /// <summary>
         /// Final audit: process-local serialization per (UserId, Mode).
@@ -55,29 +55,34 @@ namespace QuizArena.Services
         private static readonly TimeSpan FutureSkew = TimeSpan.FromMinutes(5);
 
         private readonly AppDbContext _context;
+        private readonly IQuizReviewService _quizReview;
         private readonly IUserConceptMasteryService? _masteryService;
         private readonly ILogger<StudySessionService> _logger;
+        private readonly IMisconceptionDiagnosisService? _diagnosisService;
 
         public StudySessionService(
             AppDbContext context,
             IUserConceptMasteryService? masteryService = null,
-            ILogger<StudySessionService>? logger = null)
+            ILogger<StudySessionService>? logger = null,
+            IMisconceptionDiagnosisService? diagnosisService = null, IQuizReviewService? quizReview = null)
         {
             _context = context;
-            _masteryService = masteryService;
+            _quizReview = quizReview ?? new QuizReviewService(new QuizArena.Repositories.SrsRepository(context));
+            _masteryService = masteryService ?? new UserConceptMasteryService(new QuizArena.Repositories.MasteryRepository(context));
             _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<StudySessionService>.Instance;
+            _diagnosisService = diagnosisService;
         }
 
-        public async Task<StudySessionResultDto> FinishSessionAsync(int userId, FinishStudySessionRequestDto request)
+        public async Task<StudySessionResultDto> FinishSessionAsync(int userId, FinishStudySessionRequestDto request, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
 
             var gate = _finishGates.GetOrAdd($"{userId}:{((request.Mode ?? string.Empty).Trim().ToUpperInvariant())}",
                 _ => new SemaphoreSlim(1, 1));
-            await gate.WaitAsync();
+            await gate.WaitAsync(cancellationToken);
             try
             {
-                return await FinishSessionCoreAsync(userId, request);
+                return await FinishSessionCoreAsync(userId, request, cancellationToken);
             }
             finally
             {
@@ -85,7 +90,7 @@ namespace QuizArena.Services
             }
         }
 
-        private async Task<StudySessionResultDto> FinishSessionCoreAsync(int userId, FinishStudySessionRequestDto request)
+        private async Task<StudySessionResultDto> FinishSessionCoreAsync(int userId, FinishStudySessionRequestDto request, CancellationToken cancellationToken = default)
         {
             var now = DateTime.UtcNow;
 
@@ -153,14 +158,14 @@ namespace QuizArena.Services
             for (var commitAttempt = 1; ; commitAttempt++)
             {
             var existing = await _context.StudySessions
-                .FirstOrDefaultAsync(s => s.ClientKey == request.ClientKey);
+                .FirstOrDefaultAsync(s => s.ClientKey == request.ClientKey, cancellationToken);
             if (existing != null)
-                return ToResult(existing, wasAlreadyRecorded: true);
+                return ToResult(existing, userId, wasAlreadyRecorded: true);
 
             QuizSet? quizSet = null;
             if (request.QuizSetId.HasValue)
             {
-                quizSet = await _context.QuizSets.FindAsync(request.QuizSetId.Value);
+                quizSet = await _context.QuizSets.FindAsync(new object[] { request.QuizSetId.Value }, cancellationToken);
                 if (quizSet == null)
                     throw new NotFoundException(request.QuizSetId.Value.ToString(), "QuizSet");
             }
@@ -169,7 +174,7 @@ namespace QuizArena.Services
             var questions = await _context.Questions
                 .Include(q => q.Options)
                 .Where(q => questionIds.Contains(q.Id))
-                .ToDictionaryAsync(q => q.Id, q => q);
+                .ToDictionaryAsync(q => q.Id, q => q, cancellationToken);
 
             var missing = questionIds.Where(id => !questions.ContainsKey(id)).ToList();
             if (missing.Count > 0)
@@ -263,22 +268,27 @@ namespace QuizArena.Services
                     && questionIds.Contains(e.QuestionId))
                 .GroupBy(e => e.QuestionId)
                 .Select(g => new { QuestionId = g.Key, MaxAttempt = g.Max(e => e.AttemptNo) })
-                .ToDictionaryAsync(x => x.QuestionId, x => x.MaxAttempt);
+                .ToDictionaryAsync(x => x.QuestionId, x => x.MaxAttempt, cancellationToken);
 
             // Capture the AttemptNo values actually assigned below: if the commit
             // fails, they are the evidence used to tell a genuine AttemptNo race
-            // (rival rows now present → safe to recompute) from a real error.
+            // (rival rows now present â†’ safe to recompute) from a real error.
             var computedEventKeys = new List<(int QuestionId, int AttemptNo)>();
+            var learningEvents = new List<LearningEvent>();
 
-            foreach (var g in graded)
+            // AttemptNo is session-scoped. Canonical rounds then QuestionId give a
+            // stable order independent of the client array; cross-question chronology is unknown.
+            foreach (var g in graded.OrderBy(g => g.Input.AttemptNo).ThenBy(g => g.Input.QuestionId))
             {
                 var question = questions[g.Input.QuestionId];
+                if (eventAttemptBase.GetValueOrDefault(g.Input.QuestionId) == int.MaxValue)
+                    throw new ConflictException("Learning attempt capacity has been reached.");
                 var next = eventAttemptBase.TryGetValue(g.Input.QuestionId, out var current)
                     ? current + 1
                     : 1;
                 eventAttemptBase[g.Input.QuestionId] = next;
                 computedEventKeys.Add((g.Input.QuestionId, next));
-                _context.LearningEvents.Add(new LearningEvent
+                var learningEvent = new LearningEvent
                 {
                     UserId = userId,
                     QuestionId = g.Input.QuestionId,
@@ -293,12 +303,30 @@ namespace QuizArena.Services
                     QuizSetId = quizSet?.Id,
                     Session = session,
                     CreatedAt = finishedAt,
-                });
+                };
+                _context.LearningEvents.Add(learningEvent);
+                learningEvents.Add(learningEvent);
             }
 
             try
             {
-                await _context.SaveChangesAsync();
+                await _quizReview.StageAsync(learningEvents, cancellationToken);
+                if (_masteryService != null) await _masteryService.StageRebuildAsync(userId, cancellationToken);
+                if (_diagnosisService != null)
+                    await _diagnosisService.StageBatchAsync(learningEvents, now, cancellationToken);
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (MisconceptionDiagnosisService.IsRetryableConflict(ex) || UserConceptMasteryService.IsProjectionConflict(ex))
+            {
+                // Retry the entire learning unit, not diagnosis alone: the failed save
+                // rolled back session, answers, events, evidence and transitions.
+                _context.ChangeTracker.Clear();
+                if (commitAttempt >= MaxCommitAttempts)
+                {
+                    _logger.LogWarning(ex, "StudySession diagnosis conflict exhausted commit attempts for user {UserId}", userId);
+                    throw new ConflictException("Concurrent learning diagnosis could not be committed. Please retry.");
+                }
+                continue;
             }
             catch (Exception ex) when (ex is DbUpdateException || ex is InvalidOperationException)
             {
@@ -308,42 +336,23 @@ namespace QuizArena.Services
                 // propagates untouched.
                 _context.ChangeTracker.Clear();
                 var winner = await _context.StudySessions
-                    .FirstOrDefaultAsync(s => s.ClientKey == request.ClientKey);
+                    .FirstOrDefaultAsync(s => s.ClientKey == request.ClientKey, cancellationToken);
                 if (winner != null)
                     // Unique-ClientKey race: a concurrent request won — return it.
-                    return ToResult(winner, wasAlreadyRecorded: true);
-                if (commitAttempt >= MaxCommitAttempts || !await EventsCollideAsync(
-                        userId, mode, computedEventKeys))
+                    return ToResult(winner, userId, wasAlreadyRecorded: true);
+                var attemptConflict = ex is InvalidOperationException ||
+                    ex is DbUpdateException update && SqlServerWriteConflicts.IsUniqueViolation(update,
+                        "IX_LearningEvents_UserId_QuestionId_Mode_AttemptNo");
+                if (!attemptConflict || commitAttempt >= MaxCommitAttempts || !await EventsCollideAsync(
+                        userId, mode, computedEventKeys, cancellationToken))
                     throw;
                 // AttemptNo race confirmed: loop around and recompute from the
                 // now-committed rival rows.
                 continue;
             }
 
-            await RefreshMasteryQuietlyAsync(userId);
-            return ToResult(session, wasAlreadyRecorded: false);
+            return ToResult(session, userId, wasAlreadyRecorded: false);
             } // end commit-retry loop
-        }
-
-        /// <summary>
-        /// Phase 2B: refreshes the caller's concept mastery after a fresh commit.
-        /// Derived data only — failures are logged and swallowed so the learning
-        /// write path (frozen since Phase 2A) never breaks; the next fresh finish
-        /// or an explicit POST /api/mastery/rebuild heals it deterministically.
-        /// Idempotent replays skip this: nothing new happened.
-        /// </summary>
-        private async Task RefreshMasteryQuietlyAsync(int userId)
-        {
-            if (_masteryService == null) return;
-            try
-            {
-                await _masteryService.RebuildUserAsync(userId);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex,
-                    "StudySession::Mastery refresh failed for user {UserId}; heals on next rebuild.", userId);
-            }
         }
 
         /// <summary>
@@ -352,14 +361,14 @@ namespace QuizArena.Services
         /// commit rolled back, so any match is somebody else's committed row.
         /// </summary>
         private async Task<bool> EventsCollideAsync(
-            int userId, string mode, List<(int QuestionId, int AttemptNo)> computedKeys)
+            int userId, string mode, List<(int QuestionId, int AttemptNo)> computedKeys, CancellationToken cancellationToken = default)
         {
             if (computedKeys.Count == 0) return false;
             var questionIds = computedKeys.Select(k => k.QuestionId).Distinct().ToList();
             var occupied = await _context.LearningEvents
                 .Where(e => e.UserId == userId && e.Mode == mode && questionIds.Contains(e.QuestionId))
                 .Select(e => new { e.QuestionId, e.AttemptNo })
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
             var occupiedSet = occupied.Select(x => (x.QuestionId, x.AttemptNo)).ToHashSet();
             return computedKeys.Any(occupiedSet.Contains);
         }
@@ -384,8 +393,13 @@ namespace QuizArena.Services
             return string.IsNullOrEmpty(single) ? null : single;
         }
 
-        private static StudySessionResultDto ToResult(StudySession session, bool wasAlreadyRecorded) => new()
+        private static StudySessionResultDto ToResult(StudySession session, int userId, bool wasAlreadyRecorded)
         {
+            // All replay paths converge here, including the unique-key conflict winner.
+            if (session.UserId != userId)
+                throw new NotFoundException("requested", "StudySession");
+            return new()
+            {
             SessionId = session.Id,
             ClientKey = session.ClientKey,
             Mode = session.Mode,
@@ -394,7 +408,8 @@ namespace QuizArena.Services
             Accuracy = session.TotalQuestions > 0 ? (float)session.CorrectCount / session.TotalQuestions : 0f,
             DurationSeconds = session.DurationSeconds,
             WasAlreadyRecorded = wasAlreadyRecorded,
-        };
+            };
+        }
 
         private sealed record GradedAnswer(StudyAnswerInputDto Input, bool? IsCorrect, string Outcome);
 

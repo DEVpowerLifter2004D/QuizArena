@@ -455,16 +455,18 @@ public class MasteryTests
     }
 
     [Fact]
-    public async Task FinishSession_WithoutMasteryHook_WritesNoMasteryRows()
+    public async Task FinishSession_DefaultComposition_WritesAtomicMasteryRows()
     {
         var ctx = TestHelpers.CreateInMemoryContext();
         var (_, conceptId) = await SeedTaxonomy(ctx);
         await SeedQuestion(ctx, 101);
         await Taxonomy(ctx).AssignQuestionConceptAsync(101, new AssignQuestionConceptDto { ConceptId = conceptId });
-        var svc = new StudySessionService(ctx); // no mastery service wired
+        var svc = new StudySessionService(ctx); // default composition includes the atomic projection
         await svc.FinishSessionAsync(1, Payload("LEARN", 12, Guid.NewGuid(), Ans(101, "A")));
 
-        Assert.Empty(ctx.UserConceptMasteries);
+        Assert.Single(ctx.UserConceptMasteries);
+        Assert.Equal(0.65, ctx.UserConceptMasteries.Single().MasteryScore!.Value, 9);
+        Assert.Equal(1, ctx.UserConceptMasteries.Single().SeenCount);
         Assert.Equal(1, ctx.LearningEvents.Count()); // events still written (Phase 2A intact)
     }
 

@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\QuizArena\QuizArena.csproj" />
+    <None Include="..\docs\sql\InspectMigrationBaseline.sql" Link="InspectMigrationBaseline.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

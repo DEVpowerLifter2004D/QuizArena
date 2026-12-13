@@ -47,6 +47,8 @@ namespace QuizArena
                         options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
                     });
                 builder.Services.AddEndpointsApiExplorer();
+
+
                 builder.Services.AddSwaggerGen(c =>
                 {
                     c.SwaggerDoc("v1", new OpenApiInfo { Title = "QuizArena API", Version = "v1" });
@@ -160,7 +162,7 @@ namespace QuizArena
                 });
                 builder.Services.AddScoped<IUserRepository, UserRepository>();
                 builder.Services.AddScoped<IUserService, UserService>();
-                builder.Services.AddAutoMapper(typeof(UserProfile));
+                builder.Services.AddAutoMapper(typeof(UserProfile), typeof(SrsProfile), typeof(MisconceptionProfile));
                 builder.Services.AddScoped<IEmailService, EmailService>();
                 // Register repositories
                 builder.Services.AddScoped<IQuestionRepository, QuestionRepository>();
@@ -185,40 +187,25 @@ namespace QuizArena
                 builder.Services.AddScoped<IAiBattleService, AiBattleService>();
                 builder.Services.AddHttpClient("AiBattle",
                     client => client.Timeout = TimeSpan.FromMinutes(10));
-                builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-                {
-                    options.Events = new JwtBearerEvents
-                    {
-                        OnMessageReceived = context =>
-                        {
-                            var accessToken = context.Request.Query["access_token"];
-                            var path = context.HttpContext.Request.Path;
-                            if (!StringValues.IsNullOrEmpty(accessToken) &&
-                                (path.StartsWithSegments("/gamehub") || path.StartsWithSegments("/quickmatchhub")))
-                            {
-                                string token = accessToken; // tự động chuyển thành string (giá trị đầu tiên)
-                                context.Token = token;
-                                // Log an toàn
-                                if (token?.Length > 20)
-                                    Console.WriteLine($"✅ JWT Token received for SignalR: {token.Substring(0, 20)}...");
-                                else if (!string.IsNullOrEmpty(token))
-                                    Console.WriteLine($"✅ JWT Token received for SignalR: {token}");
-                                else
-                                    Console.WriteLine("✅ JWT Token received for SignalR: (empty)");
-                            }
-                            return Task.CompletedTask;
-                        }
-                    };
-                });
+
                 builder.Services.AddScoped<IPlayerAnswerRepository, PlayerAnswerRepository>();
                 builder.Services.AddScoped<IStudySessionService, StudySessionService>();
                 builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
                 // Phase 2B: knowledge taxonomy + deterministic mastery foundation.
                 builder.Services.AddScoped<ITaxonomyRepository, TaxonomyRepository>();
                 builder.Services.AddScoped<ITaxonomyService, TaxonomyService>();
-                builder.Services.AddScoped<IUserConceptMasteryService, UserConceptMasteryService>();
+                builder.Services.AddScoped<IMasteryRepository, MasteryRepository>();
+                builder.Services.AddScoped<IUserConceptMasteryService>(provider =>
+                    new UserConceptMasteryService(provider.GetRequiredService<IMasteryRepository>()));
                 // Phase 2C: stateless deterministic recommendation (reads only).
                 builder.Services.AddScoped<IRecommendationService, RecommendationService>();
+                // SRS Review API (Phase 3): repository, service, stateless SM-2 scheduler.
+                builder.Services.AddScoped<ISrsRepository, SrsRepository>();
+                builder.Services.AddScoped<ISrsService, SrsService>();
+                builder.Services.AddScoped<IQuizReviewService, QuizReviewService>();
+                builder.Services.AddScoped<IMisconceptionRepository, MisconceptionRepository>();
+                builder.Services.AddScoped<IMisconceptionService, MisconceptionService>();
+                builder.Services.AddScoped<IMisconceptionDiagnosisService, MisconceptionDiagnosisService>();
                 // CORS Configuration
                 builder.Services.AddCors(options =>
                 {
@@ -246,7 +233,20 @@ namespace QuizArena
                 {
                     app.UseHttpsRedirection();
                 }
+
+
+app.Use(async (context, next) =>
+{
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    await next(context); // Chuyển request đi tiếp vào các middleware bên trong
+    sw.Stop();
+    Log.Information("[Pipeline] {Method} {Path} -> {StatusCode} trong {Elapsed}ms",
+        context.Request.Method, context.Request.Path, context.Response.StatusCode, sw.ElapsedMilliseconds);
+});   // loggging đo thời gian xử lý request
+
                 app.UseWebSockets(); // ← Bắt buộc để WebSockets hoạt động
+
+
                 app.UseCors("AllowViteFrontend");
                 app.UseCookiePolicy(new CookiePolicyOptions
                 {

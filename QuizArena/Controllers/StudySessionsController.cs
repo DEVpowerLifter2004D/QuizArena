@@ -26,12 +26,12 @@ namespace QuizArena.Controllers
         /// appends one LearningEvent (unified stream) in the same transaction.
         /// </summary>
         [HttpPost("finish")]
-        public async Task<ActionResult<StudySessionResultDto>> Finish([FromBody] FinishStudySessionRequestDto dto)
+        public async Task<ActionResult<StudySessionResultDto>> Finish([FromBody] FinishStudySessionRequestDto dto, CancellationToken cancellationToken = default)
         {
             return await HandleActionWithErrorLoggingAsync<StudySessionResultDto>(async () =>
             {
                 var userId = GetCurrentUserId();
-                var result = await _studySessionService.FinishSessionAsync(userId, dto);
+                var result = await _studySessionService.FinishSessionAsync(userId, dto, cancellationToken);
                 return Ok(result);
             });
         }

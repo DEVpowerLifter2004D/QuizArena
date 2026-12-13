@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using QuizArena.Exceptions;
 using Serilog;
 
@@ -13,6 +13,7 @@ namespace QuizArena.Controllers
             {
                 return await action();
             }
+            catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
                 return DefaultErrorHandler<T>(ex, HttpContext);
@@ -25,6 +26,7 @@ namespace QuizArena.Controllers
             {
                 return (ActionResult)await action();
             }
+            catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
                 return DefaultErrorHandler(ex, HttpContext);
@@ -33,11 +35,16 @@ namespace QuizArena.Controllers
 
         protected virtual ActionResult<T> DefaultErrorHandler<T>(Exception ex, HttpContext context)
         {
-            Log.Error(ex, "Error occurred in {RequestPath}. Message: {Message}", context.Request.Path, ex.Message);
-            if (ex is ValidException || ex.Message.Contains("already in use") || ex.Message.Contains("do not match"))
+            Log.Error(ex, "Error occurred in {RequestPath}. TraceId: {TraceId}. Message: {Message}",
+                context.Request.Path, System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier, ex.Message);
+            if (ex is ValidException or validException)
             {
                 return BadRequest(new { error = ex.Message });
             }
+            if (ex is FluentValidation.ValidationException)
+                return BadRequest(new { error = "Request validation failed." });
+            if (ex is Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+                return StatusCode(409, new { error = "A concurrent update occurred. Please retry." });
             if (ex is NotFoundException)
             {
                 return NotFound(new { error = ex.Message });
@@ -50,16 +57,25 @@ namespace QuizArena.Controllers
             {
                 return Unauthorized(new { error = ex.Message });
             }
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new
+            {
+                error = "An unexpected error occurred. Please try again later.",
+                traceId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier
+            });
         }
 
         protected virtual ActionResult DefaultErrorHandler(Exception ex, HttpContext context) // Thêm overload cho IActionResult
         {
-            Log.Error(ex, "Error occurred in {RequestPath}. Message: {Message}", context.Request.Path, ex.Message);
-            if (ex is ValidException || ex.Message.Contains("already in use") || ex.Message.Contains("do not match"))
+            Log.Error(ex, "Error occurred in {RequestPath}. TraceId: {TraceId}. Message: {Message}",
+                context.Request.Path, System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier, ex.Message);
+            if (ex is ValidException or validException)
             {
                 return BadRequest(new { error = ex.Message });
             }
+            if (ex is FluentValidation.ValidationException)
+                return BadRequest(new { error = "Request validation failed." });
+            if (ex is Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+                return StatusCode(409, new { error = "A concurrent update occurred. Please retry." });
             if (ex is NotFoundException)
             {
                 return NotFound(new { error = ex.Message });
@@ -72,7 +88,11 @@ namespace QuizArena.Controllers
             {
                 return Unauthorized(new { error = ex.Message });
             }
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new
+            {
+                error = "An unexpected error occurred. Please try again later.",
+                traceId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier
+            });
         }
     }
 }

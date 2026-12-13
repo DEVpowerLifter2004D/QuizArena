@@ -24,18 +24,18 @@ namespace QuizArena.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<List<MasteryDto>>> GetMyMastery()
+        public async Task<ActionResult<List<MasteryDto>>> GetMyMastery(CancellationToken cancellationToken = default)
         {
             return await HandleActionWithErrorLoggingAsync<List<MasteryDto>>(async () =>
-                Ok(await _mastery.GetUserMasteryAsync(GetCurrentUserId())));
+                Ok(await _mastery.GetUserMasteryAsync(GetCurrentUserId(), cancellationToken)));
         }
 
         [HttpGet("{conceptId}")]
-        public async Task<ActionResult<MasteryDto>> GetMyMasteryForConcept(int conceptId)
+        public async Task<ActionResult<MasteryDto>> GetMyMasteryForConcept(int conceptId, CancellationToken cancellationToken = default)
         {
             return await HandleActionWithErrorLoggingAsync<MasteryDto>(async () =>
             {
-                var dto = await _mastery.GetUserMasteryForConceptAsync(GetCurrentUserId(), conceptId);
+                var dto = await _mastery.GetUserMasteryForConceptAsync(GetCurrentUserId(), conceptId, cancellationToken);
                 if (dto == null)
                     throw new NotFoundException(conceptId.ToString(), "Mastery");
                 return Ok(dto);
@@ -48,10 +48,10 @@ namespace QuizArena.Controllers
         /// same rows. Only the caller's rows are touched.
         /// </summary>
         [HttpPost("rebuild")]
-        public async Task<ActionResult<List<MasteryDto>>> RebuildMyMastery()
+        public async Task<ActionResult<List<MasteryDto>>> RebuildMyMastery(CancellationToken cancellationToken = default)
         {
             return await HandleActionWithErrorLoggingAsync<List<MasteryDto>>(async () =>
-                Ok(await _mastery.RebuildUserAsync(GetCurrentUserId())));
+                Ok(await _mastery.RebuildUserAsync(GetCurrentUserId(), cancellationToken)));
         }
 
         private int GetCurrentUserId()

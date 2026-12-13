@@ -8,6 +8,6 @@ namespace QuizArena.Interfaces
         /// Persists one finished solo session (LEARN / TEST / EXAM) with server-side grading.
         /// Idempotent on <see cref="FinishStudySessionRequestDto.ClientKey"/>.
         /// </summary>
-        Task<StudySessionResultDto> FinishSessionAsync(int userId, FinishStudySessionRequestDto request);
+        Task<StudySessionResultDto> FinishSessionAsync(int userId, FinishStudySessionRequestDto request, CancellationToken cancellationToken = default);
     }
 }

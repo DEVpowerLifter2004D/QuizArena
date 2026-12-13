@@ -23,6 +23,16 @@ namespace QuizArena.Models
             new HashSet<string>(StringComparer.Ordinal) { SelfMastered, SelfNotMastered };
     }
 
+    public static class DiagnosisReceiptResults
+    {
+        public const string Applied = "APPLIED";
+        public const string IgnoredResult = "IGNORED_RESULT";
+        public const string IgnoredMapping = "IGNORED_MAPPING";
+        public const string IgnoredState = "IGNORED_STATE";
+        public const string IgnoredLate = "IGNORED_LATE";
+        public const string IgnoredTimestamp = "IGNORED_TIMESTAMP";
+    }
+
     /// <summary>
     /// Phase 2A: unified append-only learning event stream (SQL Server is the
     /// source of truth; no Python/FastAPI involved).
@@ -99,5 +109,22 @@ namespace QuizArena.Models
         public StudySession Session { get; set; } = null!;
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        /// <summary>Atomic diagnosis receipt, including events with no eligible mapping/result.</summary>
+        public DateTime? DiagnosisProcessedAt { get; set; }
+        /// <summary>Atomic scheduling receipt. Historical events are never automatically backfilled.</summary>
+        public DateTime? SrsProcessedAt { get; set; }
+        /// <summary>Receipt outcome; legacy receipts remain nullable and are never automatically replayed.</summary>
+        [MaxLength(40)] public string? DiagnosisResult { get; set; }
+
+
+
+public int? QualityScore { get; set; }
+
+public string? ReviewMethod { get; set; }
+
+public string? ReviewRating { get; set; }
+
+
     }
 }

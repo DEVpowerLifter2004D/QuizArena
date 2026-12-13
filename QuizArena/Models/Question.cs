@@ -74,5 +74,6 @@ namespace QuizArena.Models
         // Quick Match
         [JsonIgnore] public List<QuickMatchMatchQuestion> QuickMatchMatchQuestions { get; set; } = new();
         [JsonIgnore] public List<UserQuestionHistory> QuestionHistory { get; set; } = new();
+        [JsonIgnore] public List<UserReviewState> UserReviewStates { get; set; } = new();
     }
 }
