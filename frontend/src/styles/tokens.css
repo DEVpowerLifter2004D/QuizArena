@@ -1,0 +1,94 @@
+/* ── QuizArena Design Tokens ──
+   Extracted from the approved Landing Page (quizarena-landing-source/index.html).
+   Do not modify values without project owner approval.
+────────────────────────────────────────────────────────────── */
+
+:root {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* ── Brand colors ── */
+  --cr: #FFF6E8;   /* cream — page background */
+  --pp: #FFFDF8;   /* paper — card / surface background */
+  --ink: #1E1838;  /* ink — primary text, borders, shadows */
+  --mu: #5A5470;   /* muted — secondary text */
+
+  /* ── Semantic / accent colors ── */
+  --co: #FF6B57;   /* coral — primary accent */
+  --mi: #3FD3A0;   /* mint — success / secondary */
+  --vi: #9B7BFF;   /* violet — tertiary */
+  --or: #FFB15C;   /* orange */
+  --bl: #5BB8FF;   /* blue */
+  --ye: #FFE15A;   /* yellow */
+  --art: #FDF4E3;  /* art — light accent background */
+
+  /* ── Derived tokens ── */
+  --bg-base: var(--cr);
+  --bg-surface: var(--pp);
+  --text-primary: var(--ink);
+  --text-secondary: var(--mu);
+  --border-color: var(--ink);
+  --shadow-offset: 0 5px 0 var(--ink);
+  --shadow-hover: 0 8px 0 var(--ink);
+  --shadow-active: 0 0 0 var(--ink);
+
+  /* ── Border & radius ── */
+  --border-width: 3px;
+  --border-width-thick: 4px;
+  --radius-pill: 999px;
+  --radius-card: 26px;
+  --radius-sm: 14px;
+  --radius-xs: 16px;
+
+  /* ── Spacing ── */
+  --section-padding: clamp(64px, 9vw, 120px);
+  --container-max: 1344px;
+  --container-padding: 24px;
+  --nav-padding: 10px 16px;
+
+  /* ── Typography ── */
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-sans: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-mono: 'Space Mono', monospace;
+
+  --text-base: 16px;
+  --line-height-base: 1.5;
+
+  --display-size: 168px;
+  --display-line-height: 0.84;
+  --display-letter-spacing: -0.05em;
+
+  --h2-size: 92px;
+  --h2-line-height: 0.94;
+  --h2-letter-spacing: -0.04em;
+
+  --h3-size: 40px;
+  --h3-line-height: 1;
+  --h3-letter-spacing: -0.02em;
+
+  --lead-size: 21px;
+  --m-size: 13px;
+
+  /* ── Breakpoints ── */
+  --bp-lg: 1199px;
+  --bp-md: 809px;
+}
+
+@media (max-width: 1199px) {
+  :root {
+    --display-size: 128px;
+    --h2-size: 68px;
+    --h3-size: 34px;
+    --lead-size: 19px;
+  }
+}
+
+@media (max-width: 809px) {
+  :root {
+    --display-size: min(80px, 17vw);
+    --h2-size: 46px;
+    --h3-size: 28px;
+    --lead-size: 17px;
+    --m-size: 12px;
+  }
+}

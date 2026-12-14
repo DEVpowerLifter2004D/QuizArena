@@ -1,0 +1,260 @@
+.dashboard {
+  --dash-mint: color-mix(in srgb, var(--mi) 22%, var(--pp));
+  --dash-violet: color-mix(in srgb, var(--vi) 20%, var(--pp));
+  --dash-blue: color-mix(in srgb, var(--bl) 22%, var(--pp));
+  --dash-yellow: color-mix(in srgb, var(--ye) 32%, var(--pp));
+  --dash-coral: color-mix(in srgb, var(--co) 20%, var(--pp));
+  --dash-orange: color-mix(in srgb, var(--or) 23%, var(--pp));
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+  font-family: var(--font-sans);
+}
+
+/* A learning welcome, with the same ink outline and physical shadow as Auth. */
+.dashboard .welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(350px, 1fr);
+  align-items: center;
+  gap: 28px;
+  min-height: 270px;
+  padding: 28px 36px;
+  border: 3px solid var(--ink);
+  border-radius: 22px;
+  background: #ffe5a6;
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.welcomeContent { min-width: 0; }
+.greeting { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 16px; font-size: 17px; line-height: 1.45; }
+.greeting strong { font-weight: 700; }
+.greeting span { max-width: 100%; color: var(--mu); font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.welcome h1 { max-width: 760px; margin-top: 10px; font-size: clamp(42px, 3.2vw, 48px); line-height: 1.08; letter-spacing: -.035em; font-weight: 800; text-wrap: balance; }
+.welcomeDescription { max-width: 690px; margin-top: 12px; color: var(--ink); font-size: 16px; line-height: 1.55; }
+.welcome .welcomeAction { display: inline-flex; align-items: center; justify-content: center; gap: 18px; min-height: 50px; margin-top: 20px; padding: 11px 24px; border: 3px solid var(--ink); border-radius: 14px; background: var(--co); color: var(--ink); font-size: 17px; line-height: 1.3; box-shadow: 3px 4px 0 var(--ink); }
+.welcome .welcomeAction:hover { transform: translateY(-2px); box-shadow: 3px 6px 0 var(--ink); }
+.welcome .welcomeAction:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.welcomeArtwork { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; min-width: 0; min-height: 230px; }
+.welcome .welcomeMascot { position: relative; z-index: 1; width: clamp(220px, 17vw, 270px); height: auto; max-width: 100%; aspect-ratio: 1; object-fit: contain; animation: quizzyIdle 4.5s ease-in-out infinite; cursor: pointer; }
+.speech { position: relative; z-index: 2; min-width: 0; padding: 21px 14px 16px; border: 3px solid var(--ink); border-radius: 16px; background: var(--ink); color: var(--cr); box-shadow: 4px 4px 0 var(--co); transform-origin: right center; }
+.speech::after { content: ''; position: absolute; right: -9px; top: calc(50% - 7px); width: 16px; height: 16px; border-radius: 2px; background: var(--ink); transform: rotate(45deg); }
+.speech p { position: relative; z-index: 1; font: 400 14px/1.55 var(--font-mono); }
+.speechName { position: absolute; top: -14px; left: 10px; padding: 1px 9px; border: 2px solid var(--ink); border-radius: 999px; background: var(--mi); color: var(--ink); font: 700 12px/1.5 var(--font-mono); }
+.mascotShadow { position: absolute; width: 110px; height: 9px; right: clamp(55px, 4.5vw, 80px); bottom: 8px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 13%, transparent); animation: shadowIdle 4.5s ease-in-out infinite; }
+
+/* Equal columns and a shared minimum body height keep every resource state legible. */
+.overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.statCard { min-width: 0; min-height: 160px; padding: 18px 20px; border: 2px solid var(--ink); border-radius: 18px; background: var(--pp); box-shadow: 3px 3px 0 var(--ink); }
+.statCard[data-tone='mint'] { background: var(--dash-mint); }
+.statCard[data-tone='violet'] { background: var(--dash-violet); }
+.statCard[data-tone='blue'] { background: var(--dash-blue); }
+.statCard[data-tone='yellow'] { background: var(--dash-yellow); }
+.statHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; font-size: 17px; line-height: 1.35; font-weight: 700; }
+.statHeading > span { min-width: 0; }
+.statHeading svg { flex-shrink: 0; }
+.statBody { min-height: 96px; }
+.statValue { margin-top: 10px; font: 700 clamp(36px, 2.7vw, 42px)/1.2 var(--font-mono); letter-spacing: -.045em; overflow-wrap: anywhere; }
+.statDescription { margin-top: 6px; color: var(--mu); font-size: 14px; line-height: 1.5; }
+.statCard[data-state='unsupported'] .statValue { color: var(--mu); }
+
+/* The action group and the evidence panels share a clear 38/62 hierarchy. */
+.workspaceGrid { display: grid; grid-template-columns: minmax(0, .38fr) minmax(0, .62fr); gap: 28px; align-items: start; }
+.nextMove, .progressFocus { min-width: 0; }
+.sectionHeading { margin-bottom: 20px; }
+.dashboard .sectionHeading h2 { margin: 0; font-size: clamp(26px, 2vw, 30px); line-height: 1.2; letter-spacing: -.025em; font-weight: 800; }
+.sectionHeading p { margin-top: 8px; color: var(--mu); font-size: 16px; line-height: 1.5; }
+.actionList { display: grid; gap: 14px; padding: 18px; border: 2px solid var(--ink); border-radius: 20px; background: var(--pp); box-shadow: 3px 4px 0 var(--ink); }
+.actionRow { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 90px; padding: 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--pp); text-align: left; transition: transform .16s ease, box-shadow .16s ease, background .16s ease; }
+.actionRow:hover { transform: translateY(-2px); box-shadow: 2px 3px 0 var(--ink); }
+.actionRow:active { transform: translateY(2px); box-shadow: none; }
+.actionRow[data-priority='true'] { background: var(--dash-mint); }
+.actionIcon { display: grid; place-items: center; width: 50px; height: 50px; flex-shrink: 0; border: 1.5px solid var(--ink); border-radius: 13px; background: var(--dash-coral); }
+.actionRow[data-tone='mint'] .actionIcon { background: var(--dash-mint); }
+.actionRow[data-tone='violet'] .actionIcon { background: var(--dash-violet); }
+.actionRow[data-tone='blue'] .actionIcon { background: var(--dash-blue); }
+.actionContent { display: grid; gap: 4px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.actionContent strong { font-size: 19px; line-height: 1.3; letter-spacing: -.015em; font-weight: 800; }
+.actionContent > span { color: var(--mu); font-size: 14px; line-height: 1.45; }
+.actionContent small { color: var(--mu); font-size: 12px; line-height: 1.5; }
+.actionArrow { flex-shrink: 0; transition: transform .18s ease; }
+.actionRow:hover .actionArrow { transform: translateX(3px); }
+.nextMoveNote { display: flex; align-items: flex-start; gap: 9px; margin-top: 18px; color: var(--mu); font-size: 14px; line-height: 1.6; }
+.nextMoveNote svg { flex-shrink: 0; margin-top: 3px; }
+
+.focusPanels { display: grid; gap: 22px; align-items: start; }
+.dashboard .journeyPanel, .dashboard .attentionPanel { min-width: 0; padding: 24px; border: 2px solid var(--ink); border-radius: 20px; background: var(--pp); box-shadow: 3px 4px 0 var(--ink); }
+.journeyHeading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.dashboard .journeyHeading h3, .dashboard .panelHeading h3 { font-size: 22px; line-height: 1.25; letter-spacing: -.02em; }
+.journeyHeading > span { color: var(--mu); font: 12px/1.5 var(--font-mono); white-space: nowrap; }
+.panelDescription { margin-top: 8px; color: var(--mu); font-size: 14px; line-height: 1.5; }
+.journeyFigure { position: relative; margin: 22px 0 0; }
+.journeySvg { display: block; width: 100%; height: auto; max-height: 300px; overflow: visible; }
+.chartGrid line { stroke: color-mix(in srgb, var(--ink) 17%, transparent); stroke-width: 1; }
+.chartGrid text, .chartColumn text { fill: var(--ink); font-family: var(--font-mono); font-size: 12px; }
+.chartColumn > rect:nth-of-type(2) { transform-box: fill-box; transform-origin: center bottom; animation: dashboardBarRise .45s ease-out both; }
+.chartColumn { outline: none; cursor: help; }
+.chartColumn:focus > rect:nth-of-type(2), .chartColumn:hover > rect:nth-of-type(2) { stroke: var(--ink); stroke-width: 1.5; }
+.chartColumn:focus-visible > rect:first-of-type { stroke: var(--vi); stroke-width: 2; rx: 4; }
+.chartTooltip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: max-content; max-width: 100%; padding: 9px 12px; border: 2px solid var(--ink); border-radius: 9px; background: var(--ink); color: var(--cr); box-shadow: 3px 3px 0 var(--co); font: 12px/1.5 var(--font-mono); text-align: center; pointer-events: none; }
+.chartCaption { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px 18px; color: var(--mu); font-size: 13px; line-height: 1.5; }
+.chartCaption > span { display: flex; align-items: center; gap: 7px; }
+.chartCaption i { width: 10px; height: 10px; border: 1px solid var(--ink); border-radius: 2px; background: var(--vi); }
+.chartCaption span + span i { background: var(--co); }
+.journeyFootnote { margin-top: 18px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); color: var(--mu); font-size: 14px; line-height: 1.6; }
+
+.dashboard .attentionPanel { background: color-mix(in srgb, var(--or) 9%, var(--pp)); }
+.panelHeading { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.attentionIcon { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border: 2px solid var(--ink); border-radius: 12px; background: var(--dash-orange); }
+.attentionIcon svg { width: 23px; height: 23px; }
+.attentionContent { display: grid; gap: 18px; }
+.dueNote { display: flex; align-items: center; gap: 10px; padding: 14px; border: 2px solid var(--ink); border-radius: 12px; background: var(--dash-orange); font-size: 15px; line-height: 1.4; }
+.dueNote > span { display: grid; gap: 5px; flex: 1; min-width: 0; }
+.dueNote small { color: var(--mu); font-size: 12px; }
+.dueNote > svg { flex-shrink: 0; }
+.dueNote:hover { background: color-mix(in srgb, var(--or) 35%, var(--pp)); }
+.attentionGroup:empty { display: none; }
+.attentionGroup + .attentionGroup { padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+.attentionGroupLabel { font-size: 15px; line-height: 1.5; font-weight: 700; }
+.attentionGroup ul { list-style: none; padding: 0; margin-top: 10px; }
+.attentionGroup li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-width: 0; padding: 10px 0; font-size: 15px; line-height: 1.5; }
+.attentionGroup li > span:first-child { overflow-wrap: anywhere; }
+.evidenceScore { display: grid; flex-shrink: 0; gap: 2px; font: 700 16px/1.4 var(--font-mono); text-align: right; }
+.evidenceScore small { color: var(--mu); font: 400 12px/1.5 var(--font-sans); }
+.quietLink { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; color: var(--ink); font-size: 14px; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; }
+.quietLink svg { flex-shrink: 0; }
+.quietLink:hover { text-decoration-thickness: 2px; }
+.diagnosisHeading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; line-height: 1.5; font-weight: 700; }
+.diagnosisHeading > span { display: inline-block; padding: 3px 9px; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--dash-coral); font: 700 12px/1.5 var(--font-mono); }
+.diagnosisHeading > span[data-status='VERIFYING'] { background: var(--dash-orange); }
+.attentionGroup .diagnosisList li { display: block; padding: 7px 0; overflow-wrap: anywhere; }
+.moreEvidence { color: var(--mu); font-size: 13px; line-height: 1.6; }
+.attentionFootnote { margin-top: 20px; padding-top: 16px; border-top: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); color: var(--mu); font-size: 14px; line-height: 1.6; }
+
+/* Truthful empty, unavailable, pending and failed states use the same hierarchy. */
+.emptyState { display: grid; justify-items: center; gap: 10px; padding: 28px 8px; text-align: center; }
+.emptyIcon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 4px; border: 2px solid var(--ink); border-radius: 15px; background: var(--dash-yellow); box-shadow: 2px 3px 0 var(--ink); }
+.emptyState strong { max-width: 340px; font-size: 19px; line-height: 1.35; letter-spacing: -.015em; }
+.emptyState p { max-width: 390px; color: var(--mu); font-size: 15px; line-height: 1.65; }
+.errorState { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--dash-coral); font-size: 14px; line-height: 1.5; }
+.errorIcon { display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; background: color-mix(in srgb, var(--co) 35%, var(--pp)); }
+.errorState > div { min-width: 0; }
+.errorState strong { display: block; font-size: 15px; line-height: 1.4; }
+.errorState p { margin-top: 5px; color: var(--mu); overflow-wrap: anywhere; }
+.errorState button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-top: 10px; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 9px; background: var(--pp); color: var(--ink); box-shadow: 2px 2px 0 var(--ink); font-size: 14px; line-height: 1.4; font-weight: 700; }
+.errorState button:hover { background: var(--cr); }
+.errorState button:active { transform: translateY(2px); box-shadow: none; }
+.statBody > .errorState { margin-top: 14px; padding: 0; border: 0; border-radius: 0; background: none; }
+.statBody .errorState strong { font-size: 14px; }
+.statBody .errorState p { margin-top: 4px; }
+.skeleton { display: grid; gap: 12px; padding: 18px 0; }
+.skeleton span { display: block; width: 85%; height: 15px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 13%, transparent); animation: dashboardPulse 1.7s ease-in-out infinite; }
+.skeleton span:first-child { width: 48%; height: 36px; }
+.skeleton span:last-child { width: 70%; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@keyframes quizzyIdle { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-5px) rotate(1deg); } }
+@keyframes shadowIdle { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.9); opacity: .7; } }
+@keyframes dashboardPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes dashboardBarRise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+/* Evidence panels only share a row when each has room for readable data. */
+@media (min-width: 1600px) {
+  .focusPanels { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+}
+@media (max-width: 1279px) {
+  .dashboard { gap: 28px; }
+  .dashboard .welcome { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 24px; padding: 28px; }
+  .welcome h1 { font-size: 42px; }
+  .welcomeArtwork { grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; }
+  .welcome .welcomeMascot { width: 220px; }
+  .speech { padding: 20px 12px 14px; }
+  .speech p { font-size: 13px; }
+  .mascotShadow { right: 38px; }
+  .overview { gap: 18px; }
+  .statCard { padding: 18px 16px; }
+  .workspaceGrid { grid-template-columns: minmax(0, .42fr) minmax(0, .58fr); gap: 24px; }
+  .actionList { padding: 14px; }
+  .actionRow { padding: 12px; gap: 12px; }
+  .actionContent strong { font-size: 18px; }
+  .actionIcon { width: 46px; height: 46px; }
+}
+@media (max-width: 1023px) {
+  .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspaceGrid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .dashboard .welcome { grid-template-columns: minmax(0, 1.4fr) minmax(230px, 1fr); padding: 28px; }
+  .welcome h1 { font-size: 38px; }
+  .welcomeArtwork { grid-template-columns: 1fr; justify-items: center; gap: 12px; min-height: 0; }
+  .welcome .welcomeMascot { width: 210px; max-width: 100%; margin-left: 0; }
+  .speech { justify-self: center; width: min(100%, 215px); margin-top: 8px; padding: 18px 14px 13px; }
+  .speech::after { right: 34px; top: auto; bottom: -8px; }
+  .mascotShadow { right: calc(50% - 48px); bottom: 2px; width: 96px; }
+  .actionList { padding: 18px; }
+  .actionRow { padding: 16px; gap: 16px; }
+  .actionContent strong { font-size: 19px; }
+  .actionContent > span { font-size: 15px; }
+  .focusPanels { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  .dashboard { gap: 26px; }
+  .dashboard .welcome { grid-template-columns: minmax(0, 1fr); gap: 16px; min-height: 0; padding: 24px; border-radius: 20px; box-shadow: 4px 4px 0 var(--ink); }
+  .greeting { font-size: 16px; gap: 4px 12px; }
+  .greeting span { font-size: 14px; }
+  .welcome h1 { max-width: 550px; margin-top: 10px; font-size: clamp(30px, 6.5vw, 34px); line-height: 1.12; }
+  .welcomeDescription { font-size: 15px; }
+  .welcome .welcomeAction { min-height: 48px; padding: 10px 22px; font-size: 16px; margin-top: 18px; }
+  .welcomeArtwork { grid-template-columns: minmax(0, 1fr) 170px; justify-self: center; width: min(100%, 360px); gap: 12px; }
+  .welcome .welcomeMascot { width: 170px; }
+  .speech { margin-top: 0; padding: 20px 12px 14px; }
+  .speech::after { right: -8px; top: calc(50% - 7px); bottom: auto; }
+  .speechName { left: 7px; font-size: 11px; }
+  .speech p { font-size: 13px; line-height: 1.5; }
+  .mascotShadow { right: 38px; bottom: 2px; width: 90px; height: 7px; }
+  .overview { gap: 16px; }
+  .statCard { padding: 16px 14px; border-radius: 16px; }
+  .statHeading { font-size: 16px; gap: 8px; }
+  .statHeading svg { width: 24px; height: 24px; }
+  .statValue { font-size: 32px; }
+  .statDescription { font-size: 14px; }
+  .dashboard .sectionHeading h2 { font-size: 26px; }
+  .sectionHeading p { font-size: 15px; }
+  .actionList { padding: 14px; gap: 12px; border-radius: 18px; }
+  .actionRow { padding: 14px; gap: 12px; }
+  .actionContent strong { font-size: 18px; }
+  .actionContent > span { font-size: 14px; }
+  .actionIcon { width: 46px; height: 46px; }
+  .focusPanels { gap: 22px; }
+  .dashboard .journeyPanel, .dashboard .attentionPanel { padding: 20px; border-radius: 18px; }
+  .dashboard .journeyHeading h3, .dashboard .panelHeading h3 { font-size: 21px; }
+  .journeySvg { max-height: none; }
+  .chartGrid text, .chartColumn text { font-size: 14px; }
+  .emptyState { padding: 24px 0; }
+  .emptyState strong { font-size: 18px; }
+  .emptyState p { font-size: 14px; }
+}
+@media (max-width: 479px) {
+  .dashboard .welcome { padding: 22px 20px; }
+  .welcomeArtwork { grid-template-columns: minmax(0, 1fr) 150px; gap: 10px; }
+  .welcome .welcomeMascot { width: 150px; }
+  .speech { padding-inline: 10px; }
+  .speechName { left: 5px; padding-inline: 7px; }
+  .mascotShadow { right: 32px; width: 80px; }
+  .statHeading { font-size: 15px; }
+  .actionList { padding: 12px; }
+  .actionRow { padding: 12px; gap: 10px; }
+  .actionIcon { width: 44px; height: 44px; }
+  .actionContent strong { font-size: 17px; }
+  .actionArrow { width: 20px; }
+  .dashboard .journeyPanel, .dashboard .attentionPanel { padding: 18px; }
+  .chartGrid text, .chartColumn text { font-size: 16px; }
+  .errorState { padding: 12px; gap: 8px; }
+}
+@media (max-width: 379px) {
+  .overview { grid-template-columns: minmax(0, 1fr); }
+  .welcomeArtwork { grid-template-columns: minmax(0, 1fr) 135px; }
+  .welcome .welcomeMascot { width: 135px; }
+  .mascotShadow { right: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome .welcomeMascot, .mascotShadow, .skeleton span, .chartColumn > rect:nth-of-type(2) { animation: none !important; }
+  .actionRow, .actionArrow, .welcome .welcomeAction { transition: none; }
+  .actionRow:hover, .actionRow:active, .actionRow:hover .actionArrow, .welcome .welcomeAction:hover, .welcome .welcomeAction:active, .errorState button:active { transform: none; }
+}

@@ -71,6 +71,10 @@ public DbSet<SrsIdempotencyRecord> SrsIdempotencyRecords { get; set; } = null!;
                 .HasFilter("[SessionSequence] IS NOT NULL");
             modelBuilder.Entity<StudyAnswer>().HasIndex(e => new { e.SessionId, e.SessionSequence }).IsUnique()
                 .HasFilter("[SessionSequence] IS NOT NULL");
+            // This independent FK index exists in AddStudySessionAndAiBattleTables.
+            // Keep it explicit: the new composite index would otherwise make EF's
+            // convention remove it from the model while the migration chain retains it.
+            modelBuilder.Entity<StudyAnswer>().HasIndex(e => e.SessionId);
             modelBuilder.Entity<UserLearningProgress>(entity =>
             {
                 entity.ToTable("UserLearningProgress");
@@ -154,9 +158,21 @@ modelBuilder.Entity<SrsIdempotencyRecord>(entity =>
             modelBuilder.Entity<Room>()
 
        .HasOne(r => r.QuizSet)
-       .WithMany()
+       .WithMany(q => q.Rooms)
        .HasForeignKey(r => r.QuizSetId)
        .OnDelete(DeleteBehavior.Restrict); // 🔥 QUAN TRỌNG
+
+            // QuizSetId1 was created by the original 20260501025417 migration
+            // when QuizSet.Rooms was left unpaired. Preserve its nullable column,
+            // index, FK and any existing values; it is not the gameplay relationship.
+            // Explicit mapping prevents EF from inventing a conflicting shadow FK.
+            modelBuilder.Entity<Room>().Property<int?>("QuizSetId1");
+            modelBuilder.Entity<Room>().HasIndex("QuizSetId1");
+            modelBuilder.Entity<Room>()
+                .HasOne<QuizSet>()
+                .WithMany()
+                .HasForeignKey("QuizSetId1")
+                .OnDelete(DeleteBehavior.ClientSetNull);
            
             // 4. Quan hệ RoomPlayer (Bảng trung gian)
             modelBuilder.Entity<RoomPlayer>()
