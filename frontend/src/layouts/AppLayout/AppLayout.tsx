@@ -4,6 +4,7 @@ import { useAppSelector } from '@/features/auth/store/hooks';
 import { TopHeader } from './TopHeader';
 import { FloatingBottomDock } from './FloatingBottomDock';
 import { QuizSearchDialog } from './QuizSearchDialog';
+import { LearningNotificationBridge } from '@/features/learn/realtime/LearningNotificationBridge';
 import { WorkspaceContext } from './WorkspaceContext';
 import styles from './AppLayout.module.css';
 
@@ -13,6 +14,7 @@ export function AppLayout() {
   const actions = useMemo(() => ({ openSearch: () => setSearchOpen(true) }), []);
   return <WorkspaceContext.Provider value={actions}>
     <div className={styles.layout}>
+      <LearningNotificationBridge />
       <a href="#workspace-main" className={styles.skipLink}>Skip to content</a>
       <TopHeader openSearch={actions.openSearch} />
       <main id="workspace-main" tabIndex={-1} className={styles.main}><Outlet /></main>

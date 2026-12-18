@@ -26,6 +26,7 @@ namespace QuizArena.Hubs
         private readonly IUserRepository _userRepo;
         private readonly IRoomRepository _roomRepo;
         private readonly IRoomGameService _gameService;
+        private readonly IActiveRoomGuard _activeRoomGuard;
         private readonly IConfiguration _configuration;
         private readonly IServiceScopeFactory _scopeFactory;
 
@@ -33,12 +34,14 @@ namespace QuizArena.Hubs
             IUserRepository userRepository,
             IRoomRepository roomRepository,
             IRoomGameService gameService,
+            IActiveRoomGuard activeRoomGuard,
             IConfiguration configuration,
             IServiceScopeFactory scopeFactory)
         {
             _userRepo = userRepository;
             _roomRepo = roomRepository;
             _gameService = gameService;
+            _activeRoomGuard = activeRoomGuard;
             _configuration = configuration;
             _scopeFactory = scopeFactory;
         }
@@ -105,6 +108,14 @@ namespace QuizArena.Hubs
             if (member == null)
                 throw new HubException("NotRoomMember");
 
+            // Multiple browsers may recover the SAME room, but a connection may
+            // never attach to a different active room under the same account.
+            if (room.Status is "Waiting" or "Playing")
+            {
+                try { await _activeRoomGuard.EnsureCanEnterRoomAsync(userId, room.Id); }
+                catch (QuizArena.Exceptions.ActiveRoomConflictException) { throw new HubException("ActiveRoomExists"); }
+            }
+
             await Groups.AddToGroupAsync(Context.ConnectionId, room.RoomCode);
             LobbyConnections[Context.ConnectionId] = (room.Id, userId);
             await _gameService.HandleConnectedAsync(room.Id, userId, Context.ConnectionId);
@@ -135,6 +146,12 @@ namespace QuizArena.Hubs
             var member = await _roomRepo.GetRoomPlayerAsync(room.Id, userId);
             if (member == null)
                 throw new HubException("NotRoomMember");
+
+            if (room.Status is "Waiting" or "Playing")
+            {
+                try { await _activeRoomGuard.EnsureCanEnterRoomAsync(userId, room.Id); }
+                catch (QuizArena.Exceptions.ActiveRoomConflictException) { throw new HubException("ActiveRoomExists"); }
+            }
 
             await Groups.AddToGroupAsync(Context.ConnectionId, room.RoomCode);
             LobbyConnections[Context.ConnectionId] = (room.Id, userId);

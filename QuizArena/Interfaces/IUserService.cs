@@ -15,6 +15,9 @@ namespace QuizArena.Interfaces
         Task<bool> ValidateResetTokenAsync(string token);
         Task<UserProfileDto> GetUserProfileAsync(int userId);
         Task<List<GameHistoryDto>> GetGameHistoryAsync(int userId, int page, int size);
+        Task<UserProfileDto> UpdateProfileAsync(int userId, UpdateProfileDto dto);
+        Task ChangePasswordAsync(int userId, ChangePasswordDto dto);
+        Task<UserProfileDto> UpdateAvatarAsync(int userId, string? avatarUrl);
         Task<UserDto> GetByEmailAsync(string email);
     }
 }

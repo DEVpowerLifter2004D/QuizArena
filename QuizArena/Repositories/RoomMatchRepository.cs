@@ -124,6 +124,22 @@ namespace QuizArena.Repositories
                 .FirstOrDefaultAsync();
         }
 
+        public async Task<RoomMatch?> GetMatchByIdAsync(Guid matchId)
+        {
+            return await _context.RoomMatches
+                .AsNoTracking()
+                .FirstOrDefaultAsync(m => m.Id == matchId);
+        }
+
+        public async Task<List<int>> GetPlayerUserIdsAsync(int roomId)
+        {
+            return await _context.RoomPlayers
+                .AsNoTracking()
+                .Where(p => p.RoomId == roomId)
+                .Select(p => p.UserId)
+                .ToListAsync();
+        }
+
         public async Task<List<PlayerAnswer>> GetAnswersAsync(Guid matchId, int? userId = null)
         {
             var query = _context.PlayerAnswers.Where(a => a.MatchId == matchId);
@@ -443,6 +459,14 @@ namespace QuizArena.Repositories
         private async Task ExecuteInTransactionAsync(Func<Task> action)
         {
             if (!_context.Database.IsRelational())
+            {
+                await action();
+                return;
+            }
+
+            // Callers (match start) may already hold a user-lock transaction.
+            // Join it instead of trying to start a nested transaction.
+            if (_context.Database.CurrentTransaction != null)
             {
                 await action();
                 return;

@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import type { PayloadAction } from '@reduxjs/toolkit';
 import { normalizeApiError } from '@/shared/api/apiError';
 import { authApi } from '../api/auth.api';
 import type { AuthUser, LoginRequest } from '../types/auth.types';
@@ -102,6 +103,13 @@ const authSlice = createSlice({
       state.token = null;
       state.isAuthenticated = false;
     },
+    /** Applies a server-confirmed profile change to the session snapshot so the
+     *  Topbar, Account Menu and every page read the same identity. */
+    profileUpdated(state, action: PayloadAction<Partial<AuthUser>>) {
+      if (!state.user) return;
+      state.user = { ...state.user, ...action.payload };
+      if (state.token) writePersistedSession(state.token, state.user);
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -123,5 +131,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { sessionCleared } = authSlice.actions;
+export const { sessionCleared, profileUpdated } = authSlice.actions;
 export default authSlice.reducer;

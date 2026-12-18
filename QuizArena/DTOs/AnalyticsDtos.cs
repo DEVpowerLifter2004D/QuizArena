@@ -26,6 +26,8 @@ namespace QuizArena.DTOs
         public string Label { get; set; } = string.Empty;
         public int Accuracy { get; set; }
         public int Questions { get; set; }
+        /// <summary>"day" for short ranges, "week" when the range is aggregated.</summary>
+        public string Granularity { get; set; } = "day";
     }
 
     public class TopicPerformanceDto

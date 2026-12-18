@@ -2,6 +2,8 @@
 {
     public class GameResultDto
     {
+        /// <summary>Completed match identity. Null only for legacy results.</summary>
+        public Guid? MatchId { get; set; }
         public int UserId { get; set; }
         public string Username { get; set; } = string.Empty;
         public string? AvatarUrl { get; set; }

@@ -12,6 +12,7 @@ namespace QuizArena.Models
         public int Id { get; set; }
         public string Key { get; set; } = string.Empty;
         public string Text { get; set; } = string.Empty;
+        public string? ImageUrl { get; set; }
         public int DisplayOrder { get; set; }
         public bool IsCorrect { get; set; }
     }
@@ -30,6 +31,7 @@ namespace QuizArena.Models
                     Id = o.Id,
                     Key = o.Key,
                     Text = o.Text,
+                    ImageUrl = o.ImageUrl,
                     DisplayOrder = o.DisplayOrder,
                     IsCorrect = o.IsCorrect
                 })

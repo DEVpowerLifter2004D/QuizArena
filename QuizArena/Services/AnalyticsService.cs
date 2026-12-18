@@ -91,18 +91,57 @@ namespace QuizArena.Services
                 StudyDelta = PercentChange((int)Math.Round(cur.Seconds / 60.0), (int)Math.Round(prev.Seconds / 60.0)),
             };
 
-            // ── Performance (daily points across the current window) ──
+            // ── Performance ──
+            // Short ranges keep daily points. Longer ranges aggregate complete weeks
+            // so the chart stays readable; weekly accuracy is recalculated from the
+            // week's total correct/total answers, never averaged from daily percentages.
             var performance = new List<PerformancePointDto>();
-            for (var d = rangeStart; d < tomorrow; d = d.AddDays(1))
+            if (days > 30)
             {
-                var (q, c) = SumDay(streams, d);
-                performance.Add(new PerformancePointDto
+                var buckets = new List<(DateTime Start, DateTime End)>();
+                var bucketEnd = tomorrow;
+                while (bucketEnd > rangeStart)
                 {
-                    Date = DayStr(d),
-                    Label = days == 7 ? WeekdayStr(d) : MonthDayStr(d),
-                    Accuracy = Pct(c, q),
-                    Questions = q,
-                });
+                    var start = bucketEnd.AddDays(-7);
+                    if (start < rangeStart) start = rangeStart;
+                    buckets.Add((start, bucketEnd));
+                    bucketEnd = start;
+                }
+                buckets.Reverse();
+
+                foreach (var (start, end) in buckets)
+                {
+                    var q = 0;
+                    var c = 0;
+                    for (var d = start; d < end; d = d.AddDays(1))
+                    {
+                        var (dayQuestions, dayCorrect) = SumDay(streams, d);
+                        q += dayQuestions;
+                        c += dayCorrect;
+                    }
+                    performance.Add(new PerformancePointDto
+                    {
+                        Date = DayStr(start),
+                        Label = MonthDayStr(start),
+                        Accuracy = Pct(c, q),
+                        Questions = q,
+                        Granularity = "week",
+                    });
+                }
+            }
+            else
+            {
+                for (var d = rangeStart; d < tomorrow; d = d.AddDays(1))
+                {
+                    var (q, c) = SumDay(streams, d);
+                    performance.Add(new PerformancePointDto
+                    {
+                        Date = DayStr(d),
+                        Label = days == 7 ? WeekdayStr(d) : MonthDayStr(d),
+                        Accuracy = Pct(c, q),
+                        Questions = q,
+                    });
+                }
             }
 
             // ── Topics (current window; trend vs previous window) ──
@@ -142,7 +181,8 @@ namespace QuizArena.Services
             string focusSub = "General review";
             if (weakTopics.Count > 0)
             {
-                var weakestId = curTopics.First(kv => kv.Value.CategoryId.HasValue && catNames.TryGetValue(kv.Value.CategoryId!.Value, out var n) && n == weakTopics[0].Topic).Key;
+                var weakestMatch = curTopics.FirstOrDefault(kv => kv.Value.CategoryId.HasValue && catNames.TryGetValue(kv.Value.CategoryId!.Value, out var n) && n == weakTopics[0].Topic);
+                var weakestId = weakestMatch.Key;
                 var setWrong = AggregateSetWrong(streams, rangeStart, tomorrow, weakestId);
                 var topSet = setWrong.Where(kv => kv.Key.HasValue).OrderByDescending(kv => kv.Value).FirstOrDefault();
                 if (topSet.Key.HasValue)
@@ -538,6 +578,10 @@ namespace QuizArena.Services
                 foreach (var t in st.Topics)
                 {
                     if (t.Date < fromDate || t.Date >= toDate || t.CategoryId != categoryId)
+                        continue;
+                    // Questions created directly in the editor can have no quiz set.
+                    // A null dictionary key throws, so those rows never name a focus set.
+                    if (!t.QuizSetId.HasValue)
                         continue;
                     int wrong = t.Questions - t.Correct;
                     map[t.QuizSetId] = map.TryGetValue(t.QuizSetId, out var w) ? w + wrong : wrong;

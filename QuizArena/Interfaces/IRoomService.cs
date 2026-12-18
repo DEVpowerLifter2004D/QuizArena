@@ -2,8 +2,9 @@
 
 public interface IRoomService
 {
-    Task<List<PlayerAnswerReviewDto>> GetMyAnswersAsync(int roomId, int userId);
-    Task<List<GameResultDto>> GetResultsAsync(int roomId, int userId);
+    Task<ActiveRoomDto> GetMyActiveRoomAsync(int userId);
+    Task<List<PlayerAnswerReviewDto>> GetMyAnswersAsync(int roomId, int userId, Guid? matchId = null);
+    Task<List<GameResultDto>> GetResultsAsync(int roomId, int userId, Guid? matchId = null);
     Task FinishGameAsync(int roomId, int hostId);
     Task<RoomDto> CreateRoomAsync(CreateRoomRequestDto dto, int hostId);
     Task<RoomDto> JoinRoomAsync(string roomCode, int playerId);

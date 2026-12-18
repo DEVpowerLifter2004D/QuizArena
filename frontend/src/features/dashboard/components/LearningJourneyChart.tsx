@@ -7,7 +7,7 @@ export function LearningJourneyChart({ points }: { points: PerformancePoint[] })
   const [hovered, setHovered] = useState<number | null>(null);
   const titleId = useId(); const descriptionId = useId(); const tooltipId = useId();
   const total = points.reduce((sum, point) => sum + point.questions, 0);
-  if (points.length === 0 || total === 0) return <DashboardEmptyState title="A fresh page for this week." description="No graded answers in the last seven days. Your next one will appear here; self-assessments do not count as objective accuracy." />;
+  if (points.length === 0 || total === 0) return <DashboardEmptyState title="A fresh page for this week." description="No graded answers in the last seven days. Answer a few questions and your chart starts here." />;
   const max = Math.max(...points.map(point => point.questions));
   const ceiling = Math.max(4, Math.ceil(max / 4) * 4);
   const peak = points.findIndex(point => point.questions === max);
@@ -16,8 +16,8 @@ export function LearningJourneyChart({ points }: { points: PerformancePoint[] })
   const selected = hovered === null ? null : points[hovered];
   return <figure className={styles.journeyFigure}>
     <svg viewBox="0 0 360 190" role="img" aria-labelledby={`${titleId} ${descriptionId}`} className={styles.journeySvg}>
-      <title id={titleId}>Graded answers over the last seven days, in UTC</title>
-      <desc id={descriptionId}>{total} graded answers in this period. Coral marks a peak day. Exact daily values are available in the accompanying table.</desc>
+      <title id={titleId}>Graded answers over the last seven days</title>
+      <desc id={descriptionId}>{total} graded answers in this period. Coral marks your best day. Exact daily values are in the table below.</desc>
       {[0, 1, 2, 3, 4].map(tick => { const y = bottom - tick * (bottom - top) / 4; return <g key={tick} className={styles.chartGrid}>
         <line x1={left} x2={right} y1={y} y2={y} /><text x={left - 9} y={y + 4} textAnchor="end">{new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(Math.round(ceiling * tick / 4))}</text>
       </g>; })}
@@ -37,7 +37,7 @@ export function LearningJourneyChart({ points }: { points: PerformancePoint[] })
     </svg>
     {selected && <div id={tooltipId} role="tooltip" className={styles.chartTooltip}>{selected.date} · {selected.questions.toLocaleString('en-US')} graded answers</div>}
     <figcaption className={styles.chartCaption}><span><i aria-hidden="true" />Daily answers</span><span><i aria-hidden="true" />Peak day</span></figcaption>
-    <table className={styles.srOnly}><caption>Daily graded answers, last 7 days (UTC)</caption><thead><tr><th scope="col">Date</th><th scope="col">Graded answers</th></tr></thead>
+    <table className={styles.srOnly}><caption>Daily graded answers, last 7 days</caption><thead><tr><th scope="col">Date</th><th scope="col">Graded answers</th></tr></thead>
       <tbody>{points.map(point => <tr key={point.date}><th scope="row">{point.date}</th><td>{point.questions}</td></tr>)}</tbody></table>
   </figure>;
 }

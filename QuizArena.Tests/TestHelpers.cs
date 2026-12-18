@@ -71,7 +71,9 @@ public static class TestHelpers
     {
         var services = new ServiceCollection();
         services.AddSingleton(ctx);
+        services.AddScoped<QuizArena.Interfaces.IRoomRepository, QuizArena.Interfaces.RoomRepository>();
         services.AddScoped<QuizArena.Interfaces.IRoomMatchRepository, QuizArena.Repositories.RoomMatchRepository>();
+        services.AddScoped<QuizArena.Interfaces.IActiveRoomGuard, QuizArena.Repositories.ActiveRoomGuard>();
         var provider = services.BuildServiceProvider();
         return provider.GetRequiredService<IServiceScopeFactory>();
     }
@@ -85,6 +87,8 @@ public static class TestHelpers
 
         var clients = new Mock<IHubClients>();
         clients.Setup(c => c.Group(It.IsAny<string>())).Returns(clientProxy);
+        clients.Setup(c => c.User(It.IsAny<string>())).Returns(clientProxy);
+        clients.Setup(c => c.All).Returns(clientProxy);
         hubContext.Setup(h => h.Clients).Returns(clients.Object);
 
         return (hubContext, capture);

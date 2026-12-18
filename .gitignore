@@ -7,3 +7,5 @@ appsettings.json
 appsettings.*.json
 .vs/
 .DS_Store
+QuizArena/wwwroot/uploads/
+

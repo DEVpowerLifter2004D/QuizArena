@@ -25,5 +25,11 @@ namespace QuizArena.Interfaces
 
         Task KickUserFromRoomAsync(int roomId, int userId);
 
+        /// <summary>Fresh read (never a stale tracked entity) used under locks.</summary>
+        Task<string?> GetRoomStatusAsync(int roomId);
+
+        /// <summary>Fresh membership count used under locks.</summary>
+        Task<int> CountPlayersInRoomAsync(int roomId);
+
     }
 }

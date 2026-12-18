@@ -87,6 +87,11 @@ namespace QuizArena.Repositories
                 .Select(u => u.Username)
                 .FirstOrDefaultAsync() ?? "Unknown";
 
+        public async Task<int> GetTotalScoreAsync(int userId)
+            => await _context.Results
+                .Where(r => r.UserId == userId)
+                .SumAsync(r => (int?)r.TotalScore) ?? 0;
+
         public Task<IQueryable<Result>> GetGameHistoryQueryAsync(int userId)
         {
             return Task.FromResult(

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { stopRoomSocket } from '@/features/battle/realtime/roomSocket';
 import { useAppDispatch } from '../store/hooks';
 import { logoutThunk } from '../store/authSlice';
 
@@ -11,6 +12,10 @@ export function LogoutPage() {
   useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
+
+    // Drop room connection ownership before the session disappears; the
+    // backend keeps membership and applies its normal disconnect policy.
+    stopRoomSocket();
 
     // The thunk clears the local session synchronously before its first await,
     // so we can leave the logout screen immediately and let the best-effort

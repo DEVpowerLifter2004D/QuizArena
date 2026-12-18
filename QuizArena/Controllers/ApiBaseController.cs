@@ -49,6 +49,15 @@ namespace QuizArena.Controllers
             {
                 return NotFound(new { error = ex.Message });
             }
+            if (ex is ActiveRoomConflictException activeRoomConflict)
+            {
+                return StatusCode(409, new
+                {
+                    error = activeRoomConflict.Message,
+                    code = "ACTIVE_ROOM_EXISTS",
+                    activeRoom = activeRoomConflict.ActiveRoom
+                });
+            }
             if (ex is ConflictException)
             {
                 return StatusCode(409, new { error = ex.Message });
@@ -56,6 +65,10 @@ namespace QuizArena.Controllers
             if (ex is UnauthorizedException)
             {
                 return Unauthorized(new { error = ex.Message });
+            }
+            if (ex is MediaStorageException)
+            {
+                return StatusCode(503, new { error = ex.Message });
             }
             return StatusCode(500, new
             {
@@ -80,6 +93,15 @@ namespace QuizArena.Controllers
             {
                 return NotFound(new { error = ex.Message });
             }
+            if (ex is ActiveRoomConflictException activeRoomConflict)
+            {
+                return StatusCode(409, new
+                {
+                    error = activeRoomConflict.Message,
+                    code = "ACTIVE_ROOM_EXISTS",
+                    activeRoom = activeRoomConflict.ActiveRoom
+                });
+            }
             if (ex is ConflictException)
             {
                 return StatusCode(409, new { error = ex.Message });
@@ -87,6 +109,10 @@ namespace QuizArena.Controllers
             if (ex is UnauthorizedException)
             {
                 return Unauthorized(new { error = ex.Message });
+            }
+            if (ex is MediaStorageException)
+            {
+                return StatusCode(503, new { error = ex.Message });
             }
             return StatusCode(500, new
             {

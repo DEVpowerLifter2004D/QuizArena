@@ -25,9 +25,10 @@ export const httpClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 20000,
   withCredentials: true,
+  // No default Content-Type: axios sets application/json for JSON bodies, and
+  // the browser must set multipart/form-data *with its boundary* for uploads.
   headers: {
     Accept: 'application/json',
-    'Content-Type': 'application/json',
   },
 });
 

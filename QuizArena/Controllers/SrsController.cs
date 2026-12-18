@@ -32,10 +32,12 @@ namespace QuizArena.Controllers
     public class SrsController : ApiBaseController
     {
         private readonly ISrsService _srsService;
+        private readonly QuizArena.Services.LearningNotificationPublisher _notifications;
 
-        public SrsController(ISrsService srsService)
+        public SrsController(ISrsService srsService, QuizArena.Services.LearningNotificationPublisher? notifications = null)
         {
             _srsService = srsService;
+            _notifications = notifications;
         }
 
         /// <summary>
@@ -52,6 +54,10 @@ namespace QuizArena.Controllers
                 if (Request.Headers["Idempotency-Key"].Count > 1) throw new ValidException("Only one Idempotency-Key is allowed.");
                 var idempotencyKey = Request.Headers["Idempotency-Key"].FirstOrDefault();
                 var result = await _srsService.ProcessReviewAsync(request, userId, idempotencyKey, cancellationToken);
+                // Publish only after the scheduling transaction succeeded and only when
+                // the count really changed; the publisher reads the authoritative value.
+                if (result.Success && _notifications != null)
+                    await _notifications.PublishCurrentCountAsync(userId, cancellationToken);
                 return Ok(result);
             });
         }
@@ -79,6 +85,26 @@ namespace QuizArena.Controllers
                     TotalCount = totalCount,
                     TotalPages = (int)Math.Ceiling((double)totalCount / pageSize),
                 });
+            });
+        }
+
+        /// <summary>
+        /// Gets the approved content of one question in the caller's own review queue:
+        /// question text, type, image, answer options with correct-answer flags and the
+        /// explanation. No writes and no scheduling side effects.
+        /// 404 when the question is missing, unapproved or not tracked by this user.
+        /// </summary>
+        [HttpGet("due/{questionId:int}/question")]
+        public async Task<ActionResult<QuestionDto>> GetDueQuestionContent(int questionId, CancellationToken cancellationToken = default)
+        {
+            return await HandleActionWithErrorLoggingAsync<QuestionDto>(async () =>
+            {
+                var userId = GetCurrentUserId();
+                var question = await _srsService.GetDueQuestionContentAsync(userId, questionId, cancellationToken);
+                if (question == null)
+                    throw new NotFoundException($"Question {questionId} is not available in your review queue.", "Question");
+
+                return Ok(question);
             });
         }
 

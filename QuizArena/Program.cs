@@ -136,7 +136,17 @@ namespace QuizArena
 
                             if (string.IsNullOrEmpty(token))
                             {
-                                token = context.Request.Query["access_token"];
+                                // Hub transports cannot set an Authorization header, so the
+                                // token may arrive in the query string — but only for hub
+                                // endpoints, never for ordinary API routes.
+                                var path = context.HttpContext.Request.Path;
+                                var isHubEndpoint = path.StartsWithSegments("/hubs")
+                                    || path.StartsWithSegments("/gamehub")
+                                    || path.StartsWithSegments("/quickmatchhub");
+                                if (isHubEndpoint)
+                                {
+                                    token = context.Request.Query["access_token"];
+                                }
                             }
 
                             if (!string.IsNullOrEmpty(token))
@@ -172,6 +182,7 @@ namespace QuizArena
                 builder.Services.AddScoped<ICategoryService, CategoryService>();
 
                 builder.Services.AddScoped<IRoomRepository, RoomRepository>();
+                builder.Services.AddScoped<IActiveRoomGuard, ActiveRoomGuard>();
                 builder.Services.AddScoped<IRoomService, RoomService>();
 
                 // Room gameplay: server-authoritative singleton state machine.
@@ -183,6 +194,12 @@ namespace QuizArena
                 builder.Services.AddScoped<IQuizSetRepository, QuizSetRepository>();
                 builder.Services.AddScoped<IQuizSetService, QuizSetService>();
                 builder.Services.AddSignalR();
+                // Phase 6.2: authenticated learning notifications (Daily Review due count).
+                // The tracker and publisher are singletons because they serve every hub connection;
+                // the monitor only checks users with an open connection, every 8 seconds.
+                builder.Services.AddSingleton<LearningNotificationTracker>();
+                builder.Services.AddSingleton<LearningNotificationPublisher>();
+                builder.Services.AddHostedService<DueReviewNotificationMonitor>();
                 builder.Services.AddSingleton<IQuickMatchService, QuickMatchService>();
                 builder.Services.AddScoped<IAiBattleService, AiBattleService>();
                 builder.Services.AddHttpClient("AiBattle",
@@ -206,6 +223,12 @@ namespace QuizArena
                 builder.Services.AddScoped<IMisconceptionRepository, MisconceptionRepository>();
                 builder.Services.AddScoped<IMisconceptionService, MisconceptionService>();
                 builder.Services.AddScoped<IMisconceptionDiagnosisService, MisconceptionDiagnosisService>();
+
+                // Uploaded media storage: Cloudinary is the exclusive provider for
+                // avatars, question images and answer-option images. There is no local
+                // filesystem fallback; a disabled or unconfigured account rejects uploads.
+                builder.Services.AddSingleton(CloudinaryOptions.FromConfiguration(builder.Configuration));
+                builder.Services.AddSingleton<IMediaStorageService, CloudinaryMediaStorageService>();
                 // CORS Configuration
                 builder.Services.AddCors(options =>
                 {
@@ -247,6 +270,10 @@ app.Use(async (context, next) =>
                 app.UseWebSockets(); // ← Bắt buộc để WebSockets hoạt động
 
 
+                // Static application assets (logos, mascots, favicons). Uploaded images are
+                // stored in Cloudinary only; nothing is served from wwwroot/uploads.
+                app.UseStaticFiles();
+
                 app.UseCors("AllowViteFrontend");
                 app.UseCookiePolicy(new CookiePolicyOptions
                 {
@@ -257,6 +284,7 @@ app.Use(async (context, next) =>
                 app.UseAuthorization();
                 app.MapHub<GameHub>("/gamehub");
                 app.MapHub<QuickMatchHub>("/quickmatchhub");
+                app.MapHub<LearningNotificationHub>("/hubs/learning-notifications");
                 app.MapControllers();
                 app.Run();
             }

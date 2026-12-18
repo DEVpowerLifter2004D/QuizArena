@@ -412,7 +412,8 @@ public class QuestionGovernanceTests
             new RoomRepository(ctx), new QuestionRepository(ctx),
             new PlayerAnswerRepository(ctx), new RoomMatchRepository(ctx),
             new QuizSetRepository(ctx),
-            new Mock<IRoomGameService>().Object, CreateMapper(), hub.Object);
+            new Mock<IRoomGameService>().Object, CreateMapper(), hub.Object,
+            new ActiveRoomGuard(ctx));
 
         var questions = await service.GetQuestionsForRoomAsync(20, 1);
         Assert.Single(questions);

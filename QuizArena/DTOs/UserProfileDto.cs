@@ -15,5 +15,9 @@
         public int Wins { get; set; }
         public double WinRate => MatchesPlayed > 0 ? (double)Wins / MatchesPlayed * 100 : 0;
         public int Rank { get; set; }
+
+        /// <summary>Safe flag: false for provider-only accounts (e.g. Google) that
+        /// have no QuizArena password to change. Never exposes the hash.</summary>
+        public bool HasLocalPassword { get; set; }
     }
 }

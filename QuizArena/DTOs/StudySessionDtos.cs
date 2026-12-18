@@ -71,4 +71,14 @@ namespace QuizArena.DTOs
         /// <summary>True when this clientKey was already recorded (idempotent replay).</summary>
         public bool WasAlreadyRecorded { get; set; }
     }
+
+    /// <summary>Read-only persisted totals for the authenticated learner's dashboard.
+    /// Counts logical StudySession rows (idempotent retries are one row), never
+    /// individual LearningEvents or answers.</summary>
+    public class StudySessionSummaryDto
+    {
+        public int TotalSessions { get; set; }
+        public int TotalMinutes { get; set; }
+        public DateTime? LastSessionAt { get; set; }
+    }
 }

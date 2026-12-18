@@ -9,7 +9,7 @@ export function DashboardSkeleton({ label, lines = 3 }: { label: string; lines?:
 
 export function DashboardError({ message, retry }: { message: string; retry: () => void }) {
   return <div className={styles.errorState} role="alert"><span className={styles.errorIcon}><WorkspaceIcon name="info" size={21} /></span>
-    <div><strong>Temporarily unavailable</strong><p>{message}</p><button type="button" onClick={retry}><WorkspaceIcon name="refresh" size={17} />Try again</button></div>
+    <div><strong>Could not load this</strong><p>{message}</p><button type="button" onClick={retry}><WorkspaceIcon name="refresh" size={17} />Try again</button></div>
   </div>;
 }
 

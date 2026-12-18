@@ -8,9 +8,12 @@
   background: var(--cr);
   font-family: var(--font-sans);
 }
-.layout h2 { font-size: 26px; line-height: 1.18; letter-spacing: -.03em; margin: 0; }
-.layout h3 { font-size: 18px; line-height: 1.25; letter-spacing: -.02em; }
-.layout section { padding: 0; }
+/* Low-specificity defaults: page modules keep control of their own headings and section padding. */
+/* Deterministic reset so the landing `h2` margin never leaks into the workspace;
+   page-level card selectors still override it. */
+.layout :where(h2, h3) { margin: 0; }
+:where(.layout) h2 { font-size: 26px; line-height: 1.18; letter-spacing: -.03em; }
+:where(.layout) h3 { font-size: 18px; line-height: 1.25; letter-spacing: -.02em; }
 
 /* Header and content use the same fluid grid. Dock rules below are preserved. */
 .header { position: sticky; top: 0; z-index: 40; border-bottom: 3px solid var(--ink); background: var(--cr); }
@@ -25,7 +28,7 @@
 .searchButton:hover { color: var(--ink); transform: translateY(-1px); box-shadow: 2px 4px 0 var(--ink); }
 .searchButton:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .searchButton:focus-visible, .accountTrigger:focus-visible { outline: 3px solid var(--vi); outline-offset: 4px; }
-.main { width: min(100%, var(--workspace-container)); margin: 0 auto; padding: 32px var(--workspace-gutter) calc(150px + env(safe-area-inset-bottom, 0px)); outline: none; }
+.main { width: min(100%, var(--workspace-container)); margin: 0 auto; padding: 24px var(--workspace-gutter) calc(150px + env(safe-area-inset-bottom, 0px)); outline: none; }
 .skipLink { position: fixed; z-index: 100; top: 10px; left: 20px; padding: 12px 18px; border: var(--workspace-line); border-radius: 10px; background: var(--ye); transform: translateY(-150%); }
 .skipLink:focus { transform: translateY(0); }
 .account { position: relative; }
@@ -40,8 +43,13 @@
 .accountIdentity { display: flex; flex-direction: column; gap: 5px; padding: 4px 8px 16px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); overflow-wrap: anywhere; }
 .accountIdentity strong { font-size: 18px; line-height: 1.4; }
 .accountIdentity span { color: var(--mu); font-size: 14px; line-height: 1.5; }
-.unavailableAccount { display: flex; align-items: center; gap: 10px; padding: 14px 8px; font-size: 15px; line-height: 1.5; color: var(--mu); }
-.unavailableAccount small { margin-left: auto; font-size: 12px; }
+.accountLinks { display: grid; gap: 4px; padding: 8px 0; }
+.accountLink { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 8px; border-radius: 10px; }
+.accountLink:hover, .accountLink:focus-visible { background: color-mix(in srgb, var(--ye) 26%, var(--pp)); }
+.accountLinkIcon { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border: 1.5px solid var(--ink); border-radius: 10px; background: color-mix(in srgb, var(--vi) 16%, var(--pp)); }
+.accountLink > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.accountLink strong { font-size: 15px; line-height: 1.3; }
+.accountLink small { color: var(--mu); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .signOut { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 12px 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); font-size: 16px; font-weight: 700; }
 .signOut:hover { color: var(--ink); background: color-mix(in srgb, var(--co) 16%, var(--pp)); border-radius: 8px; }
 @keyframes accountPanelIn { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
@@ -49,9 +57,11 @@
 /* The collapsed region is click-through except for its visible handle. The expanded region bridges the whole dock. */
 .dockRegion { position: fixed; z-index: 60; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); height: 108px; padding: 12px 10px; pointer-events: auto; }
 .dockRegion[data-phase='collapsed'] { pointer-events: none; }
+/* A blocking dialog must never show the workspace Dock behind its backdrop. */
+:global(html[data-modal-open='true']) .dockRegion { visibility: hidden; pointer-events: none; }
 .dock { position: absolute; inset: 10px 0 auto; border: 2px solid var(--ink); border-radius: 25px; background: var(--pp); box-shadow: 4px 4px 0 var(--ink); will-change: transform, opacity; }
 .dockRegion[data-phase='collapsed'] .dock { visibility: hidden; }
-.dockNavigation { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 6px 8px; gap: 2px; }
+.dockNavigation { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px 10px; gap: 4px; }
 .dockItem { position: relative; min-width: 0; min-height: 66px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 17px; padding: 5px; font-size: 12px; font-weight: 700; transition: background .18s ease, transform .12s ease; isolation: isolate; }
 .dockIcon { display: grid; place-items: center; transition: transform .18s cubic-bezier(.2,.7,.3,1); }
 .dockItem:hover { background: color-mix(in srgb, var(--co) 12%, var(--pp)); }
@@ -124,4 +134,110 @@
   .accountPanel { animation: none; }
   .dockItem, .dockIcon, .homeLink { transition: none; }
   .dockItem:hover .dockIcon { transform: none; }
+}
+
+/* ── Daily Review notification bell ── */
+.notification { position: relative; flex-shrink: 0; }
+.bellIcon { display: block; }
+.bellRinging { display: grid; }
+.bellRinging svg { transform-box: fill-box; transform-origin: 50% 12%; animation: bellRing .7s ease-in-out 2; }
+
+.bellButton {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--pp);
+  color: var(--ink);
+  box-shadow: 2px 3px 0 var(--ink);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+
+.bellButton:hover { transform: translateY(-1px); box-shadow: 2px 4px 0 var(--ink); }
+.bellButton:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.bellButton:focus-visible { outline: 3px solid var(--vi); outline-offset: 4px; }
+
+.bellBadge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 22px;
+  padding: 2px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--co);
+  font: 700 11px/1.4 var(--font-mono);
+  color: var(--ink);
+  animation: badgePop .28s ease-out;
+}
+
+.notificationPanel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(364px, calc(100vw - 24px));
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  background: var(--pp);
+  box-shadow: 4px 5px 0 var(--ink);
+  z-index: 50;
+  overflow: hidden;
+  transform-origin: top right;
+  animation: accountPanelIn .16s ease-out both;
+}
+
+.notificationHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+.notificationHeader h2 { margin: 0; font-size: 18px; line-height: 1.3; letter-spacing: -.02em; }
+.notificationClose { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 9px; }
+.notificationClose:hover { background: var(--cr); }
+.notificationState { display: grid; gap: 6px; padding: 20px 18px 18px; }
+.notificationState strong { font-size: 18px; line-height: 1.35; letter-spacing: -.015em; }
+.notificationState p { color: var(--mu); font-size: 14px; line-height: 1.55; }
+.notificationIcon { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 6px; border: 2px solid var(--ink); border-radius: 13px; background: color-mix(in srgb, var(--co) 22%, var(--pp)); }
+.notificationIcon[data-tone='clear'] { background: color-mix(in srgb, var(--mi) 26%, var(--pp)); }
+.notificationIcon[data-tone='idle'] { background: color-mix(in srgb, var(--bl) 18%, var(--pp)); }
+.notificationIcon[data-tone='error'] { background: color-mix(in srgb, var(--or) 30%, var(--pp)); }
+
+.notificationAction, .notificationSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 10px 18px;
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  background: var(--pp);
+  font: 700 15px/1.2 var(--font-sans);
+  color: var(--ink);
+  box-shadow: 2px 3px 0 var(--ink);
+  justify-self: start;
+}
+
+.notificationAction { background: var(--co); }
+.notificationAction:hover, .notificationSecondary:hover { transform: translateY(-1px); }
+.notificationAction:active, .notificationSecondary:active { transform: translateY(2px); box-shadow: none; }
+
+@keyframes bellRing {
+  0% { transform: rotate(0deg); }
+  15% { transform: rotate(-16deg); }
+  32% { transform: rotate(16deg); }
+  48% { transform: rotate(-12deg); }
+  64% { transform: rotate(12deg); }
+  80% { transform: rotate(-7deg); }
+  90% { transform: rotate(7deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes badgePop { from { transform: scale(.6); } to { transform: scale(1); } }
+
+@media (max-width: 479px) {
+  .notificationPanel { position: fixed; top: 78px; right: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bellRinging svg, .bellBadge, .notificationPanel { animation: none; }
 }

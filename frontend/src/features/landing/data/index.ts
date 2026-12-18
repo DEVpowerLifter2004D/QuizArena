@@ -193,7 +193,7 @@ export const FAN_ROTATIONS = [-11, -6.5, -2, 2, 6.5, 11];
 export const FAN_OFFSETS = [44, 16, 0, 0, 16, 44];
 
 /* ── Grow section ── */
-export const GROW_STEPS = [
+export const GROW_STEPS: Array<{ mascot: MascotKey; label: string; width: string; delay: number }> = [
   { mascot: 'quizzy', label: 'Discover', width: '22%', delay: 0 },
   { mascot: 'scout', label: 'Practice', width: '30%', delay: 0.5 },
   { mascot: 'brainy', label: 'Understand', width: '40%', delay: 1 },

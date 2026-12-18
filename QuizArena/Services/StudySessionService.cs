@@ -138,6 +138,19 @@ public class StudySessionService : IStudySessionService
         }
     }
 
+    public async Task<StudySessionSummaryDto> GetSummaryAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        var sessions = _context.StudySessions.AsNoTracking().Where(s => s.UserId == userId);
+        var totalSeconds = await sessions.SumAsync(s => (int?)s.DurationSeconds, cancellationToken) ?? 0;
+        return new StudySessionSummaryDto
+        {
+            TotalSessions = await sessions.CountAsync(cancellationToken),
+            TotalMinutes = totalSeconds / 60,
+            LastSessionAt = await sessions.OrderByDescending(s => s.FinishedAt)
+                .Select(s => (DateTime?)s.FinishedAt).FirstOrDefaultAsync(cancellationToken),
+        };
+    }
+
     private Task<StudySession?> FindSessionAsync(Guid key, CancellationToken ct) => _context.StudySessions
         .Include(s => s.Answers).SingleOrDefaultAsync(s => s.ClientKey == key, ct);
 

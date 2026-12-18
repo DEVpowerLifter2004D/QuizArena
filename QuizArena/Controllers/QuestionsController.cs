@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using QuizArena.DTOs;
 using QuizArena.Exceptions;
 using QuizArena.Interfaces;
+using QuizArena.Services;
 using System.Security.Claims; // Thêm dòng này
 using System.Threading.Tasks;
 
@@ -15,11 +16,75 @@ namespace QuizArena.Controllers
     {
         private readonly IQuestionService _questionService;
         private readonly ICategoryService _categoryService;
+        private readonly IMediaStorageService _mediaStorage;
 
-        public QuestionsController(IQuestionService questionService, ICategoryService categoryService)
+        public QuestionsController(
+            IQuestionService questionService,
+            ICategoryService categoryService,
+            IMediaStorageService mediaStorage)
         {
             _questionService = questionService;
             _categoryService = categoryService;
+            _mediaStorage = mediaStorage;
+        }
+
+        // Editor image upload: lets the author pick a file from their computer
+        // instead of pasting a public URL. Images are stored in Cloudinary only.
+        // `purpose` selects the server-controlled folder: "question" (default) or
+        // "option". Clients can never choose a folder or public ID.
+        [HttpPost("images")]
+        [RequestSizeLimit(5 * 1024 * 1024)]
+        public async Task<ActionResult<object>> UploadQuestionImage(
+            IFormFile? file,
+            [FromForm] string? purpose,
+            CancellationToken cancellationToken)
+        {
+            return await HandleActionWithErrorLoggingAsync<object>(async () =>
+            {
+                if (file is null || file.Length == 0)
+                {
+                    throw new ValidException("Choose an image file to upload.");
+                }
+
+                if (file.Length > 5 * 1024 * 1024)
+                {
+                    throw new ValidException("The image must be 5 MB or smaller.");
+                }
+
+                var kind = ResolveMediaKind(purpose);
+
+                var extension = await ImageUploadReader.DetectExtensionAsync(file, cancellationToken);
+                if (extension is null)
+                {
+                    throw new ValidException("Use a PNG, JPEG, WebP or GIF image.");
+                }
+
+                await using var content = file.OpenReadStream();
+                var upload = await _mediaStorage.UploadAsync(content, extension, kind, cancellationToken);
+                if (!upload.Succeeded || string.IsNullOrWhiteSpace(upload.Url))
+                {
+                    throw new MediaStorageException(
+                        upload.Error ?? "The image could not be uploaded.");
+                }
+
+                return Ok((object)new { url = upload.Url });
+            });
+        }
+
+        private static MediaKind ResolveMediaKind(string? purpose)
+        {
+            if (string.IsNullOrWhiteSpace(purpose))
+            {
+                // Backward compatible default for existing editor clients.
+                return MediaKind.Question;
+            }
+
+            return purpose.Trim().ToLowerInvariant() switch
+            {
+                "question" => MediaKind.Question,
+                "option" or "answer" or "answer-option" => MediaKind.AnswerOption,
+                _ => throw new ValidException("Unknown image purpose."),
+            };
         }
 
         [HttpPost]

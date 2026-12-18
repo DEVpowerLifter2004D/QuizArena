@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using QuizArena.Dtos;
 using QuizArena.DTOs;
+using QuizArena.Exceptions;
 using QuizArena.Interfaces;
 using QuizArena.Models;
 using System.IdentityModel.Tokens.Jwt;
@@ -193,6 +194,10 @@ namespace QuizArena.Services
             var user = await _userRepository.GetByIdAsync(userId)
                 ?? throw new Exception("User not found.");
 
+            // Real persisted battle evidence only. Rank stays 0 until the product
+            // defines a ranking rule: the UI treats 0 as "unranked", never as #0.
+            var scoreTotal = await _userRepository.GetTotalScoreAsync(userId);
+
             return new UserProfileDto
             {
                 Id = user.Id,
@@ -201,8 +206,60 @@ namespace QuizArena.Services
                 MatchesPlayed = user.MatchesPlayed,
                 Wins = user.Wins,
                 AvatarUrl = user.AvatarUrl,
-                CreatedAt = user.CreatedAt
+                CreatedAt = user.CreatedAt,
+                ScoreTotal = scoreTotal,
+                HasLocalPassword = !user.PasswordHash.StartsWith("external_", StringComparison.Ordinal)
             };
+        }
+
+        public async Task<UserProfileDto> UpdateProfileAsync(int userId, UpdateProfileDto dto)
+        {
+            var user = await _userRepository.GetByIdAsync(userId)
+                ?? throw new NotFoundException(userId.ToString(), "User");
+
+            var username = dto.Username.Trim();
+            if (username.Length < 3 || username.Length > 50)
+                throw new ValidException("Username must be 3 to 50 characters.");
+
+            var existing = await _userRepository.GetByUsernameAsync(username);
+            if (existing != null && existing.Id != userId)
+                throw new ValidException("That username is already taken. Choose another one.");
+
+            if (!string.Equals(user.Username, username, StringComparison.Ordinal))
+            {
+                user.Username = username;
+                await _userRepository.UpdateAsync(user);
+            }
+
+            return await GetUserProfileAsync(userId);
+        }
+
+        public async Task ChangePasswordAsync(int userId, ChangePasswordDto dto)
+        {
+            var user = await _userRepository.GetByIdAsync(userId)
+                ?? throw new NotFoundException(userId.ToString(), "User");
+
+            if (user.PasswordHash.StartsWith("external_", StringComparison.Ordinal))
+                throw new ValidException("You sign in with Google, so this account has no QuizArena password to change.");
+
+            if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
+                throw new ValidException("Current password is incorrect.");
+
+            if (BCrypt.Net.BCrypt.Verify(dto.NewPassword, user.PasswordHash))
+                throw new ValidException("New password must be different from your current password.");
+
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+            await _userRepository.UpdateAsync(user);
+        }
+
+        public async Task<UserProfileDto> UpdateAvatarAsync(int userId, string? avatarUrl)
+        {
+            var user = await _userRepository.GetByIdAsync(userId)
+                ?? throw new NotFoundException(userId.ToString(), "User");
+
+            user.AvatarUrl = string.IsNullOrWhiteSpace(avatarUrl) ? null : avatarUrl.Trim();
+            await _userRepository.UpdateAsync(user);
+            return await GetUserProfileAsync(userId);
         }
 
         public async Task<List<GameHistoryDto>> GetGameHistoryAsync(int userId, int page, int size)

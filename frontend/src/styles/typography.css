@@ -67,6 +67,11 @@ h3 {
 }
 
 section {
-  padding: var(--section-padding) 0;
   position: relative;
+}
+
+/* Landing rhythm only: the public landing page renders its sections directly
+   inside <main>. Authenticated pages and dialogs keep their own card padding. */
+main > section {
+  padding: var(--section-padding) 0;
 }

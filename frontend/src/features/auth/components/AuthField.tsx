@@ -46,7 +46,7 @@ export function AuthField({
           id={id}
           className={cn(
             'auth-input',
-            trailing && 'auth-input--trailing',
+            trailing ? 'auth-input--trailing' : false,
             inputClassName,
           )}
           aria-invalid={error ? true : undefined}

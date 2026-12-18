@@ -19,6 +19,10 @@ namespace QuizArena.Interfaces
         Task<List<RoomQuestion>> GetFrozenQuestionsForMatchAsync(Guid matchId);
         Task<RoomMatch?> GetActiveMatchAsync(int roomId);
         Task<RoomMatch?> GetLatestMatchAsync(int roomId);
+        Task<RoomMatch?> GetMatchByIdAsync(Guid matchId);
+
+        /// <summary>Fresh participant ids, read under the room lock at start.</summary>
+        Task<List<int>> GetPlayerUserIdsAsync(int roomId);
         Task<List<PlayerAnswer>> GetAnswersAsync(Guid matchId, int? userId = null);
         Task<PlayerAnswer?> GetAnswerAsync(Guid matchId, int userId, int questionId);
         Task AddAnswerAsync(int roomId, int userId, PlayerAnswer answer, int pointsToAdd);

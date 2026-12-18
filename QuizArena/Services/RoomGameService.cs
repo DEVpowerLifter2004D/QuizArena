@@ -66,6 +66,8 @@ namespace QuizArena.Services
             {
                 using var scope = _scopeFactory.CreateScope();
                 var repo = scope.ServiceProvider.GetRequiredService<IRoomMatchRepository>();
+                var roomRepo = scope.ServiceProvider.GetRequiredService<IRoomRepository>();
+                var activeGuard = scope.ServiceProvider.GetRequiredService<IActiveRoomGuard>();
 
                 var room = await repo.GetRoomWithPlayersAsync(roomId)
                     ?? throw new NotFoundException(roomId.ToString(), "Room");
@@ -79,17 +81,87 @@ namespace QuizArena.Services
                 if (room.Players.Count == 0)
                     throw new ValidException("Phòng chưa có người chơi.");
 
-                if (room.Players.Any(p => !p.IsReady))
-                    throw new ValidException("Tất cả người chơi chưa sẵn sàng.");
+                // Host readiness is an invariant; only ordinary players must
+                // explicitly confirm. Start is never blocked by the host row.
+                var hostPlayer = room.Players.FirstOrDefault(p => p.UserId == room.HostId)
+                    ?? throw new ValidException("Host không còn trong phòng.");
+                hostPlayer.IsReady = true;
+
+                if (room.Players.Any(p => p.UserId != room.HostId && !p.IsReady))
+                    throw new ValidException("Còn người chơi chưa sẵn sàng.");
+
+                if (room.QuizSet == null)
+                    throw new ValidException("Bộ đề của phòng không còn khả dụng. Hãy chọn bộ đề khác.");
+
+                // The assigned quiz must remain legal for the current host. After
+                // a host transfer, a former host's private quiz requires a
+                // replacement selected by the new host.
+                if (!room.QuizSet.IsPublic && room.QuizSet.CreatorId != hostId)
+                    throw new ValidException("Bộ đề hiện tại không khả dụng cho host. Hãy chọn bộ đề khác.");
 
                 var approved = await repo.GetApprovedQuestionsAsync(room.QuizSetId);
-                var take = Math.Min(Math.Max(1, room.QuestionCount), approved.Count);
-                if (take == 0)
+                if (approved.Count == 0)
                     throw new ValidException("Bộ đề chưa có câu hỏi đã được duyệt.");
 
-                var frozenQuestions = approved.OrderBy(q => q.Id).Take(take).ToList();
+                // Never silently shrink the configured match. The host must pick
+                // a valid question count (or another quiz) in room settings.
+                if (approved.Count < room.QuestionCount)
+                {
+                    throw new ValidException(
+                        $"Bộ đề chỉ có {approved.Count} câu đã duyệt, không đủ {room.QuestionCount} câu. Hãy chọn bộ đề khác hoặc giảm số câu.");
+                }
+
+                var frozenQuestions = approved
+                    .OrderBy(q => q.Id)
+                    .Take(room.QuestionCount)
+                    .ToList();
                 var startedAt = Now;
-                var match = await repo.StartMatchAsync(room, frozenQuestions, room.TimePerQuestion, startedAt);
+                RoomMatch match;
+
+                // The room gate serializes starts inside this process; the user
+                // row locks make the same guarantee across browsers/devices and
+                // backend processes. Every participant is checked, not just the
+                // host, so two overlapping starts can never put one account in
+                // two live matches.
+                await using (var userLock = await activeGuard.LockUsersAsync(room.Players.Select(p => p.UserId).ToList()))
+                {
+                    await activeGuard.LockRoomAsync(roomId);
+
+                    // The participant list was read before the locks. Reject if
+                    // it changed instead of starting a match with a stale roster.
+                    var lockedUserIds = room.Players.Select(p => p.UserId).OrderBy(id => id).ToList();
+                    var freshUserIds = (await repo.GetPlayerUserIdsAsync(roomId)).OrderBy(id => id).ToList();
+                    if (!lockedUserIds.SequenceEqual(freshUserIds))
+                        throw new ConflictException("Danh sách người chơi vừa thay đổi. Hãy thử bắt đầu lại.");
+
+                    var freshStatus = await roomRepo.GetRoomStatusAsync(roomId);
+                    if (freshStatus != "Waiting")
+                        throw new ValidException("Phòng chưa sẵn sàng hoặc đang chơi.");
+
+                    if (await repo.GetActiveMatchAsync(roomId) != null)
+                        throw new ConflictException("Trận đấu đã bắt đầu.");
+
+                    var conflictingUsers = await activeGuard.FindUsersActiveElsewhereAsync(
+                        roomId, room.Players.Select(p => p.UserId));
+                    if (conflictingUsers.Count > 0)
+                    {
+                        throw new ConflictException(
+                            "Một số người chơi đang tham gia phòng hoặc trận khác. Hãy để họ rời nơi đó trước khi bắt đầu.");
+                    }
+
+                    try
+                    {
+                        match = await repo.StartMatchAsync(room, frozenQuestions, room.TimePerQuestion, startedAt);
+                    }
+                    catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+                    {
+                        // Final database backstop: filtered unique indexes on an
+                        // Active match / answer row rejected a duplicate start.
+                        throw new ConflictException("Trận đấu đã bắt đầu hoặc một người chơi đang tham gia trận khác.");
+                    }
+
+                    await userLock.CommitAsync();
+                }
 
                 if (_states.TryGetValue(roomId, out var oldState))
                 {
@@ -527,6 +599,7 @@ namespace QuizArena.Services
                     finals.Add(new FinalPlayerResult(player.UserId, player.Score, rank, accuracy));
                     results.Add(new GameResultDto
                     {
+                        MatchId = state.MatchId,
                         UserId = player.UserId,
                         Username = player.Username,
                         AvatarUrl = player.AvatarUrl,
@@ -1095,6 +1168,7 @@ namespace QuizArena.Services
         {
             var resultDtos = results.Select(r => new GameResultDto
             {
+                MatchId = r.MatchId,
                 UserId = r.UserId,
                 Username = r.User?.Username ?? string.Empty,
                 AvatarUrl = r.User?.AvatarUrl,
@@ -1282,6 +1356,7 @@ namespace QuizArena.Services
                                 Id = o.Id,
                                 Key = o.Key,
                                 Text = o.Text,
+                                ImageUrl = o.ImageUrl,
                                 DisplayOrder = o.DisplayOrder,
                                 IsCorrect = o.IsCorrect
                             })

@@ -19,6 +19,13 @@ namespace QuizArena.Interfaces
         /// <summary>Gets paged due reviews for a user.</summary>
         Task<(List<DTOs.SrsDueReviewDto> Items, int TotalCount)> GetDueReviewsAsync(int userId, int page, int pageSize, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Gets the approved content (options, correct answers, explanation, image) of one
+        /// question that belongs to the caller's own SRS review queue. Returns null when the
+        /// question is missing, unapproved or not tracked by this user. Performs no writes.
+        /// </summary>
+        Task<DTOs.QuestionDto?> GetDueQuestionContentAsync(int userId, int questionId, CancellationToken cancellationToken = default);
+
         /// <summary>Gets review state for a single question. Returns null if none exists.</summary>
         Task<DTOs.GetReviewStateResponse?> GetReviewStateAsync(int userId, int questionId, CancellationToken cancellationToken = default);
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAppSelector } from '@/features/auth/store/hooks';
 import { normalizeApiError } from '@/shared/api/apiError';
 import { dashboardApi } from '../api/dashboard.api';
+import { DUE_REVIEW_EVENT } from '@/features/learn/hooks/useDueReviewCount';
 import type { Resource } from '../types/dashboard.types';
 
 export function useDashboardOwner(): string {
@@ -31,7 +32,15 @@ export function useDashboardData() {
   const weak = useDashboardResource(owner, dashboardApi.weakConcepts);
   const active = useDashboardResource(owner, dashboardApi.activeDiagnoses);
   const verifying = useDashboardResource(owner, dashboardApi.verifyingDiagnoses);
-  return { srs, mastery, analytics, weak, active, verifying };
+  const sessions = useDashboardResource(owner, dashboardApi.studySessions);
+  // One shared due-count state: a confirmed review or session refresh wakes Home.
+  const refreshSrs = srs.retry;
+  useEffect(() => {
+    const refresh = () => refreshSrs();
+    window.addEventListener(DUE_REVIEW_EVENT, refresh);
+    return () => window.removeEventListener(DUE_REVIEW_EVENT, refresh);
+  }, [refreshSrs]);
+  return { srs, mastery, analytics, weak, active, verifying, sessions };
 }
 
 export type DashboardData = ReturnType<typeof useDashboardData>;

@@ -5,6 +5,7 @@ using QuizArena.Dtos;
 using QuizArena.DTOs;
 using QuizArena.Exceptions;
 using QuizArena.Interfaces;
+using QuizArena.Services;
 using System.Security.Claims;
 
 namespace QuizArena.Controllers
@@ -15,11 +16,16 @@ namespace QuizArena.Controllers
     {
         private readonly IUserService _userService;
         private readonly IConfiguration _configuration;
+        private readonly IMediaStorageService _mediaStorage;
 
-        public UserController(IUserService userService, IConfiguration configuration)
+        public UserController(
+            IUserService userService,
+            IConfiguration configuration,
+            IMediaStorageService mediaStorage)
         {
             _userService = userService;
             _configuration = configuration;
+            _mediaStorage = mediaStorage;
         }
 
         // ── BƯỚC 1: Gửi mã xác thực email ────────────────────────────
@@ -154,6 +160,104 @@ namespace QuizArena.Controllers
             });
         }
 
+        // ── UPDATE OWN PROFILE (safe fields only) ─────────────────────
+        [HttpPatch("me/profile")]
+        [Authorize]
+        public async Task<ActionResult<UserProfileDto>> UpdateProfile([FromBody] UpdateProfileDto dto)
+        {
+            return await HandleActionWithErrorLoggingAsync<UserProfileDto>(async () =>
+            {
+                var userId = GetCurrentUserId();
+                return Ok(await _userService.UpdateProfileAsync(userId, dto));
+            });
+        }
+
+        // ── CHANGE OWN PASSWORD ───────────────────────────────────────
+        [HttpPost("me/change-password")]
+        [Authorize]
+        public async Task<ActionResult<ResponseDto>> ChangePassword([FromBody] ChangePasswordDto dto)
+        {
+            return await HandleActionWithErrorLoggingAsync<ResponseDto>(async () =>
+            {
+                var userId = GetCurrentUserId();
+                await _userService.ChangePasswordAsync(userId, dto);
+                return Ok(new ResponseDto { Message = "Password changed successfully." });
+            });
+        }
+
+        // ── AVATAR (own account only) ─────────────────────────────────
+        [HttpPost("me/avatar")]
+        [Authorize]
+        [RequestSizeLimit(2 * 1024 * 1024)]
+        public async Task<ActionResult<UserProfileDto>> UploadAvatar(
+            IFormFile? file,
+            CancellationToken cancellationToken)
+        {
+            return await HandleActionWithErrorLoggingAsync<UserProfileDto>(async () =>
+            {
+                if (file is null || file.Length == 0)
+                    throw new ValidException("Choose an image file to upload.");
+                if (file.Length > 2 * 1024 * 1024)
+                    throw new ValidException("The profile picture must be 2 MB or smaller.");
+
+                var extension = await ImageUploadReader.DetectExtensionAsync(file, cancellationToken);
+                if (extension is null)
+                    throw new ValidException("Use a PNG, JPEG, WebP or GIF image.");
+
+                // 1) Upload first. The previous avatar stays untouched in the database
+                //    until the new Cloudinary URL is returned and verified.
+                await using var content = file.OpenReadStream();
+                var upload = await _mediaStorage.UploadAsync(
+                    content, extension, MediaKind.Avatar, cancellationToken);
+
+                if (!upload.Succeeded || string.IsNullOrWhiteSpace(upload.Url))
+                    throw new MediaStorageException(
+                        upload.Error ?? "The profile picture could not be uploaded.");
+
+                var userId = GetCurrentUserId();
+                var previous = await _userService.GetUserProfileAsync(userId);
+
+                UserProfileDto profile;
+                try
+                {
+                    // 2) Commit the new reference (the old one is only released after this).
+                    profile = await _userService.UpdateAvatarAsync(userId, upload.Url);
+                }
+                catch
+                {
+                    // 3) The database never referenced the new asset, so it is orphaned
+                    //    and safe to remove. Best effort only; the original error wins.
+                    await _mediaStorage.DeleteIfApplicationOwnedAsync(upload.Url, CancellationToken.None);
+                    throw;
+                }
+
+                // 4) The new reference is committed: remove the previous avatar only if
+                //    it is a verifiably application-owned Cloudinary asset.
+                if (!string.IsNullOrWhiteSpace(previous.AvatarUrl) &&
+                    !string.Equals(previous.AvatarUrl, upload.Url, StringComparison.Ordinal))
+                {
+                    await _mediaStorage.DeleteIfApplicationOwnedAsync(previous.AvatarUrl);
+                }
+
+                return Ok(profile);
+            });
+        }
+
+        [HttpDelete("me/avatar")]
+        [Authorize]
+        public async Task<ActionResult<UserProfileDto>> RemoveAvatar()
+        {
+            return await HandleActionWithErrorLoggingAsync<UserProfileDto>(async () =>
+            {
+                var userId = GetCurrentUserId();
+                var previous = await _userService.GetUserProfileAsync(userId);
+                var profile = await _userService.UpdateAvatarAsync(userId, null);
+                // Physical deletion happens only after the database no longer references it.
+                await _mediaStorage.DeleteIfApplicationOwnedAsync(previous.AvatarUrl);
+                return Ok(profile);
+            });
+        }
+
         // ── HISTORY (yêu cầu đăng nhập) ───────────────────────────────
         [HttpGet("me/history")]
         [Authorize]
@@ -170,6 +274,7 @@ namespace QuizArena.Controllers
         }
 
         // ── HELPER ────────────────────────────────────────────────────
+
         private int GetCurrentUserId()
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;

@@ -254,6 +254,48 @@ namespace QuizArena.Services
         }
 
         /// <summary>
+        /// Gets the approved content of one question in the caller's review queue
+        /// (used by GET /api/srs/due/{questionId}/question). Read-only: the repository
+        /// query is no-tracking and this method never saves changes.
+        /// </summary>
+        public async Task<DTOs.QuestionDto?> GetDueQuestionContentAsync(int userId, int questionId, CancellationToken cancellationToken = default)
+        {
+            if (questionId <= 0) throw new ValidException("questionId must be positive.");
+
+            var question = await _repository.GetReviewQuestionContentAsync(userId, questionId, cancellationToken);
+            if (question == null) return null;
+
+            // Projected explicitly: the review reveal needs exact option identity and
+            // correct-answer flags, and must never expose fields the model lacks.
+            return new DTOs.QuestionDto
+            {
+                Id = question.Id,
+                UserId = question.CreatorId,
+                QuizSetId = question.QuizSetId,
+                CategoryId = question.CategoryId,
+                QuestionText = question.QuestionText,
+                ImageUrl = question.ImageUrl,
+                ExplanationText = question.ExplanationText,
+                QuestionType = question.QuestionType,
+                Difficulty = question.Difficulty,
+                IsApproved = question.IsApproved,
+                Options = question.Options
+                    .OrderBy(o => o.DisplayOrder)
+                    .Select(o => new DTOs.QuestionOptionDto
+                    {
+                        Id = o.Id,
+                        QuestionId = o.QuestionId,
+                        Key = o.Key,
+                        Text = o.Text,
+                        ImageUrl = o.ImageUrl,
+                        IsCorrect = o.IsCorrect,
+                        DisplayOrder = o.DisplayOrder,
+                    })
+                    .ToList(),
+            };
+        }
+
+        /// <summary>
         /// Gets the review state for one question (used by GET /api/srs/state/{questionId}).
         /// </summary>
         public async Task<DTOs.GetReviewStateResponse?> GetReviewStateAsync(int userId, int questionId, CancellationToken cancellationToken = default)

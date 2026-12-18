@@ -100,6 +100,17 @@ namespace QuizArena.Repositories
         public async Task<bool> CategoryExistsAsync(int categoryId)
             => await _context.Categories.AnyAsync(c => c.Id == categoryId);
 
+        public async Task<bool> IsImageUrlReferencedAsync(string imageUrl)
+        {
+            if (string.IsNullOrWhiteSpace(imageUrl)) return false;
+
+            // Question/option rows are the primary owners; frozen room snapshots copy
+            // the question image and must keep working until the match ends.
+            return await _context.Questions.AnyAsync(q => q.ImageUrl == imageUrl)
+                || await _context.Set<QuestionOption>().AnyAsync(o => o.ImageUrl == imageUrl)
+                || await _context.RoomQuestions.AnyAsync(r => r.ImageUrl == imageUrl);
+        }
+
         public Task<CursorResult<Question>> GetQuestionsByQuizSetCursorAsync(int quizSetId, int? cursor, int limit)
             => GetQuestionsByQuizSetCursorAsync(quizSetId, cursor, limit, approvedOnly: false);
 

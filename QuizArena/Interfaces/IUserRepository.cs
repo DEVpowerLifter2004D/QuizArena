@@ -25,6 +25,7 @@ namespace QuizArena.Interfaces
 
         Task<string> GetUsernameByIdAsync(int userId);
         Task<IQueryable<Result>> GetGameHistoryQueryAsync(int userId);
+        Task<int> GetTotalScoreAsync(int userId);
 
 
         Task<List<User>> GetAllUsersAsync();

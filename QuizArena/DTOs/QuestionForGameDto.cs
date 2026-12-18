@@ -15,6 +15,7 @@
         public int Id { get; set; }
         public string Key { get; set; } = string.Empty;
         public string Text { get; set; } = string.Empty;
+        public string? ImageUrl { get; set; }
         public int DisplayOrder { get; set; }
         // KHÔNG có IsCorrect
     }

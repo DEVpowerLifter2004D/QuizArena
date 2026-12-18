@@ -18,5 +18,6 @@ export interface LearningAnalytics {
   performance: PerformancePoint[];
 }
 export interface PublicQuizSet { id: number; title: string; description?: string | null; questionCount: number; creatorUsername: string }
+export interface StudySessionSummary { totalSessions: number; totalMinutes: number; lastSessionAt: string | null }
 export type Resource<T> = { status: 'loading'; data: null; error: null } | { status: 'success'; data: T; error: null } |
   { status: 'error'; data: null; error: string };

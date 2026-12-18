@@ -18,6 +18,7 @@ namespace QuizArena.Services
         public int Id { get; init; }
         public string Key { get; init; } = string.Empty;
         public string Text { get; init; } = string.Empty;
+        public string? ImageUrl { get; init; }
         public int DisplayOrder { get; init; }
         public bool IsCorrect { get; init; }
     }
@@ -53,6 +54,7 @@ namespace QuizArena.Services
                         Id = o.Id,
                         Key = o.Key,
                         Text = o.Text,
+                        ImageUrl = o.ImageUrl,
                         DisplayOrder = o.DisplayOrder
                     })
                     .ToList()

@@ -83,6 +83,21 @@ namespace QuizArena.Controllers
             });
         }
 
+        /// <summary>
+        /// Authoritative active Room Battle participation for the authenticated
+        /// user only. Never accepts a UserId from the client.
+        /// </summary>
+        [HttpGet("me/active")]
+        public async Task<ActionResult<ActiveRoomDto>> GetMyActiveRoom()
+        {
+            return await HandleActionWithErrorLoggingAsync<ActiveRoomDto>(async () =>
+            {
+                var userId = GetCurrentUserId();
+                var active = await _roomService.GetMyActiveRoomAsync(userId);
+                return Ok(active);
+            });
+        }
+
         [HttpPost("{roomId}/leave")]
         public async Task<ActionResult<RoomDto>> LeaveRoom(int roomId)
         {
@@ -155,12 +170,12 @@ namespace QuizArena.Controllers
         }
 
         [HttpGet("{roomId}/results")]
-        public async Task<ActionResult<List<GameResultDto>>> GetResults(int roomId)
+        public async Task<ActionResult<List<GameResultDto>>> GetResults(int roomId, [FromQuery] Guid? matchId)
         {
             return await HandleActionWithErrorLoggingAsync<List<GameResultDto>>(async () =>
             {
                 var userId = GetCurrentUserId();
-                var results = await _roomService.GetResultsAsync(roomId, userId);
+                var results = await _roomService.GetResultsAsync(roomId, userId, matchId);
                 return Ok(results);
             });
         }
@@ -216,12 +231,12 @@ namespace QuizArena.Controllers
         }
 
         [HttpGet("{roomId}/my-answers")]
-        public async Task<ActionResult<List<PlayerAnswerReviewDto>>> GetMyAnswers(int roomId)
+        public async Task<ActionResult<List<PlayerAnswerReviewDto>>> GetMyAnswers(int roomId, [FromQuery] Guid? matchId)
         {
             return await HandleActionWithErrorLoggingAsync<List<PlayerAnswerReviewDto>>(async () =>
             {
                 var userId = GetCurrentUserId();
-                var answers = await _roomService.GetMyAnswersAsync(roomId, userId);
+                var answers = await _roomService.GetMyAnswersAsync(roomId, userId, matchId);
                 return Ok(answers);
             });
         }

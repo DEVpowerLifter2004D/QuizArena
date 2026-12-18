@@ -36,6 +36,18 @@ namespace QuizArena.Controllers
             });
         }
 
+        /// <summary>Read-only persisted study-session totals for the dashboard.
+        /// Counts logical sessions (ClientKey is unique), not answers or events.</summary>
+        [HttpGet("summary")]
+        public async Task<ActionResult<StudySessionSummaryDto>> Summary(CancellationToken cancellationToken = default)
+        {
+            return await HandleActionWithErrorLoggingAsync<StudySessionSummaryDto>(async () =>
+            {
+                var userId = GetCurrentUserId();
+                return Ok(await _studySessionService.GetSummaryAsync(userId, cancellationToken));
+            });
+        }
+
         private int GetCurrentUserId()
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;

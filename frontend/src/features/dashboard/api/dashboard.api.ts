@@ -1,5 +1,5 @@
 import { httpClient } from '@/shared/api/httpClient';
-import type { ConceptMastery, Diagnosis, LearningAnalytics, Page, PublicQuizSet, SrsStatistics, WeakConcept } from '../types/dashboard.types';
+import type { ConceptMastery, Diagnosis, LearningAnalytics, Page, PublicQuizSet, SrsStatistics, StudySessionSummary, WeakConcept } from '../types/dashboard.types';
 
 interface PendingRequest { promise: Promise<unknown>; controller: AbortController }
 let owner: string | null = null;
@@ -32,4 +32,5 @@ export const dashboardApi = {
   activeDiagnoses: (session: string) => read<Page<Diagnosis>>(session, '/api/misconceptions', { status: 'ACTIVE', page: 1, pageSize: 3 }),
   verifyingDiagnoses: (session: string) => read<Page<Diagnosis>>(session, '/api/misconceptions', { status: 'VERIFYING', page: 1, pageSize: 3 }),
   publicQuizzes: (session: string) => read<PublicQuizSet[]>(session, '/api/QuizSets/public'),
+  studySessions: (session: string) => read<StudySessionSummary>(session, '/api/study-sessions/summary'),
 };

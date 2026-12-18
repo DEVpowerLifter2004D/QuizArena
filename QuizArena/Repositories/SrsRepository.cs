@@ -31,6 +31,18 @@ public class SrsRepository : MasteryRepository, ISrsRepository
     }
     public Task<Question?> GetQuestionByIdAsync(int questionId, CancellationToken cancellationToken = default) =>
         _context.Questions.AsNoTracking().SingleOrDefaultAsync(q => q.Id == questionId, cancellationToken);
+
+    /// <summary>
+    /// Owner-scoped, approved-only question content for SRS answer reveal.
+    /// The EXISTS check on UserReviewStates is the eligibility gate: a caller can
+    /// only read answers for questions already in their own review queue.
+    /// </summary>
+    public Task<Question?> GetReviewQuestionContentAsync(int userId, int questionId, CancellationToken cancellationToken = default) =>
+        _context.Questions.AsNoTracking()
+            .Include(q => q.Options)
+            .Where(q => q.Id == questionId && q.IsApproved
+                && _context.UserReviewStates.Any(s => s.UserId == userId && s.QuestionId == q.Id))
+            .SingleOrDefaultAsync(cancellationToken);
     public Task AddStudySessionAsync(StudySession session, CancellationToken cancellationToken = default)
     { cancellationToken.ThrowIfCancellationRequested(); _context.StudySessions.Add(session); return Task.CompletedTask; }
     public Task AddLearningEventAsync(LearningEvent learningEvent, CancellationToken cancellationToken = default)
@@ -99,6 +111,14 @@ public class SrsRepository : MasteryRepository, ISrsRepository
             .Skip(Services.SrsInput.Offset(page, pageSize)).Take(pageSize).ToListAsync(cancellationToken);
         if (transaction != null) await transaction.CommitAsync(cancellationToken);
         return (items, count);
+    }
+
+    public Task<int> GetDueCountAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        return _context.UserReviewStates
+            .Where(s => s.UserId == userId && s.Question != null && s.Question.IsApproved && s.NextReviewAt <= now)
+            .CountAsync(cancellationToken);
     }
 
     public async Task<SrsStatisticsAggregate> GetStatisticsAsync(int userId, CancellationToken cancellationToken = default)

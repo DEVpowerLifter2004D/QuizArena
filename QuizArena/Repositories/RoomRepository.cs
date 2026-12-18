@@ -28,6 +28,7 @@ namespace QuizArena.Interfaces
         {
             var room = await _context.Rooms
                 .Include(r => r.Host)
+                .Include(r => r.QuizSet)
                 .Include(r => r.Players).ThenInclude(p => p.User)
                 .Include(r => r.PlayerAnswers)  // ← THÊM DÒNG NÀY
                 .FirstOrDefaultAsync(r => r.Id == roomId);
@@ -154,6 +155,22 @@ namespace QuizArena.Interfaces
                 _context.RoomPlayers.Remove(player);
                 await _context.SaveChangesAsync();
             }
+        }
+
+        public async Task<string?> GetRoomStatusAsync(int roomId)
+        {
+            return await _context.Rooms
+                .AsNoTracking()
+                .Where(r => r.Id == roomId)
+                .Select(r => r.Status)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<int> CountPlayersInRoomAsync(int roomId)
+        {
+            return await _context.RoomPlayers
+                .AsNoTracking()
+                .CountAsync(p => p.RoomId == roomId);
         }
     }
 }

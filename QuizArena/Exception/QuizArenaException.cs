@@ -54,4 +54,31 @@ namespace QuizArena.Exceptions
         }
     }
 
+    /// <summary>
+    /// One user may hold only one active Room Battle participation. Carries the
+    /// existing room so the client can offer Return/Resume instead of a generic
+    /// error. Mapped to HTTP 409 with code ACTIVE_ROOM_EXISTS.
+    /// </summary>
+    public class ActiveRoomConflictException : ConflictException
+    {
+        public DTOs.ActiveRoomDto ActiveRoom { get; }
+
+        public ActiveRoomConflictException(DTOs.ActiveRoomDto activeRoom)
+            : base("Bạn đang tham gia một phòng khác. Hãy rời phòng hiện tại trước.")
+        {
+            ActiveRoom = activeRoom;
+        }
+    }
+
+    /// <summary>
+    /// Media storage (Cloudinary) is disabled, misconfigured or unreachable.
+    /// Mapped to HTTP 503: the upload did not happen and nothing was stored locally.
+    /// </summary>
+    public class MediaStorageException : QuizArenaException
+    {
+        public MediaStorageException(string message) : base(message)
+        {
+        }
+    }
+
 }

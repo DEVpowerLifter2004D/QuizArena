@@ -41,6 +41,13 @@ namespace QuizArena.Interfaces
         /// </summary>
         Task<Question?> GetQuestionByIdAsync(int questionId, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Loads an approved question with its answer options only when the given user
+        /// tracks it in their own review queue. Read-only (no tracking, no writes).
+        /// Used by GET /api/srs/due/{questionId}/question.
+        /// </summary>
+        Task<Question?> GetReviewQuestionContentAsync(int userId, int questionId, CancellationToken cancellationToken = default);
+
         // --- StudySession (SessionId FK for LearningEvent) ---
 
         /// <summary>
@@ -98,5 +105,11 @@ namespace QuizArena.Interfaces
         /// Aggregates SRS statistics for a user from LearningEvent + UserReviewState.
         /// </summary>
         Task<SrsStatisticsAggregate> GetStatisticsAsync(int userId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Counts the user's approved review questions that are due now. Used by the
+        /// realtime notification publisher; one indexed aggregate, no tracking.
+        /// </summary>
+        Task<int> GetDueCountAsync(int userId, CancellationToken cancellationToken = default);
     }
 }

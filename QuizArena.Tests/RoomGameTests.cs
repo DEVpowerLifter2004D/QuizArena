@@ -834,4 +834,43 @@ public class RoomGameTests
 
         Assert.Same(wait, await Task.WhenAny(wait, Task.Delay(1000)));
     }
+
+    // Phase 7.2: a start is rejected when ANY participant (not only the host)
+    // is active in another room, and nothing is partially started.
+    [Fact]
+    public async Task Start_RejectsWhenParticipantIsActiveInAnotherRoom()
+    {
+        var f = await CreateFixtureAsync(start: false);
+
+        f.Ctx.Rooms.Add(new Room
+        {
+            Id = 77, Title = "Other room", RoomCode = "OTHER077", HostId = 2, QuizSetId = 10, Status = "Waiting"
+        });
+        f.Ctx.RoomPlayers.Add(new RoomPlayer { RoomId = 77, UserId = 2, IsReady = true });
+        await f.Ctx.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ConflictException>(() => f.Service.StartMatchAsync(f.RoomId, 1));
+
+        Assert.Empty(f.Ctx.RoomMatches);
+        Assert.Equal("Waiting", f.Ctx.Rooms.Single(r => r.Id == f.RoomId).Status);
+        Assert.DoesNotContain(f.Capture.Messages, m => m.Method == "GameStarted");
+    }
+
+    // Phase 7.2: existing inconsistent data where the host is in two rooms
+    // cannot start either match.
+    [Fact]
+    public async Task Start_RejectsWhenHostIsActiveInAnotherRoom()
+    {
+        var f = await CreateFixtureAsync(start: false);
+
+        f.Ctx.Rooms.Add(new Room
+        {
+            Id = 78, Title = "Second room", RoomCode = "OTHER078", HostId = 1, QuizSetId = 10, Status = "Waiting"
+        });
+        f.Ctx.RoomPlayers.Add(new RoomPlayer { RoomId = 78, UserId = 1, IsReady = true });
+        await f.Ctx.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ConflictException>(() => f.Service.StartMatchAsync(f.RoomId, 1));
+        Assert.Empty(f.Ctx.RoomMatches);
+    }
 }

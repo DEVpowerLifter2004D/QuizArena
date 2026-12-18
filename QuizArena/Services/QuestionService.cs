@@ -14,17 +14,20 @@ namespace QuizArena.Services
         private readonly IMapper _mapper;
         private readonly IValidator<QuestionDto> _validator;
         private readonly ILogger<QuestionService> _logger;
+        private readonly IMediaStorageService? _mediaStorage;
 
         public QuestionService(
             IQuestionRepository questionRepository,
             IMapper mapper,
             IValidator<QuestionDto> validator,
-            ILogger<QuestionService>? logger = null)
+            ILogger<QuestionService>? logger = null,
+            IMediaStorageService? mediaStorage = null)
         {
             _questionRepository = questionRepository;
             _mapper = mapper;
             _validator = validator;
             _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<QuestionService>.Instance;
+            _mediaStorage = mediaStorage;
         }
 
         public async Task<QuestionDto> CreateQuestionAsync(QuestionDto questionDto)
@@ -110,6 +113,9 @@ namespace QuizArena.Services
 
             var wasApproved = question.IsApproved;
             var originalQuizSetId = question.QuizSetId;
+            // Media lifecycle: remember what the committed row referenced before the edit.
+            var previousImageUrls = new List<string?>(question.Options.Count + 1) { question.ImageUrl };
+            previousImageUrls.AddRange(question.Options.Select(option => option.ImageUrl));
 
             _mapper.Map(questionDto, question);
             question.CreatorId = userId;
@@ -143,6 +149,18 @@ namespace QuizArena.Services
             }).ToList();
             await ThrowIfDuplicateInQuizSetAsync(question.QuizSetId, question.QuestionText, excludeQuestionId: questionId);
             await _questionRepository.UpdateQuestionAsync(question);
+
+            // Only after the new references are committed: drop application-owned assets
+            // that the edit removed and that nothing else still references.
+            var retained = new HashSet<string>(StringComparer.Ordinal);
+            if (!string.IsNullOrWhiteSpace(question.ImageUrl)) retained.Add(question.ImageUrl!);
+            foreach (var option in question.Options)
+            {
+                if (!string.IsNullOrWhiteSpace(option.ImageUrl)) retained.Add(option.ImageUrl!);
+            }
+            await CleanupUnreferencedImagesAsync(
+                previousImageUrls.Where(url => !string.IsNullOrWhiteSpace(url) && !retained.Contains(url!)));
+
             return _mapper.Map<QuestionDto>(question);
         }
 
@@ -154,7 +172,12 @@ namespace QuizArena.Services
             if (question.CreatorId != userId)
                 throw new UnauthorizedException("Ban khong co quyen xoa cau hoi nay.");
 
+            // Media lifecycle: capture references before the row (and its options) disappears.
+            var imageUrls = new List<string?>(question.Options.Count + 1) { question.ImageUrl };
+            imageUrls.AddRange(question.Options.Select(option => option.ImageUrl));
+
             await _questionRepository.DeleteQuestionAsync(questionId);
+            await CleanupUnreferencedImagesAsync(imageUrls);
         }
 
         public async Task<List<QuestionDto>> GetRandomQuestionsAsync(int? categoryId, int? difficulty, int count)
@@ -238,6 +261,34 @@ namespace QuizArena.Services
             if (string.IsNullOrEmpty(normalized)) return;
             if (await _questionRepository.ExistsNormalizedDuplicateAsync(quizSetId, normalized, excludeQuestionId))
                 throw new ConflictException("A question with the same text already exists in this quiz set.");
+        }
+
+        /// <summary>
+        /// Best-effort Cloudinary cleanup for question/option images that are no longer
+        /// referenced. An asset is deleted only when (a) the media service can prove the
+        /// URL is application-owned and (b) no question or option still stores it.
+        /// Cleanup failures never fail the caller: the database edit already committed.
+        /// </summary>
+        private async Task CleanupUnreferencedImagesAsync(IEnumerable<string?> candidates)
+        {
+            if (_mediaStorage is null) return;
+
+            foreach (var url in candidates
+                .Where(url => !string.IsNullOrWhiteSpace(url))
+                .Select(url => url!.Trim())
+                .Distinct(StringComparer.Ordinal))
+            {
+                try
+                {
+                    if (await _questionRepository.IsImageUrlReferencedAsync(url)) continue;
+                    await _mediaStorage.DeleteIfApplicationOwnedAsync(url);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        "Media cleanup was skipped for one question image ({ErrorType}).", ex.GetType().Name);
+                }
+            }
         }
 
         private static void NormalizeOptions(QuestionDto questionDto)
