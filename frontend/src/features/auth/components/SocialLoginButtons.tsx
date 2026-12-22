@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { getRedirectFromState } from '@/shared/auth/safeRedirect';
 import { rememberOAuthDestination } from '../data/authDestination';
@@ -49,6 +50,7 @@ const PROVIDER_ICONS: Record<OAuthProviderId, () => ReactElement> = {
 };
 
 export function SocialLoginButtons() {
+  const { t } = useTranslation();
   const location = useLocation();
   const enabledProviders = OAUTH_PROVIDERS.filter((provider) => provider.enabled);
 
@@ -57,7 +59,7 @@ export function SocialLoginButtons() {
   return (
     <div className="auth-social">
       <div className="auth-divider">
-        <span>or continue with</span>
+        <span>{t('or continue with')}</span>
       </div>
       <div className="auth-social-grid">
         {enabledProviders.map((provider) => {
@@ -68,7 +70,7 @@ export function SocialLoginButtons() {
               className="auth-social-btn"
               href={getOAuthLoginUrl(provider.id)}
               onClick={() => rememberOAuthDestination(getRedirectFromState(location.state))}
-              aria-label={`Continue with ${provider.label}`}
+              aria-label={t('auth.continueWith', { provider: provider.label })}
             >
               <Icon />
               <span>{provider.label}</span>

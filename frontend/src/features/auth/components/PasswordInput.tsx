@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { InputHTMLAttributes, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AuthField } from './AuthField';
 
 interface PasswordInputProps
@@ -56,6 +57,7 @@ export function PasswordInput({
   labelAction,
   ...inputProps
 }: PasswordInputProps) {
+  const { t } = useTranslation();
   const [isVisible, setIsVisible] = useState(false);
 
   return (
@@ -74,7 +76,7 @@ export function PasswordInput({
           type="button"
           className="auth-reveal"
           onClick={() => setIsVisible((visible) => !visible)}
-          aria-label={isVisible ? 'Hide password' : 'Show password'}
+          aria-label={isVisible ? t('Hide password') : t('Show password')}
           aria-pressed={isVisible}
           aria-controls={id}
         >

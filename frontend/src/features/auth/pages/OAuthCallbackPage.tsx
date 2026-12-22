@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthFeedback } from '../components/AuthFeedback';
 import { clearOAuthDestination, readOAuthDestination } from '../data/authDestination';
@@ -14,6 +15,7 @@ function readProvider(value: string | null): string | null {
 }
 
 export function OAuthCallbackPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const startedRef = useRef(false);
@@ -30,10 +32,10 @@ export function OAuthCallbackPage() {
   );
   const [message, setMessage] = useState(() => {
     if (callbackError) {
-      return 'The provider did not return a usable sign-in response. Please try again.';
+      return t('The provider did not return a usable sign-in response. Please try again.');
     }
     if (!token) {
-      return 'The sign-in callback did not include a session token. Please start the sign-in again.';
+      return t('The sign-in callback did not include a session token. Please start the sign-in again.');
     }
     return '';
   });
@@ -71,20 +73,22 @@ export function OAuthCallbackPage() {
         setMessage(
           typeof error === 'string'
             ? error
-            : 'We could not finish the sign-in. Please try again.',
+            : t('We could not finish the sign-in. Please try again.'),
         );
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callbackError, destination, dispatch, navigate, token]);
 
   if (status === 'working') {
     return (
       <>
         <div className="auth-card-head">
-          <p className="auth-eyebrow">Secure sign-in</p>
-          <h1 className="auth-title">Finishing your sign-in.</h1>
+          <p className="auth-eyebrow">{t('Secure sign-in')}</p>
+          <h1 className="auth-title">{t('Finishing your sign-in.')}</h1>
           <p className="auth-subtitle">
-            Hold tight while we set up your session
-            {provider ? ` with ${provider}` : ''}.
+            {provider
+              ? t('Hold tight while we set up your session with {{provider}}.', { provider })
+              : t('Hold tight while we set up your session.')}
           </p>
         </div>
 
@@ -94,7 +98,7 @@ export function OAuthCallbackPage() {
 
         <p className="auth-status" role="status">
           <span className="auth-spinner auth-spinner--ink" aria-hidden="true" />
-          Verifying your pass…
+          {t('Verifying your pass…')}
         </p>
       </>
     );
@@ -103,10 +107,10 @@ export function OAuthCallbackPage() {
   return (
     <>
       <div className="auth-card-head">
-        <p className="auth-eyebrow">Sign-in interrupted</p>
-        <h1 className="auth-title">That pass didn&apos;t scan.</h1>
+        <p className="auth-eyebrow">{t('Sign-in interrupted')}</p>
+        <h1 className="auth-title">{t("That pass didn't scan.")}</h1>
         <p className="auth-subtitle">
-          We could not complete the external sign-in. No session was created.
+          {t('We could not complete the external sign-in. No session was created.')}
         </p>
       </div>
 
@@ -114,10 +118,10 @@ export function OAuthCallbackPage() {
 
       <div className="auth-actions">
         <Link className="btn" to="/login">
-          Back to Sign In
+          {t('Back to Sign In')}
         </Link>
         <Link className="btn s" to="/">
-          Back to Arena
+          {t('Back to Arena')}
         </Link>
       </div>
     </>

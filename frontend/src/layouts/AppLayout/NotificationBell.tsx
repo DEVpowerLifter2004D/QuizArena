@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { WorkspaceIcon } from '@/shared/components/ui/WorkspaceIcon';
 import { useDueReviewCount } from '@/features/learn/hooks/useDueReviewCount';
 import { learnRoutes } from '@/features/learn/utils/learnRoutes';
@@ -20,6 +21,7 @@ function BellIcon() {
 /** The badge is the real number of questions due for review. Opening the panel
  *  never clears it; only a confirmed review changes the server count. */
 export function NotificationBell({ open, onToggle, onClose }: NotificationBellProps) {
+  const { t } = useTranslation();
   const { count, status, ringKey, refresh } = useDueReviewCount();
   const [ringing, setRinging] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
@@ -43,39 +45,39 @@ export function NotificationBell({ open, onToggle, onClose }: NotificationBellPr
   }, [open, onClose]);
 
   const label = status === 'error' && count === null
-    ? 'Review status unavailable. Open notifications.'
-    : `${total} question${total === 1 ? '' : 's'} ready for review`;
+    ? t('Review status unavailable. Open notifications.')
+    : t('notif.ready', { count: total });
 
   return <div className={styles.notification} ref={wrapper}>
     <button ref={trigger} type="button" className={styles.bellButton} aria-expanded={open} aria-haspopup="dialog" aria-label={label} onClick={onToggle}>
       <span className={ringing ? styles.bellRinging : undefined}><BellIcon /></span>
       {count !== null && count > 0 && <span className={styles.bellBadge} key={count} aria-hidden="true">{count > 99 ? '99+' : count}</span>}
     </button>
-    <span className={styles.visuallyHidden} role="status" aria-live="polite">{ringing ? `${total} question${total === 1 ? '' : 's'} ready to review` : ''}</span>
-    {open && <div className={styles.notificationPanel} role="dialog" aria-label="Notifications">
+    <span className={styles.visuallyHidden} role="status" aria-live="polite">{ringing ? t('notif.ready', { count: total }) : ''}</span>
+    {open && <div className={styles.notificationPanel} role="dialog" aria-label={t('Notifications')}>
       <div className={styles.notificationHeader}>
-        <h2>Notifications</h2>
-        <button type="button" className={styles.notificationClose} onClick={onClose} aria-label="Close notifications"><WorkspaceIcon name="close" size={18} /></button>
+        <h2>{t('Notifications')}</h2>
+        <button type="button" className={styles.notificationClose} onClick={onClose} aria-label={t('Close notifications')}><WorkspaceIcon name="close" size={18} /></button>
       </div>
       {status === 'error' && count === null ? <div className={styles.notificationState}>
         <span className={styles.notificationIcon} data-tone="error"><WorkspaceIcon name="info" size={22} /></span>
-        <strong>Review status unavailable</strong>
-        <p>We could not check your review queue. Try again in a moment.</p>
-        <button type="button" className={styles.notificationSecondary} onClick={refresh}><WorkspaceIcon name="refresh" size={17} />Try again</button>
+        <strong>{t('Review status unavailable')}</strong>
+        <p>{t('We could not check your review queue. Try again in a moment.')}</p>
+        <button type="button" className={styles.notificationSecondary} onClick={refresh}><WorkspaceIcon name="refresh" size={17} />{t('Try again')}</button>
       </div> : status === 'loading' && count === null ? <div className={styles.notificationState} role="status">
         <span className={styles.notificationIcon} data-tone="idle"><WorkspaceIcon name="review" size={22} /></span>
-        <strong>Checking your reviews…</strong>
-        <p>One moment while we look at your queue.</p>
+        <strong>{t('Checking your reviews…')}</strong>
+        <p>{t('One moment while we look at your queue.')}</p>
       </div> : total > 0 ? <div className={styles.notificationState}>
         <span className={styles.notificationIcon} data-tone="due"><WorkspaceIcon name="review" size={22} /></span>
-        <strong>Time for your review!</strong>
-        <p>You have {total} question{total === 1 ? '' : 's'} ready to review.</p>
-        <Link className={styles.notificationAction} to={learnRoutes.review} onClick={onClose}>Review now</Link>
+        <strong>{t('Time for your review!')}</strong>
+        <p>{t('notif.due', { count: total })}</p>
+        <Link className={styles.notificationAction} to={learnRoutes.review} onClick={onClose}>{t('Review now')}</Link>
       </div> : <div className={styles.notificationState}>
         <span className={styles.notificationIcon} data-tone="clear"><WorkspaceIcon name="check" size={22} /></span>
-        <strong>You're all caught up!</strong>
-        <p>No questions are due right now.</p>
-        <Link className={styles.notificationSecondary} to={`${learnRoutes.review}?tab=history`} onClick={onClose}>View review history</Link>
+        <strong>{t("You're all caught up!")}</strong>
+        <p>{t('No questions are due right now.')}</p>
+        <Link className={styles.notificationSecondary} to={`${learnRoutes.review}?tab=history`} onClick={onClose}>{t('View review history')}</Link>
       </div>}
     </div>}
   </div>;

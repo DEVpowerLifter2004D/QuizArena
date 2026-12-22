@@ -3,8 +3,10 @@
 ────────────────────────────────────────────────────────────── */
 
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { BrandLogo } from '@/shared/components/brand/BrandLogo';
 import { Button } from '@/shared/components/ui/Button';
+import { LanguageToggle } from '@/layouts/AppLayout/LanguageToggle';
 import { NAV_LINKS } from '@/features/landing/data';
 
 interface LandingHeaderProps {
@@ -24,6 +26,7 @@ export function LandingHeader({
   onSignOut,
   onGoToDashboard,
 }: LandingHeaderProps) {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
 
   const toggleMenu = () => setIsOpen((prev) => !prev);
@@ -32,7 +35,7 @@ export function LandingHeader({
   return (
     <nav className="nav">
       <div className="nb">
-        <a className="brand" href="#top" aria-label="QuizArena home">
+        <a className="brand" href="#top" aria-label={t('QuizArena home')}>
           <BrandLogo size={34} />
           <span>QuizArena</span>
         </a>
@@ -40,31 +43,53 @@ export function LandingHeader({
         <div className={`nl ${isOpen ? 'o' : ''}`} id="nl">
           {NAV_LINKS.map((link) => (
             <a key={link.label} href={link.href} onClick={closeMenu}>
-              {link.label}
+              {t(link.label)}
             </a>
           ))}
 
           <div className="nl-auth">
             {isAuthenticated ? (
-              <button
-                type="button"
-                onClick={() => {
-                  closeMenu();
-                  onSignOut();
-                }}
-              >
-                Sign out
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    onGoToDashboard();
+                  }}
+                >
+                  {t('Go to Dashboard')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    onSignOut();
+                  }}
+                >
+                  {t('Sign out')}
+                </button>
+              </>
             ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  closeMenu();
-                  onSignIn();
-                }}
-              >
-                Sign In
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    onGetStarted();
+                  }}
+                >
+                  {t('Get Started')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    onSignIn();
+                  }}
+                >
+                  {t('Sign In')}
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -73,28 +98,30 @@ export function LandingHeader({
           <>
             <span
               className="nav-user"
-              title={username ? `Signed in as ${username}` : 'Signed in'}
+              title={username ? t('Signed in as {{name}}', { name: username }) : t('Signed in')}
             >
-              Hi, {username ?? 'player'}
+              {t('Hi, {{name}}', { name: username ?? t('player') })}
             </span>
             <Button variant="secondary" onClick={onSignOut}>
-              Sign out
+              {t('Sign out')}
             </Button>
-            <Button onClick={onGoToDashboard}>Go to Dashboard</Button>
+            <Button onClick={onGoToDashboard}>{t('Go to Dashboard')}</Button>
           </>
         ) : (
           <>
             <Button variant="secondary" onClick={onSignIn}>
-              Sign In
+              {t('Sign In')}
             </Button>
-            <Button onClick={onGetStarted}>Get Started</Button>
+            <Button onClick={onGetStarted}>{t('Get Started')}</Button>
           </>
         )}
+
+        <LanguageToggle />
 
         <button
           id="bg"
           type="button"
-          aria-label="Menu"
+          aria-label={t('Menu')}
           aria-expanded={isOpen}
           aria-controls="nl"
           onClick={toggleMenu}

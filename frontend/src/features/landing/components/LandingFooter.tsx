@@ -2,6 +2,8 @@
    Oversized wordmark, Explore / Product link columns and tagline.
 ────────────────────────────────────────────────────────────── */
 
+import { useTranslation } from 'react-i18next';
+
 const EXPLORE_LINKS = [
   { label: 'Paths', href: '#paths' },
   { label: 'Fieldbook', href: '#fieldbook' },
@@ -20,12 +22,13 @@ interface FooterColumnProps {
 }
 
 function FooterColumn({ title, links }: FooterColumnProps) {
+  const { t } = useTranslation();
   return (
     <div>
-      <b>{title}</b>
+      <b>{t(title)}</b>
       {links.map((link) => (
         <a key={link.href} href={link.href}>
-          {link.label}
+          {t(link.label)}
         </a>
       ))}
     </div>
@@ -33,6 +36,7 @@ function FooterColumn({ title, links }: FooterColumnProps) {
 }
 
 export function LandingFooter() {
+  const { t } = useTranslation();
   return (
     <footer>
       <div className="w">
@@ -42,7 +46,7 @@ export function LandingFooter() {
           <FooterColumn title="Product" links={PRODUCT_LINKS} />
         </div>
         <p className="m" style={{ opacity: 0.7 }}>
-          Learn. Battle. Level Up. · Landing page prototype · Sample data is illustrative.
+          {t('Learn. Battle. Level Up. · Landing page prototype · Sample data is illustrative.')}
         </p>
       </div>
     </footer>

@@ -3,6 +3,7 @@
 ────────────────────────────────────────────────────────────── */
 
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const QUESTION = 'Which process turns light into stored chemical energy?';
 const OPTIONS = ['Respiration', 'Photosynthesis', 'Fermentation', 'Osmosis'];
@@ -11,21 +12,24 @@ const CORRECT_MESSAGE = 'Correct. Chlorophyll captures light to build glucose.';
 const WRONG_MESSAGE = 'Not quite. Respiration releases energy; it does not store it. Try again.';
 
 export function QuizDemoSection() {
+  const { t } = useTranslation();
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [feedback, setFeedback] = useState<string>('');
+  const [feedbackKey, setFeedbackKey] = useState<'correct' | 'wrong' | null>(null);
 
   const handleOption = useCallback((index: number) => {
     setSelectedIndex(index);
-    setFeedback(index === CORRECT_INDEX ? CORRECT_MESSAGE : WRONG_MESSAGE);
+    setFeedbackKey(index === CORRECT_INDEX ? 'correct' : 'wrong');
   }, []);
+
+  const feedback = feedbackKey === 'correct' ? t(CORRECT_MESSAGE) : feedbackKey === 'wrong' ? t(WRONG_MESSAGE) : '';
 
   return (
     <section id="quiz">
       <div className="w">
         <div className="g2">
           <div>
-            <h2>Learn through every question</h2>
-            <p className="lead">Answer, get the reason, move on. Try the demo.</p>
+            <h2>{t('Learn through every question')}</h2>
+            <p className="lead">{t('Answer, get the reason, move on. Try the demo.')}</p>
           </div>
 
           <div className="pn qp">
@@ -38,14 +42,14 @@ export function QuizDemoSection() {
                 justifyContent: 'space-between',
               }}
             >
-              <b>Quiz Learning</b>
-              <span className="chip">Demo</span>
+              <b>{t('Quiz Learning')}</b>
+              <span className="chip">{t('Demo')}</span>
             </div>
-            <p className="m">Question 3 of 10</p>
+            <p className="m">{t('QuizDemo.progress', { current: 3, total: 10 })}</p>
             <div className="bar">
               <i style={{ width: '30%' }} />
             </div>
-            <h3 style={{ fontSize: 28 }}>{QUESTION}</h3>
+            <h3 style={{ fontSize: 28 }}>{t(QUESTION)}</h3>
             <div id="qo">
               {OPTIONS.map((opt, i) => (
                 <button
@@ -56,7 +60,7 @@ export function QuizDemoSection() {
                   onClick={() => handleOption(i)}
                   data-i={i}
                 >
-                  {opt}
+                  {t(opt)}
                 </button>
               ))}
             </div>

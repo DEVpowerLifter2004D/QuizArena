@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { WorkspaceIcon } from '@/shared/components/ui/WorkspaceIcon';
 import styles from '../../styles/Learn.module.css';
 
@@ -10,6 +11,7 @@ let openDialogs = 0;
  *  inside, background scroll stays locked and Escape/cancel is ignored while a
  *  save is in flight. The workspace Dock is hidden while any dialog is open. */
 export function LearnDialog({ title, children, footer, onClose, busy = false, wide = false }: { title: string; children: ReactNode; footer?: ReactNode; onClose: () => void; busy?: boolean; wide?: boolean }) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const previous = document.activeElement;
@@ -28,7 +30,7 @@ export function LearnDialog({ title, children, footer, onClose, busy = false, wi
     };
   }, []);
   return <dialog ref={ref} className={`${styles.dialog} ${wide ? styles.wideDialog : ''}`} aria-label={title} aria-busy={busy} onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}>
-    <div className={styles.dialogHeading}><h2>{title}</h2><button type="button" className={styles.iconButton} disabled={busy} onClick={onClose} aria-label="Close dialog"><WorkspaceIcon name="close" /></button></div>
+    <div className={styles.dialogHeading}><h2>{title}</h2><button type="button" className={styles.iconButton} disabled={busy} onClick={onClose} aria-label={t('Close dialog')}><WorkspaceIcon name="close" /></button></div>
     <div className={styles.dialogBody}>{children}</div>
     {footer && <div className={styles.dialogFooter}>{footer}</div>}
   </dialog>;

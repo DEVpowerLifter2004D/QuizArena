@@ -3,9 +3,11 @@
 ────────────────────────────────────────────────────────────── */
 
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { LEARNING_TYPES, MASCOT_ASSETS } from '@/features/landing/data';
 
 export function LearningTypesSection() {
+  const { t } = useTranslation();
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const selected = LEARNING_TYPES[selectedIndex];
@@ -24,7 +26,7 @@ export function LearningTypesSection() {
         className="nd"
         data-i={i}
         style={{ left: `${left}%`, top: `${top}%`, background: type.color }}
-        aria-label={type.name}
+        aria-label={t(type.name)}
         aria-pressed={selectedIndex === i}
         onMouseEnter={() => pick(i)}
         onFocus={() => pick(i)}
@@ -46,16 +48,16 @@ export function LearningTypesSection() {
             {orbItems}
           </div>
           <div>
-            <h2>Discover your way to learn</h2>
+            <h2>{t('Discover your way to learn')}</h2>
             <div className="pn">
               <span className="chip" id="ot">
-                Learning type {selectedIndex + 1}
+                {t('landing.learningType', { number: selectedIndex + 1 })}
               </span>
               <h3 id="oh" style={{ margin: '10px 0' }}>
-                {selected.name}
+                {t(selected.name)}
               </h3>
               <p id="op" className="lead">
-                {selected.description}
+                {t(selected.description)}
               </p>
             </div>
           </div>

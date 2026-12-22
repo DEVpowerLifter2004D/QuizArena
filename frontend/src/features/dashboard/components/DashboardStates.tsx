@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { useLocalizedMessage } from '@/i18n/useLocalizedMessage';
 import { WorkspaceIcon } from '@/shared/components/ui/WorkspaceIcon';
 import styles from '../styles/Dashboard.module.css';
 
@@ -8,8 +10,10 @@ export function DashboardSkeleton({ label, lines = 3 }: { label: string; lines?:
 }
 
 export function DashboardError({ message, retry }: { message: string; retry: () => void }) {
+  const { t } = useTranslation();
+  const localize = useLocalizedMessage();
   return <div className={styles.errorState} role="alert"><span className={styles.errorIcon}><WorkspaceIcon name="info" size={21} /></span>
-    <div><strong>Could not load this</strong><p>{message}</p><button type="button" onClick={retry}><WorkspaceIcon name="refresh" size={17} />Try again</button></div>
+    <div><strong>{t('Could not load this')}</strong><p>{localize(message)}</p><button type="button" onClick={retry}><WorkspaceIcon name="refresh" size={17} />{t('Try again')}</button></div>
   </div>;
 }
 

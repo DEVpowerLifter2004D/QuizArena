@@ -4,6 +4,7 @@
 ────────────────────────────────────────────────────────────── */
 
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Mascot } from '@/shared/components/ui/Mascot';
 import { FAQ } from '@/features/landing/data';
 import type { FAQItem } from '@/features/landing/types';
@@ -14,6 +15,7 @@ interface FaqItemProps {
 }
 
 function FaqItem({ item, index }: FaqItemProps) {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const questionId = `q${index}`;
   const answerId = `a${index}`;
@@ -27,7 +29,7 @@ function FaqItem({ item, index }: FaqItemProps) {
         aria-controls={answerId}
         onClick={() => setIsOpen((open) => !open)}
       >
-        {item.question}
+        {t(item.question)}
         <span>+</span>
       </button>
       <div
@@ -36,20 +38,21 @@ function FaqItem({ item, index }: FaqItemProps) {
         role="region"
         aria-labelledby={questionId}
       >
-        <p>{item.answer}</p>
+        <p>{t(item.answer)}</p>
       </div>
     </div>
   );
 }
 
 export function FAQSection() {
+  const { t } = useTranslation();
   return (
     <section id="faq" style={{ background: 'var(--art)' }}>
       <div className="w">
         <div className="g2" style={{ alignItems: 'start' }}>
           <div>
-            <h2>Questions, answered</h2>
-            <Mascot mascotId="memo" alt="Memo mascot" style={{ width: '60%' }} />
+            <h2>{t('Questions, answered')}</h2>
+            <Mascot mascotId="memo" alt={t('landing.mascotAlt', { mascot: t('MascotNames.memo') })} style={{ width: '60%' }} />
           </div>
           <div id="fqs">
             {FAQ.map((item, i) => (

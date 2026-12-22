@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import i18n from '@/i18n';
 import { normalizeApiError } from '@/shared/api/apiError';
 import { hubApi } from '../api/hub.api';
 import { questionIssue } from '../components/questions/QuestionRenderer';
@@ -103,7 +104,7 @@ export function useSrsReviewSession(owner: string, batchSize = 20) {
     try {
       const response = await hubApi.srsReview(request.questionId, request.rating, request.key);
       const data = response.data;
-      if (!response.success || !data || data.questionId !== request.questionId) throw new Error('The server did not confirm this review.');
+      if (!response.success || !data || data.questionId !== request.questionId) throw new Error(i18n.t('The server did not confirm this review.'));
       if (!alive.current) return;
       removePendingReview(owner, request.questionId);
       setUnconfirmed(readPendingReviews(owner));

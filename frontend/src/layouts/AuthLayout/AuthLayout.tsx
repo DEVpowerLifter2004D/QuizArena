@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AuthFormCard } from '@/features/auth/components/AuthFormCard';
 import { AuthHeader } from '@/features/auth/components/AuthHeader';
@@ -8,6 +9,7 @@ import {
 } from '@/features/auth/data/authArtwork';
 
 export function AuthLayout() {
+  const { t } = useTranslation();
   const location = useLocation();
   const meta = AUTH_ARTWORK[resolveAuthPageKey(location.pathname)];
 
@@ -31,7 +33,7 @@ export function AuthLayout() {
 
       <footer className="auth-footer">
         <span>QuizArena</span>
-        <span>Learn. Battle. Level Up.</span>
+        <span>{t('Learn. Battle. Level Up.')}</span>
       </footer>
     </div>
   );

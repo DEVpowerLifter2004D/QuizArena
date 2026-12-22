@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { normalizeApiError } from '@/shared/api/apiError';
 import { authApi } from '../api/auth.api';
@@ -32,6 +33,7 @@ function SuccessMark() {
 }
 
 export function ResetPasswordPage() {
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [token] = useState(() => searchParams.get('token')?.trim() ?? '');
 
@@ -99,7 +101,7 @@ export function ResetPasswordPage() {
       } else if (isInvalidResetLink) {
         setIsInvalidLink(true);
         setFormError(
-          'This reset link is invalid or has expired. Request a new one and try again.',
+          t('This reset link is invalid or has expired. Request a new one and try again.'),
         );
       } else {
         setFormError(message);
@@ -113,26 +115,26 @@ export function ResetPasswordPage() {
     return (
       <>
         <div className="auth-card-head">
-          <p className="auth-eyebrow">Password recovery</p>
+          <p className="auth-eyebrow">{t('Password recovery')}</p>
           <h1 className="auth-title">
-            {isInvalidLink ? 'That link has expired.' : "This link can't open."}
+            {isInvalidLink ? t('That link has expired.') : t("This link can't open.")}
           </h1>
           <p className="auth-subtitle">
-            Reset links are single-use and expire 1 hour after they are sent.
+            {t('Reset links are single-use and expire 1 hour after they are sent.')}
           </p>
         </div>
 
         <AuthFeedback tone="error">
           {formError ||
-            'The reset link is missing its token. Request a fresh link and try again.'}
+            t('The reset link is missing its token. Request a fresh link and try again.')}
         </AuthFeedback>
 
         <div className="auth-actions">
           <Link className="btn" to="/forgot-password">
-            Request a new link
+            {t('Request a new link')}
           </Link>
           <Link className="btn s" to="/login">
-            Back to Sign In
+            {t('Back to Sign In')}
           </Link>
         </div>
       </>
@@ -144,14 +146,14 @@ export function ResetPasswordPage() {
       <div className="auth-success">
         <SuccessMark />
         <div className="auth-card-head">
-          <p className="auth-eyebrow">All set</p>
-          <h1 className="auth-title">Password reset!</h1>
+          <p className="auth-eyebrow">{t('All set')}</p>
+          <h1 className="auth-title">{t('Password reset!')}</h1>
           <p className="auth-subtitle">
-            Your new password is ready. Sign in to get back into the arena.
+            {t('Your new password is ready. Sign in to get back into the arena.')}
           </p>
         </div>
         <AuthFeedback tone="success">
-          The reset link has now been used. It cannot be reused.
+          {t('The reset link has now been used. It cannot be reused.')}
         </AuthFeedback>
         <div className="auth-actions">
           <Link
@@ -159,10 +161,10 @@ export function ResetPasswordPage() {
             to="/login"
             state={{ resetSuccess: true }}
           >
-            Sign In
+            {t('Sign In')}
           </Link>
           <Link className="btn s" to="/">
-            Back to Arena
+            {t('Back to Arena')}
           </Link>
         </div>
       </div>
@@ -172,10 +174,10 @@ export function ResetPasswordPage() {
   return (
     <>
       <div className="auth-card-head">
-        <p className="auth-eyebrow">Password recovery</p>
-        <h1 className="auth-title">Choose a new password.</h1>
+        <p className="auth-eyebrow">{t('Password recovery')}</p>
+        <h1 className="auth-title">{t('Choose a new password.')}</h1>
         <p className="auth-subtitle">
-          Pick something strong. You&apos;re one step from your next run.
+          {t("Pick something strong. You're one step from your next run.")}
         </p>
       </div>
 
@@ -186,23 +188,23 @@ export function ResetPasswordPage() {
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <PasswordInput
           id="reset-newPassword"
-          label="New password"
+          label={t('New password')}
           value={newPassword}
           onChange={(event) => {
             setNewPassword(event.target.value);
             setErrors((previous) => clearFieldError(previous, 'newPassword'));
           }}
           error={errors.newPassword}
-          hint="At least 8 characters with an uppercase letter, a lowercase letter and a number."
+          hint={t('At least 8 characters with an uppercase letter, a lowercase letter and a number.')}
           autoComplete="new-password"
           required
-          placeholder="Create a new password"
+          placeholder={t('Create a new password')}
         />
         <PasswordChecklist password={newPassword} />
 
         <PasswordInput
           id="reset-confirmNewPassword"
-          label="Confirm new password"
+          label={t('Confirm new password')}
           value={confirmNewPassword}
           onChange={(event) => {
             setConfirmNewPassword(event.target.value);
@@ -213,19 +215,19 @@ export function ResetPasswordPage() {
           error={errors.confirmNewPassword}
           autoComplete="new-password"
           required
-          placeholder="Repeat the new password"
+          placeholder={t('Repeat the new password')}
         />
 
         <AuthSubmitButton
           isSubmitting={isSubmitting}
-          loadingLabel="Resetting password…"
+          loadingLabel={t('Resetting password…')}
         >
-          Reset password
+          {t('Reset password')}
         </AuthSubmitButton>
       </form>
 
       <p className="auth-switch">
-        Remembered it? <Link to="/login">Back to Sign In</Link>
+        {t('Remembered it?')} <Link to="/login">{t('Back to Sign In')}</Link>
       </p>
     </>
   );

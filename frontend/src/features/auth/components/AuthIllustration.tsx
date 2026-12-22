@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { FloatingObject } from '@/shared/components/motion/FloatingObject';
 import type { AuthArtworkMeta } from '../data/authArtwork';
 import { MascotDialogue } from './MascotDialogue';
@@ -7,10 +8,11 @@ interface AuthIllustrationProps {
 }
 
 export function AuthIllustration({ meta }: AuthIllustrationProps) {
+  const { t } = useTranslation();
   return (
-    <aside className="auth-stage" aria-label={`${meta.mascotName} illustration`}>
+    <aside className="auth-stage" aria-label={t('auth.illustration', { name: meta.mascotName })}>
       <MascotDialogue
-        message={meta.dialogue}
+        message={t(meta.dialogue)}
         mascotName={meta.mascotName}
         accent={meta.accent}
       />
@@ -42,7 +44,7 @@ export function AuthIllustration({ meta }: AuthIllustrationProps) {
         <div className="auth-art-frame">
           <img
             src={meta.src}
-            alt={meta.alt}
+            alt={t(meta.alt)}
             width={1024}
             height={1024}
             decoding="async"

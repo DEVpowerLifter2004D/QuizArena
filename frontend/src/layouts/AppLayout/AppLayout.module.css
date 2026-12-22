@@ -102,7 +102,30 @@
 .searchResults li a:hover { color: var(--ink); text-decoration: underline; }
 .visuallyHidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-@media (max-width: 1199px) { .accountName { display: none; } .headerActions { gap: 20px; } }
+/* ── Language switch ── */
+.languageButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 68px;
+  height: 46px;
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--pp);
+  font: 700 13px/1 var(--font-mono);
+  letter-spacing: .04em;
+  color: var(--ink);
+  box-shadow: 2px 3px 0 var(--ink);
+  transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
+}
+
+.languageButton:hover { background: color-mix(in srgb, var(--ye) 28%, var(--pp)); transform: translateY(-1px); box-shadow: 2px 4px 0 var(--ink); }
+.languageButton:active { transform: translateY(2px); box-shadow: 1px 1px 0 var(--ink); }
+.languageButton:focus-visible { outline: 3px solid var(--vi); outline-offset: 4px; }
+@media (max-width: 1199px) { .accountName { display: none; } .headerActions { gap: 16px; } }
 @media (max-width: 1023px) { .breadcrumb { display: none; } .headerIdentity, .headerActions { gap: 16px; } .searchButton { width: 240px; } }
 @media (max-width: 767px) {
   .layout { --workspace-gutter: 16px; }
@@ -110,8 +133,15 @@
   .headerIdentity, .headerActions { gap: 10px; }
   .brand { font-size: 24px; gap: 8px; }
   .brand img { width: 32px; height: 32px; }
+  .languageButton { flex-direction: column; gap: 2px; min-width: 44px; height: 46px; padding: 4px; }
+  .languageButton svg { width: 16px; height: 16px; }
+  .languageButton::after { content: none; }
+  .languageButton span { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: nowrap; font-size: 9px; }
   .searchButton { width: 44px; min-height: 44px; padding: 10px; justify-content: center; box-shadow: 1px 2px 0 var(--ink); }
   .searchButton span, .accountChevron { display: none; }
+  .languageButton { min-width: 44px; height: 42px; padding: 8px; gap: 0; }
+  .languageButton span { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .languageButton::after { content: attr(data-language); font: 700 10px/1 var(--font-mono); letter-spacing: .02em; }
   .accountTrigger { padding: 2px; min-height: 48px; }
   .avatar { width: 40px; height: 40px; font-size: 15px; }
   .main { padding-top: 24px; }
@@ -128,8 +158,13 @@
   .searchResults li { align-items: start; }
   .searchResults li a span { max-width: 75px; }
 }
+@media (max-width: 479px) {
+  .brand { font-size: 21px; gap: 6px; }
+  .brand img { width: 28px; height: 28px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .searchButton, .accountTrigger, .accountChevron { transition: none; }
+  .searchButton, .accountTrigger, .accountChevron, .languageButton { transition: none; }
+  .languageButton:hover, .languageButton:active { transform: none; }
   .searchButton:hover, .searchButton:active { transform: none; }
   .accountPanel { animation: none; }
   .dockItem, .dockIcon, .homeLink { transition: none; }

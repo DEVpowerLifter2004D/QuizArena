@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getSafeRedirect } from '@/shared/auth/safeRedirect';
 import { POST_AUTH_REDIRECT } from '../data/authDestination';
@@ -36,6 +37,7 @@ function readLoginState(value: unknown): LoginLocationState {
 }
 
 export function LoginPage() {
+  const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -71,7 +73,7 @@ export function LoginPage() {
       setFormError(
         typeof error === 'string'
           ? error
-          : 'We could not sign you in. Please try again.',
+          : t('We could not sign you in. Please try again.'),
       );
     } finally {
       setIsSubmitting(false);
@@ -81,20 +83,20 @@ export function LoginPage() {
   return (
     <>
       <div className="auth-card-head">
-        <p className="auth-eyebrow">Player sign-in</p>
-        <h1 className="auth-title">Welcome back!</h1>
-        <p className="auth-subtitle">Sign in to continue your run.</p>
+        <p className="auth-eyebrow">{t('Player sign-in')}</p>
+        <h1 className="auth-title">{t('Welcome back!')}</h1>
+        <p className="auth-subtitle">{t('Sign in to continue your run.')}</p>
       </div>
 
       {navState.registered ? (
         <AuthFeedback tone="success">
-          Account created. Sign in with your new username to enter the arena.
+          {t('Account created. Sign in with your new username to enter the arena.')}
         </AuthFeedback>
       ) : null}
 
       {navState.resetSuccess ? (
         <AuthFeedback tone="success">
-          Password updated. Sign in with your new password.
+          {t('Password updated. Sign in with your new password.')}
         </AuthFeedback>
       ) : null}
 
@@ -105,14 +107,14 @@ export function LoginPage() {
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <AuthField
           id="login-username"
-          label="Username"
+          label={t('Username')}
           value={username}
           onChange={(event) => {
             setUsername(event.target.value);
             setErrors((previous) => clearFieldError(previous, 'username'));
           }}
           error={errors.username}
-          hint="Use the username you registered with."
+          hint={t('Use the username you registered with.')}
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
@@ -123,7 +125,7 @@ export function LoginPage() {
 
         <PasswordInput
           id="login-password"
-          label="Password"
+          label={t('Password')}
           value={password}
           onChange={(event) => {
             setPassword(event.target.value);
@@ -132,26 +134,26 @@ export function LoginPage() {
           error={errors.password}
           autoComplete="current-password"
           required
-          placeholder="Enter your password"
+          placeholder={t('Enter your password')}
           labelAction={
             <Link className="auth-inline-link" to="/forgot-password">
-              Forgot password?
+              {t('Forgot password?')}
             </Link>
           }
         />
 
         <AuthSubmitButton
           isSubmitting={isSubmitting}
-          loadingLabel="Signing in…"
+          loadingLabel={t('Signing in…')}
         >
-          Sign In
+          {t('Sign In')}
         </AuthSubmitButton>
       </form>
 
       <SocialLoginButtons />
 
       <p className="auth-switch">
-        New here? <Link to="/register">Sign up for free.</Link>
+        {t('New here?')} <Link to="/register">{t('Sign up for free.')}</Link>
       </p>
     </>
   );

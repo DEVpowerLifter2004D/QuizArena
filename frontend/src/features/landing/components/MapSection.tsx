@@ -3,6 +3,7 @@
 ────────────────────────────────────────────────────────────── */
 
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Mascot } from '@/shared/components/ui/Mascot';
 import { ISLANDS } from '@/features/landing/data';
 import type { Island } from '@/features/landing/types';
@@ -15,8 +16,10 @@ interface MapPointProps {
 }
 
 function MapPoint({ island, index, isPressed, onPress }: MapPointProps) {
+  const { t } = useTranslation();
   const left = island.cx / 12; // cx / 1200 * 100
   const top = island.cy / 6.2; // cy / 620 * 100
+  const name = t(island.name);
 
   return (
     <button
@@ -26,7 +29,7 @@ function MapPoint({ island, index, isPressed, onPress }: MapPointProps) {
         top: `${top}%`,
         '--i': index,
       }}
-      aria-label={island.name}
+      aria-label={name}
       aria-pressed={isPressed}
       onClick={() => onPress(index)}
       onFocus={() => onPress(index)}
@@ -37,12 +40,13 @@ function MapPoint({ island, index, isPressed, onPress }: MapPointProps) {
         delay={index * 0.4}
         className="island-mascot"
       />
-      <span className="tg">{island.name}</span>
+      <span className="tg">{name}</span>
     </button>
   );
 }
 
 export function MapSection() {
+  const { t } = useTranslation();
   const [pressedIndex, setPressedIndex] = useState(0);
 
   const handlePress = useCallback((index: number) => {
@@ -54,9 +58,9 @@ export function MapSection() {
   return (
     <section id="map" style={{ background: 'var(--art)' }}>
       <div className="w">
-        <h2>The QuizArena ecosystem</h2>
+        <h2>{t('The QuizArena ecosystem')}</h2>
         <p className="lead" style={{ marginBottom: 28 }}>
-          Six islands, one learning world. Tap an island to explore it.
+          {t('Six islands, one learning world. Tap an island to explore it.')}
         </p>
 
         <div className="pn map" id="mp">
@@ -105,9 +109,9 @@ export function MapSection() {
           className="pn"
           style={{ marginTop: 28, display: 'flex', gap: 20, alignItems: 'center' }}
         >
-          <h3 id="mh">{selected.name}</h3>
+          <h3 id="mh">{t(selected.name)}</h3>
           <p id="mt" className="lead" style={{ margin: 0 }}>
-            {selected.description}
+            {t(selected.description)}
           </p>
         </div>
       </div>

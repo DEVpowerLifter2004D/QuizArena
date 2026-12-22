@@ -3,6 +3,7 @@
 ────────────────────────────────────────────────────────────── */
 
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { MASCOT_ASSETS } from '@/features/landing/data';
 import type { CardFace } from '@/features/landing/types';
 
@@ -15,11 +16,14 @@ interface FlipCardProps {
 }
 
 export function FlipCard({ card, index }: FlipCardProps) {
+  const { t } = useTranslation();
   const [isFlipped, setIsFlipped] = useState(false);
 
   const rotation = FAN_ROTATIONS[index];
   const yOffset = FAN_OFFSETS[index];
   const color = card.front.color;
+  const title = t(card.back.title);
+  const name = t(`MascotNames.${card.front.mascot}`);
 
   const toggle = useCallback(() => {
     setIsFlipped((prev) => !prev);
@@ -32,23 +36,23 @@ export function FlipCard({ card, index }: FlipCardProps) {
           <button
             className={`flip${isFlipped ? ' on' : ''}`}
             onClick={toggle}
-            aria-label={`${card.back.title}: flip card`}
+            aria-label={t('landing.flipCard', { title })}
             type="button"
           >
             <span className="face">
               <span className="art">
                 <img
                   src={MASCOT_ASSETS[card.front.mascot]}
-                  alt={`${card.front.mascot} mascot`}
+                  alt={t('landing.mascotAlt', { mascot: name })}
                   decoding="async"
                 />
               </span>
-              <b>{card.front.mascot}</b>
-              <i style={{ background: color }}>{card.back.title}</i>
+              <b>{name}</b>
+              <i style={{ background: color }}>{title}</i>
             </span>
             <span className="face b" style={{ background: color }}>
-              <b>{card.back.title}</b>
-              <p>{card.back.description}</p>
+              <b>{title}</b>
+              <p>{t(card.back.description)}</p>
             </span>
           </button>
         </div>

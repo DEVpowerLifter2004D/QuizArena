@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { BrandLogo } from '@/shared/components/brand/BrandLogo';
+import { LanguageToggle } from '@/layouts/AppLayout/LanguageToggle';
 import { cn } from '@/shared/utils/cn';
 import {
   AUTH_ARTWORK,
@@ -8,6 +10,7 @@ import {
 } from '../data/authArtwork';
 
 export function AuthHeader() {
+  const { t } = useTranslation();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const action = AUTH_ARTWORK[resolveAuthPageKey(location.pathname)].headerAction;
@@ -33,20 +36,20 @@ export function AuthHeader() {
         <Link
           to="/"
           className="auth-back"
-          aria-label="Back to the QuizArena landing page"
+          aria-label={t('Back to the QuizArena landing page')}
         >
           <span aria-hidden="true">←</span>
-          <span className="auth-back-label">Back to Arena</span>
+          <span className="auth-back-label">{t('Back to Arena')}</span>
         </Link>
 
-        <Link to="/" className="auth-brand" aria-label="QuizArena home">
+        <Link to="/" className="auth-brand" aria-label={t('QuizArena home')}>
           <BrandLogo size={30} />
           <span>QuizArena</span>
         </Link>
 
-        <nav className="auth-nav" aria-label="QuizArena sections">
-          <Link to="/#features">Features</Link>
-          <Link to="/#quests">Quests</Link>
+        <nav className="auth-nav" aria-label={t('QuizArena sections')}>
+          <Link to="/#features">{t('Features')}</Link>
+          <Link to="/#quests">{t('Quests')}</Link>
         </nav>
 
         <div className="auth-header-action">
@@ -55,10 +58,12 @@ export function AuthHeader() {
               to={action.to}
               className={action.variant === 'primary' ? 'btn' : 'btn s'}
             >
-              {action.label}
+              {t(action.label)}
             </Link>
           ) : null}
         </div>
+
+        <LanguageToggle />
 
         <button
           type="button"
@@ -68,7 +73,7 @@ export function AuthHeader() {
           onClick={() => setIsMenuOpen((open) => !open)}
         >
           <span className="auth-sr-only">
-            {isMenuOpen ? 'Close menu' : 'Open menu'}
+            {isMenuOpen ? t('Close menu') : t('Open menu')}
           </span>
           <span
             className={cn('auth-menu-icon', isMenuOpen && 'is-open')}
@@ -86,14 +91,14 @@ export function AuthHeader() {
         className={cn('auth-mobile-menu', isMenuOpen && 'is-open')}
       >
         <Link to="/#features" className="auth-mobile-link" onClick={closeMenu}>
-          Features
+          {t('Features')}
         </Link>
         <Link to="/#quests" className="auth-mobile-link" onClick={closeMenu}>
-          Quests
+          {t('Quests')}
         </Link>
         {action ? (
           <Link to={action.to} className="btn" onClick={closeMenu}>
-            {action.label}
+            {t(action.label)}
           </Link>
         ) : null}
       </div>

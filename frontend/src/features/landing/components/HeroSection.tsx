@@ -2,7 +2,8 @@
    Hero with typewriter say bubble, swaying mascot and decorative sparkles.
 ────────────────────────────────────────────────────────────── */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Mascot } from '@/shared/components/ui/Mascot';
 import { Button } from '@/shared/components/ui/Button';
 import { useTypewriter } from '@/shared/hooks/useTypewriter';
@@ -40,8 +41,15 @@ function splitGraphemes(text: string): string[] {
 }
 
 export function HeroSection({ onGetStarted }: HeroSectionProps) {
+  const { t, i18n } = useTranslation();
   const h1Ref = useRef<HTMLHeadingElement>(null);
-  const { typed, cursor } = useTypewriter(SAY_LINES);
+  const lines = useMemo(
+    () => SAY_LINES.map((line) => t(line)),
+    // Re-run the typewriter when the language changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t, i18n.resolvedLanguage],
+  );
+  const { typed, cursor } = useTypewriter(lines);
   const [isIntersecting, setIsIntersecting] = useState(true);
 
   useEffect(() => {
@@ -80,7 +88,7 @@ export function HeroSection({ onGetStarted }: HeroSectionProps) {
         <div className="hg">
           <div>
             <p className="m rs" style={{ '--s': 1 }}>
-              {HERO_TAGLINE}
+              {t(HERO_TAGLINE)}
             </p>
 
             <div className="say" id="say" aria-live="polite">
@@ -92,9 +100,9 @@ export function HeroSection({ onGetStarted }: HeroSectionProps) {
               className="rs"
               style={{ '--s': 4, display: 'flex', gap: 14, flexWrap: 'wrap' }}
             >
-              <Button onClick={onGetStarted}>Start playing</Button>
+              <Button onClick={onGetStarted}>{t('Start playing')}</Button>
               <a className="btn s" href="#fieldbook">
-                Meet the crew
+                {t('Meet the crew')}
               </a>
             </div>
           </div>
@@ -117,7 +125,11 @@ export function HeroSection({ onGetStarted }: HeroSectionProps) {
               fontSize="22px"
             />
             <div id="hqm" className="wv">
-              <Mascot mascotId="quizzy" alt="quizzy mascot" width="100%" />
+              <Mascot
+                mascotId="quizzy"
+                alt={t('landing.mascotAlt', { mascot: 'Quizzy' })}
+                width="100%"
+              />
             </div>
           </div>
         </div>

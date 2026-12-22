@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocalizedMessage } from '@/i18n/useLocalizedMessage';
 import { Link, useNavigate } from 'react-router-dom';
 import { normalizeApiError } from '@/shared/api/apiError';
 import { WorkspaceIcon } from '@/shared/components/ui/WorkspaceIcon';
@@ -11,6 +13,8 @@ import type { ActiveRoom } from '../types/battle.types';
 import styles from '../styles/Battle.module.css';
 
 export function CreateRoomPage() {
+  const { t } = useTranslation();
+  const localize = useLocalizedMessage();
   const navigate = useNavigate();
   const picker = useQuizPicker();
   const { selectedId, selectedQuiz, approved, detail } = picker;
@@ -83,11 +87,11 @@ export function CreateRoomPage() {
     return <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div>
-          <Link className={styles.backLink} to="/battle/rooms"><WorkspaceIcon name="arrow" size={17} />Back to rooms</Link>
-          <h1>Create a room</h1>
+          <Link className={styles.backLink} to="/battle/rooms"><WorkspaceIcon name="arrow" size={17} />{t('Back to rooms')}</Link>
+          <h1>{t('Create a room')}</h1>
         </div>
       </header>
-      <div className={styles.loadingState} role="status"><span className={styles.spinner} />Checking your current room…</div>
+      <div className={styles.loadingState} role="status"><span className={styles.spinner} />{t('Checking your current room…')}</div>
     </div>;
   }
 
@@ -95,16 +99,16 @@ export function CreateRoomPage() {
     return <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div>
-          <Link className={styles.backLink} to="/battle/rooms"><WorkspaceIcon name="arrow" size={17} />Back to rooms</Link>
-          <h1>Create a room</h1>
+          <Link className={styles.backLink} to="/battle/rooms"><WorkspaceIcon name="arrow" size={17} />{t('Back to rooms')}</Link>
+          <h1>{t('Create a room')}</h1>
         </div>
       </header>
       <div className={styles.errorState} role="alert">
         <div>
-          <strong>Your current room status could not be checked</strong>
-          <p>{active.resource.error} You can retry; creating a room stays locked until the server confirms you are free.</p>
+          <strong>{t('Your current room status could not be checked')}</strong>
+          <p>{t('{{error}} You can retry; creating a room stays locked until the server confirms you are free.', { error: localize(active.resource.error ?? '') })}</p>
         </div>
-        <button type="button" className={styles.secondaryAction} onClick={active.refresh}>Try again</button>
+        <button type="button" className={styles.secondaryAction} onClick={active.refresh}>{t('Try again')}</button>
       </div>
     </div>;
   }
@@ -113,9 +117,9 @@ export function CreateRoomPage() {
     return <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div>
-          <Link className={styles.backLink} to="/battle/rooms"><WorkspaceIcon name="arrow" size={17} />Back to rooms</Link>
-          <h1>Create a room</h1>
-          <p className={styles.pageLead}>One account can hold only one active room or battle at a time.</p>
+          <Link className={styles.backLink} to="/battle/rooms"><WorkspaceIcon name="arrow" size={17} />{t('Back to rooms')}</Link>
+          <h1>{t('Create a room')}</h1>
+          <p className={styles.pageLead}>{t('One account can hold only one active room or battle at a time.')}</p>
         </div>
       </header>
       <ActiveRoomNotice active={blocking} variant="blocker" onChanged={releaseBlock} />
@@ -125,82 +129,82 @@ export function CreateRoomPage() {
   return <div className={styles.page}>
     <header className={styles.pageHeader}>
       <div>
-        <Link className={styles.backLink} to="/battle/rooms"><WorkspaceIcon name="arrow" size={17} />Back to rooms</Link>
-        <h1>Create a room</h1>
-        <p className={styles.pageLead}>Pick an approved quiz, tune the pace and invite your friends.</p>
+        <Link className={styles.backLink} to="/battle/rooms"><WorkspaceIcon name="arrow" size={17} />{t('Back to rooms')}</Link>
+        <h1>{t('Create a room')}</h1>
+        <p className={styles.pageLead}>{t('Pick an approved quiz, tune the pace and invite your friends.')}</p>
       </div>
     </header>
 
-    {error && <div className={styles.errorNotice} role="alert"><WorkspaceIcon name="info" size={18} /><span>{error}</span><button type="button" onClick={() => setError(null)} aria-label="Dismiss"><WorkspaceIcon name="close" size={16} /></button></div>}
+    {error && <div className={styles.errorNotice} role="alert"><WorkspaceIcon name="info" size={18} /><span>{localize(error)}</span><button type="button" onClick={() => setError(null)} aria-label={t('Dismiss')}><WorkspaceIcon name="close" size={16} /></button></div>}
 
     <div className={styles.createGrid}>
       <div className={styles.formColumn}>
         <section className={styles.formPanel} aria-labelledby="room-identity-title">
-          <div className={styles.panelHeading}><span className={styles.panelIcon}><WorkspaceIcon name="door" size={18} /></span><div><h2 id="room-identity-title">Room identity</h2><p>Give the lobby a name your friends will recognise.</p></div></div>
+          <div className={styles.panelHeading}><span className={styles.panelIcon}><WorkspaceIcon name="door" size={18} /></span><div><h2 id="room-identity-title">{t('Room identity')}</h2><p>{t('Give the lobby a name your friends will recognise.')}</p></div></div>
           <label className={styles.field}>
-            <span>Room title</span>
-            <input value={title} maxLength={80} placeholder="Friday night showdown" aria-invalid={title.length > 0 && !titleValid}
+            <span>{t('Room title')}</span>
+            <input value={title} maxLength={80} placeholder={t('Friday night showdown')} aria-invalid={title.length > 0 && !titleValid}
               onChange={event => setTitle(event.target.value)} />
-            <small>{trimmedTitle.length}/80 characters</small>
+            <small>{t('battle.charCount', { current: trimmedTitle.length, max: 80 })}</small>
           </label>
         </section>
 
         <section className={styles.formPanel} aria-labelledby="quiz-pick-title">
-          <div className={styles.panelHeading}><span className={styles.panelIcon}><WorkspaceIcon name="book" size={18} /></span><div><h2 id="quiz-pick-title">Choose a quiz</h2><p>Rooms use approved questions only.</p></div></div>
+          <div className={styles.panelHeading}><span className={styles.panelIcon}><WorkspaceIcon name="book" size={18} /></span><div><h2 id="quiz-pick-title">{t('Choose a quiz')}</h2><p>{t('Rooms use approved questions only.')}</p></div></div>
           <QuizPickerPanel picker={picker} onSelect={selectQuiz} />
-          <p className={styles.fieldHint}>Total counts may include drafts. The approved pool is checked when you pick a quiz.</p>
+          <p className={styles.fieldHint}>{t('Total counts may include drafts. The approved pool is checked when you pick a quiz.')}</p>
         </section>
 
         <section className={styles.formPanel} aria-labelledby="battle-config-title">
-          <div className={styles.panelHeading}><span className={styles.panelIcon}><WorkspaceIcon name="settings" size={18} /></span><div><h2 id="battle-config-title">Battle settings</h2><p>Only these fields can be changed later in the lobby.</p></div></div>
+          <div className={styles.panelHeading}><span className={styles.panelIcon}><WorkspaceIcon name="settings" size={18} /></span><div><h2 id="battle-config-title">{t('Battle settings')}</h2><p>{t('Only these fields can be changed later in the lobby.')}</p></div></div>
           <div className={styles.fieldRow}>
             <label className={styles.field}>
-              <span>Questions</span>
+              <span>{t('Questions')}</span>
               <input type="number" min={5} max={50} value={questionCount} onChange={event => setQuestionCount(Number(event.target.value))} />
-              <small>5–50{approved !== null ? ` · ${approved} approved available` : ''}</small>
+              <small>{approved !== null ? t('battle.questionsAvailable', { available: approved }) : '5–50'}</small>
             </label>
             <label className={styles.field}>
-              <span>Seconds per question</span>
+              <span>{t('Seconds per question')}</span>
               <input type="number" min={10} max={60} step={5} value={timePerQuestion} onChange={event => setTimePerQuestion(Number(event.target.value))} />
-              <small>10–60 seconds</small>
+              <small>{t('10–60 seconds')}</small>
             </label>
             <label className={styles.field}>
-              <span>Maximum players</span>
+              <span>{t('Maximum players')}</span>
               <input type="number" min={1} max={100} value={maxPlayers} onChange={event => setMaxPlayers(Number(event.target.value))} />
-              <small>1–100 players</small>
+              <small>{t('1–100 players')}</small>
             </label>
           </div>
           <label className={styles.toggleRow}>
             <input type="checkbox" checked={isPublic} onChange={event => setIsPublic(event.target.checked)} />
-            <span><strong>Public room</strong><small>Public rooms appear in Find your next match. Private rooms are joined with the room code.</small></span>
+            <span><strong>{t('Public room')}</strong><small>{t('Public rooms appear in Find your next match. Private rooms are joined with the room code.')}</small></span>
           </label>
         </section>
       </div>
 
-      <aside className={styles.summaryCard} aria-label="Room summary">
-        <h2>Room summary</h2>
-        {!selectedId && <p className={styles.summaryEmpty}>Pick a quiz to see what your room will use.</p>}
-        {selectedId && detail.resource.status === 'loading' && <div className={styles.loadingState} role="status"><span className={styles.spinner} />Checking approved questions…</div>}
-        {selectedId && detail.resource.status === 'error' && <div className={styles.inlineError} role="alert"><span>{detail.resource.error}</span><button type="button" onClick={detail.retry}>Retry</button></div>}
+      <aside className={styles.summaryCard} aria-label={t('Room summary')}>
+        <h2>{t('Room summary')}</h2>
+        {!selectedId && <p className={styles.summaryEmpty}>{t('Pick a quiz to see what your room will use.')}</p>}
+        {selectedId && detail.resource.status === 'loading' && <div className={styles.loadingState} role="status"><span className={styles.spinner} />{t('Checking approved questions…')}</div>}
+        {selectedId && detail.resource.status === 'error' && <div className={styles.inlineError} role="alert"><span>{localize(detail.resource.error)}</span><button type="button" onClick={detail.retry}>{t('Retry')}</button></div>}
         {selectedQuiz && <div className={styles.selectedQuiz}>
-          <span className={styles.selectedBadge}>Selected quiz</span>
+          <span className={styles.selectedBadge}>{t('Selected quiz')}</span>
           <strong>{selectedQuiz.title}</strong>
-          <span className={styles.selectedCreator}><BattleAvatar name={selectedQuiz.creatorUsername} url={null} size={26} tone="mint" />by {selectedQuiz.creatorUsername}</span>
-          <span className={styles.approvedCount} data-ok={eligible}>{approved} approved question{approved === 1 ? '' : 's'}</span>
-          {!eligible && <p className={styles.fieldError}>This quiz needs at least 5 approved questions before it can host a room.</p>}
+          <span className={styles.selectedCreator}><BattleAvatar name={selectedQuiz.creatorUsername} url={null} size={26} tone="mint" />{t('by {{name}}', { name: selectedQuiz.creatorUsername })}</span>
+          <span className={styles.approvedCount} data-ok={eligible}>{t('battle.approvedCount', { count: approved ?? 0 })}</span>
+          {!eligible && <p className={styles.fieldError}>{t('This quiz needs at least 5 approved questions before it can host a room.')}</p>}
         </div>}
         <dl className={styles.summaryList}>
-          <div><dt>Room name</dt><dd>{trimmedTitle || 'Not set'}</dd></div>
-          <div><dt>Questions</dt><dd>{questionCount}</dd></div>
-          <div><dt>Per question</dt><dd>{timePerQuestion}s</dd></div>
-          <div><dt>Capacity</dt><dd>{maxPlayers} players</dd></div>
-          <div><dt>Visibility</dt><dd>{isPublic ? 'Public' : 'Private code'}</dd></div>
+          <div><dt>{t('Room name')}</dt><dd>{trimmedTitle || t('Not set')}</dd></div>
+          <div><dt>{t('Questions')}</dt><dd>{questionCount}</dd></div>
+          <div><dt>{t('Per question')}</dt><dd>{t('battle.secondsShort', { count: timePerQuestion })}</dd></div>
+          <div><dt>{t('Capacity')}</dt><dd>{t('battle.playerCount', { count: maxPlayers })}</dd></div>
+          <div><dt>{t('Visibility')}</dt><dd>{isPublic ? t('Public') : t('Private code')}</dd></div>
         </dl>
-        {selectedId && approved !== null && approved < questionCount && <p className={styles.fieldError}>This quiz only has {approved} approved questions. Lower the question count to continue.</p>}
+        {selectedId && approved !== null && approved < questionCount && <p className={styles.fieldError}>{t('battle.notEnoughApproved', { count: approved })}</p>}
         <button type="button" className={styles.createButton} disabled={!canCreate} onClick={() => void create()}>
-          {busy ? 'Creating room…' : 'Create room'}<WorkspaceIcon name="arrow" size={19} />
+          {busy ? t('Creating room…') : t('Create room')}<WorkspaceIcon name="arrow" size={19} />
         </button>
-        <p className={styles.summaryFootnote}>You become the host and are ready automatically.</p>
+        <p className={styles.summaryFootnote}>{t('You become the host and are ready automatically.')}</p>
       </aside>
     </div>
   </div>;

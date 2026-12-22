@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from 'react';
+import { useLocalizedMessage } from '@/i18n/useLocalizedMessage';
 import { cn } from '@/shared/utils/cn';
 
 interface AuthFieldProps
@@ -24,6 +25,7 @@ export function AuthField({
   containerClassName,
   ...inputProps
 }: AuthFieldProps) {
+  const localize = useLocalizedMessage();
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy =
@@ -63,7 +65,7 @@ export function AuthField({
 
       {error ? (
         <p className="auth-error" id={errorId}>
-          {error}
+          {localize(error)}
         </p>
       ) : null}
     </div>

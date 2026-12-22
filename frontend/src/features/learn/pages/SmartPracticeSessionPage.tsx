@@ -1,5 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '@/i18n';
 import { useAppSelector } from '@/features/auth/store/hooks';
 import { LearnEmpty } from '../components/LearnStates';
 import { SessionWorkspace } from '../components/session/SessionWorkspace';
@@ -10,17 +12,18 @@ import { peekSmartPracticeDraft, smartPracticeReason } from '../utils/smartPract
 import styles from '../styles/Learn.module.css';
 
 export function SmartPracticeSessionPage() {
+  const { t } = useTranslation();
   const owner = useLearnOwner();
   const userId = useAppSelector(state => state.auth.user?.id);
   const draft = useMemo(() => peekSmartPracticeDraft(owner), [owner]);
   const load = useCallback<SessionLoader>(async () => {
     const current = peekSmartPracticeDraft(owner);
-    if (!current) throw new Error('Start Smart Practice from the setup screen to choose your questions.');
-    return { title: 'Smart Practice', questions: current.questions, quizSetId: current.quizSetId };
+    if (!current) throw new Error(i18n.t('Start Smart Practice from the setup screen to choose your questions.'));
+    return { title: i18n.t('Smart Practice'), questions: current.questions, quizSetId: current.quizSetId };
   }, [owner]);
-  if (!userId) return <div className={styles.learn}><LearnEmpty title="Sign in to practise.">Smart Practice uses your own quiz history.</LearnEmpty><Link to={learnRoutes.smartPractice}>Back to Smart Practice</Link></div>;
+  if (!userId) return <div className={styles.learn}><LearnEmpty title={t('Sign in to practise.')}>{t('Smart Practice uses your own quiz history.')}</LearnEmpty><Link to={learnRoutes.smartPractice}>{t('Back to Smart Practice')}</Link></div>;
   return <SessionWorkspace key={`${owner}:${draft?.createdAt ?? 'none'}`} userId={userId} owner={owner} mode="SMART_PRACTICE"
     quizSetId={draft?.quizSetId ?? null} load={load} exitTo={learnRoutes.smartPractice}
-    resultBackTo={learnRoutes.smartPractice} resultBackLabel="Back to Smart Practice" restartLabel="Prepare another practice"
+    resultBackTo={learnRoutes.smartPractice} resultBackLabel={t('Back to Smart Practice')} restartLabel={t('Prepare another practice')}
     reasonFor={questionId => smartPracticeReason(draft, questionId)} />;
 }

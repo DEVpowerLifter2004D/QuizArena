@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocalizedMessage } from '@/i18n/useLocalizedMessage';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { normalizeApiError } from '@/shared/api/apiError';
 import { WorkspaceIcon } from '@/shared/components/ui/WorkspaceIcon';
@@ -11,7 +13,7 @@ import { BattleDialog } from '../components/BattleDialog';
 import { Leaderboard } from '../components/Leaderboard';
 import { useRoomSocket } from '../hooks/useRoomSocket';
 import { invokeRoom, stopRoomSocket } from '../realtime/roomSocket';
-import { clockLabel, quizLabel, toLearnQuestion } from '../utils/battleFormat';
+import { clockLabel, connectionStatusLabel, localeCode, quizLabel, toLearnQuestion } from '../utils/battleFormat';
 import type {
   AnswerRejectedEvent,
   AnswerSubmittedEvent,
@@ -54,6 +56,8 @@ function timingFromQuestion(event: QuestionStartedEvent): TimingState | null {
 }
 
 export function RoomPlayPage() {
+  const { t } = useTranslation();
+  const localize = useLocalizedMessage();
   const { roomId: roomIdParam } = useParams();
   const roomId = Number(roomIdParam);
   const navigate = useNavigate();
@@ -115,7 +119,11 @@ export function RoomPlayPage() {
     setAnswerState(snapshot.me.answer?.accepted ? 'accepted' : 'idle');
     if (snapshot.phase === 'Finished') { navigate(`/battle/rooms/${roomId}/results`, { replace: true }); return; }
     if (snapshot.phase === 'Waiting') { navigate(`/battle/rooms/${roomId}`, { replace: true }); return; }
-    if (snapshot.phase === 'Aborted') { setInterrupted(snapshot.message || 'The battle was interrupted by the server.'); stopRoomSocket(); }
+    if (snapshot.phase === 'Aborted') {
+      const fallback = 'The battle was interrupted by the server.';
+      setInterrupted(snapshot.message || fallback);
+      stopRoomSocket();
+    }
   }, [navigate, roomId]);
 
   useEffect(() => {
@@ -293,7 +301,7 @@ export function RoomPlayPage() {
       const result = await invokeRoom('UseFiftyFifty', question.id) as PowerUpResult;
       if (result.applied || result.alreadyUsed) {
         setMe(current => current ? { ...current, powerUps: { ...current.powerUps, fiftyFifty: { used: true, questionId: result.questionId, eliminatedKeys: result.eliminatedKeys } } } : current);
-        setPowerNotice(result.eliminatedKeys.length ? 'Fifty-Fifty removed two wrong answers.' : friendlyBattleError(result.message, 'Fifty-Fifty was already used.'));
+        setPowerNotice(t(result.eliminatedKeys.length ? 'Fifty-Fifty removed two wrong answers.' : friendlyBattleError(result.message, 'Fifty-Fifty was already used.')));
       } else {
         setPowerNotice(friendlyBattleError(result.message, 'Fifty-Fifty is not available for this question.'));
       }
@@ -312,10 +320,10 @@ export function RoomPlayPage() {
       const result = await invokeRoom('UseDoublePoints', question.id) as PowerUpResult;
       if (result.applied) {
         setMe(current => current ? { ...current, powerUps: { ...current.powerUps, doublePoints: { used: true, targetQuestionId: result.targetQuestionId, isFinalQuestion: result.isFinalQuestion } } } : current);
-        setPowerNotice(result.targetQuestionId ? 'Double Points armed for the next question.' : 'Double Points activated — there is no later question in this match.');
+        setPowerNotice(t(result.targetQuestionId ? 'Double Points armed for the next question.' : 'Double Points activated — there is no later question in this match.'));
       } else if (result.alreadyUsed) {
         setMe(current => current ? { ...current, powerUps: { ...current.powerUps, doublePoints: { used: true, targetQuestionId: result.targetQuestionId, isFinalQuestion: result.isFinalQuestion } } } : current);
-        setPowerNotice('Double Points was already used this match.');
+        setPowerNotice(t('Double Points was already used this match.'));
       } else {
         setPowerNotice(friendlyBattleError(result.message, 'Double Points is not available right now.'));
       }
@@ -326,21 +334,21 @@ export function RoomPlayPage() {
     }
   };
 
-  if (!Number.isFinite(roomId)) return <PlayShell title="Battle"><div className={styles.emptyState}><strong>That battle link is not valid.</strong><Link className={styles.primaryAction} to="/battle">Back to Battle Arena</Link></div></PlayShell>;
-  if (gameState.resource.status === 'loading') return <PlayShell title="Battle"><div className={styles.playLoading} role="status"><span className={styles.spinner} />Entering the arena…</div></PlayShell>;
-  if (gameState.resource.status === 'error') return <PlayShell title="Battle">
+  if (!Number.isFinite(roomId)) return <PlayShell title={t('Battle')}><div className={styles.emptyState}><strong>{t('That battle link is not valid.')}</strong><Link className={styles.primaryAction} to="/battle">{t('Back to Battle Arena')}</Link></div></PlayShell>;
+  if (gameState.resource.status === 'loading') return <PlayShell title={t('Battle')}><div className={styles.playLoading} role="status"><span className={styles.spinner} />{t('Entering the arena…')}</div></PlayShell>;
+  if (gameState.resource.status === 'error') return <PlayShell title={t('Battle')}>
     <div className={styles.playError}>
       <span className={styles.emptyIcon}><WorkspaceIcon name="shield" size={26} /></span>
-      <h1>This battle could not be opened</h1>
-      <p>{gameState.resource.error}</p>
-      <p className={styles.fieldHint}>If the server restarted, the match is marked as interrupted instead of inventing a result.</p>
-      <div className={styles.headerActions}><button type="button" className={styles.secondaryAction} onClick={gameState.retry}>Try again</button><Link className={styles.primaryAction} to="/battle/rooms">Back to rooms</Link></div>
+      <h1>{t('This battle could not be opened')}</h1>
+      <p>{localize(gameState.resource.error)}</p>
+      <p className={styles.fieldHint}>{t('If the server restarted, the match is marked as interrupted instead of inventing a result.')}</p>
+      <div className={styles.headerActions}><button type="button" className={styles.secondaryAction} onClick={gameState.retry}>{t('Try again')}</button><Link className={styles.primaryAction} to="/battle/rooms">{t('Back to rooms')}</Link></div>
     </div>
   </PlayShell>;
 
-  if (kicked) return <PlayShell title="Battle"><div className={styles.emptyState}><span className={styles.emptyIcon}><WorkspaceIcon name="door" size={26} /></span><strong>You were removed from the battle room</strong><p>Your finished matches stay in your profile history.</p><Link className={styles.primaryAction} to="/battle">Back to Battle Arena</Link></div></PlayShell>;
-  if (interrupted) return <PlayShell title="Battle"><div className={styles.emptyState}><span className={styles.emptyIcon}><WorkspaceIcon name="info" size={26} /></span><strong>The battle was interrupted</strong><p>{interrupted}</p><p className={styles.fieldHint}>No scores or winners were fabricated.</p><div className={styles.headerActions}><Link className={styles.primaryAction} to="/battle/rooms">Back to rooms</Link><Link className={styles.secondaryAction} to="/battle">Battle Arena</Link></div></div></PlayShell>;
-  if (!room || !me) return <PlayShell title="Battle"><div className={styles.playLoading} role="status"><span className={styles.spinner} />Restoring your battle…</div></PlayShell>;
+  if (kicked) return <PlayShell title={t('Battle')}><div className={styles.emptyState}><span className={styles.emptyIcon}><WorkspaceIcon name="door" size={26} /></span><strong>{t('You were removed from the battle room')}</strong><p>{t('Your finished matches stay in your profile history.')}</p><Link className={styles.primaryAction} to="/battle">{t('Back to Battle Arena')}</Link></div></PlayShell>;
+  if (interrupted) return <PlayShell title={t('Battle')}><div className={styles.emptyState}><span className={styles.emptyIcon}><WorkspaceIcon name="info" size={26} /></span><strong>{t('The battle was interrupted')}</strong><p>{localize(interrupted)}</p><p className={styles.fieldHint}>{t('No scores or winners were fabricated.')}</p><div className={styles.headerActions}><Link className={styles.primaryAction} to="/battle/rooms">{t('Back to rooms')}</Link><Link className={styles.secondaryAction} to="/battle">{t('Battle Arena')}</Link></div></div></PlayShell>;
+  if (!room || !me) return <PlayShell title={t('Battle')}><div className={styles.playLoading} role="status"><span className={styles.spinner} />{t('Restoring your battle…')}</div></PlayShell>;
 
   const myEntry = leaderboard.find(entry => entry.userId === userId);
   const currentScore = me.score;
@@ -351,35 +359,35 @@ export function RoomPlayPage() {
   return <div className={styles.playShell}>
     <header className={styles.playHeader}>
       <div className={styles.playIdentity}>
-        <button type="button" className={styles.exitButton} onClick={() => setExitOpen(true)}><WorkspaceIcon name="door" size={18} /><span>Exit</span></button>
+        <button type="button" className={styles.exitButton} onClick={() => setExitOpen(true)}><WorkspaceIcon name="door" size={18} /><span>{t('Exit')}</span></button>
         <div>
           <strong>{room.title}</strong>
-          <span>{quizLabel(room.quizSetId, room.quizSetTitle)} · Code {room.roomCode}</span>
+          <span>{quizLabel(room.quizSetId, room.quizSetTitle)} · {t('Code {{code}}', { code: room.roomCode })}</span>
         </div>
       </div>
       <div className={styles.playHeaderStats}>
-        <span className={styles.questionCounter}>Question <strong>{question ? question.index + 1 : 1}</strong> of {question?.total ?? room.questionCount}</span>
-        <span className={styles.liveTimer} data-warning={timerWarning} role="timer" aria-label={`${Math.ceil(remainingMs / 1000)} seconds remaining`}>
-          <WorkspaceIcon name="clock" size={17} />{timing ? clockLabel(remainingMs) : revealedHere ? 'Reveal' : '—'}
+        <span className={styles.questionCounter}>{t('QuizDemo.progress', { current: question ? question.index + 1 : 1, total: question?.total ?? room.questionCount })}</span>
+        <span className={styles.liveTimer} data-warning={timerWarning} role="timer" aria-label={t('battle.secondsRemaining', { count: Math.ceil(remainingMs / 1000) })}>
+          <WorkspaceIcon name="clock" size={17} />{timing ? clockLabel(remainingMs) : revealedHere ? t('Reveal') : '—'}
         </span>
-        <span className={styles.scorePill}><small>Score</small><strong>{currentScore.toLocaleString()}</strong></span>
-        <span className={styles.rankPill}><small>Rank</small><strong>{currentRank ? `#${currentRank}` : '—'}</strong></span>
-        <span className={styles.socketBadge} data-status={socketStatus}>{socketStatus === 'connected' ? 'Live' : socketStatus === 'reconnecting' ? 'Reconnecting' : socketStatus === 'connecting' ? 'Connecting' : 'Offline'}</span>
+        <span className={styles.scorePill}><small>{t('Score')}</small><strong>{currentScore.toLocaleString(localeCode())}</strong></span>
+        <span className={styles.rankPill}><small>{t('Rank')}</small><strong>{currentRank ? `#${currentRank}` : '—'}</strong></span>
+        <span className={styles.socketBadge} data-status={socketStatus}>{socketStatus === 'connected' ? t('Live') : socketStatus === 'reconnecting' ? t('Reconnecting') : socketStatus === 'connecting' ? t('Connecting') : t('Offline')}</span>
       </div>
     </header>
 
-    {socketStatus === 'lost' && <div className={styles.reconnectBanner} role="alert"><span className={styles.spinner} />Connection lost. Reconnecting to your battle…</div>}
-    {notice && <div className={styles.errorNotice} role="alert"><WorkspaceIcon name="info" size={18} /><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label="Dismiss"><WorkspaceIcon name="close" size={16} /></button></div>}
+    {socketStatus === 'lost' && <div className={styles.reconnectBanner} role="alert"><span className={styles.spinner} />{t('Connection lost. Reconnecting to your battle…')}</div>}
+    {notice && <div className={styles.errorNotice} role="alert"><WorkspaceIcon name="info" size={18} /><span>{localize(notice)}</span><button type="button" onClick={() => setNotice(null)} aria-label={t('Dismiss')}><WorkspaceIcon name="close" size={16} /></button></div>}
 
     <div className={styles.playGrid}>
       <main className={styles.questionColumn}>
-        {timing && <div className={styles.timerTrack} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(timeRatio * 100)} aria-label="Time remaining">
+        {timing && <div className={styles.timerTrack} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(timeRatio * 100)} aria-label={t('Time remaining')}>
           <span style={{ width: `${timeRatio * 100}%` }} data-warning={timerWarning} />
         </div>}
 
-        {question && learnQuestion ? <section className={styles.questionCard} aria-label={`Question ${question.index + 1}`}>
+        {question && learnQuestion ? <section className={styles.questionCard} aria-label={t('battle.questionLabel', { number: question.index + 1 })}>
           <div className={styles.questionTopline}>
-            <span className={styles.questionType}>{question.questionType === 'MultipleCorrect' ? 'Multiple answers' : question.questionType === 'TrueFalse' ? 'True or false' : 'One answer'}</span>
+            <span className={styles.questionType}>{question.questionType === 'MultipleCorrect' ? t('Multiple answers') : question.questionType === 'TrueFalse' ? t('True or false') : t('One answer')}</span>
             <span className={styles.questionIndex}>Q{question.index + 1} / {question.total}</span>
           </div>
           <div className={learnStyles.learn}>
@@ -389,69 +397,73 @@ export function RoomPlayPage() {
 
           {!revealedHere && <div className={styles.answerFooter}>
             <button type="button" className={styles.submitAnswer} disabled={!canSubmit} onClick={() => void submitAnswer()}>
-              {answerState === 'submitting' ? 'Sending…' : answerState === 'accepted' ? 'Answer locked in' : 'Submit answer'}<WorkspaceIcon name="arrow" size={18} />
+              {answerState === 'submitting' ? t('Sending…') : answerState === 'accepted' ? t('Answer locked in') : t('Submit answer')}<WorkspaceIcon name="arrow" size={18} />
             </button>
-            {answerState === 'accepted' && <p role="status">Waiting for the round to close. Your answer cannot be changed.</p>}
-            {answerState === 'idle' ? <p>{remainingMs > 0 ? 'Correctness is revealed after the round closes.' : 'Time is up — waiting for the reveal.'}</p> : null}
+            {answerState === 'accepted' && <p role="status">{t('Waiting for the round to close. Your answer cannot be changed.')}</p>}
+            {answerState === 'idle' ? <p>{remainingMs > 0 ? t('Correctness is revealed after the round closes.') : t('Time is up — waiting for the reveal.')}</p> : null}
           </div>}
 
           {revealedHere && reveal && <RevealFeedback reveal={reveal} result={myResult} question={question} />}
-        </section> : <div className={styles.playLoading} role="status"><span className={styles.spinner} />Waiting for the first question…</div>}
+        </section> : <div className={styles.playLoading} role="status"><span className={styles.spinner} />{t('Waiting for the first question…')}</div>}
       </main>
 
       <aside className={styles.playSidebar}>
         <section className={styles.battleStats}>
-          <div><span>Your score</span><strong>{currentScore.toLocaleString()}</strong></div>
-          <div><span>Your rank</span><strong>{currentRank ? `#${currentRank}` : '—'}</strong></div>
-          {me && <div><span>Connection</span><strong className={styles.statSmall} data-status={me.connectionStatus}>{me.connectionStatus}</strong></div>}
+          <div><span>{t('Your score')}</span><strong>{currentScore.toLocaleString(localeCode())}</strong></div>
+          <div><span>{t('Your rank')}</span><strong>{currentRank ? `#${currentRank}` : '—'}</strong></div>
+          {me && <div><span>{t('Connection')}</span><strong className={styles.statSmall} data-status={me.connectionStatus}>{connectionStatusLabel(me.connectionStatus)}</strong></div>}
         </section>
 
         <section className={styles.powerPanel} aria-labelledby="powerups-title">
-          <div className={styles.panelHeading}><span className={styles.panelIcon}><WorkspaceIcon name="spark" size={18} /></span><div><h2 id="powerups-title">Power-ups</h2><p>One use each per match.</p></div></div>
+          <div className={styles.panelHeading}><span className={styles.panelIcon}><WorkspaceIcon name="spark" size={18} /></span><div><h2 id="powerups-title">{t('Power-ups')}</h2><p>{t('One use each per match.')}</p></div></div>
           <div className={styles.powerButtons}>
             <button type="button" className={styles.powerButton} data-used={fifty.used} disabled={fifty.used || !canUsePower || Boolean(powerBusy)} onClick={() => void useFiftyFifty()}>
               <span className={styles.powerIcon}>50:50</span>
-              <span><strong>Fifty-Fifty</strong><small>{fifty.used ? 'Used this match' : 'Remove two wrong answers'}</small></span>
+              <span><strong>{t('Fifty-Fifty')}</strong><small>{fifty.used ? t('Used this match') : t('Remove two wrong answers')}</small></span>
             </button>
             <button type="button" className={styles.powerButton} data-used={double.used} disabled={double.used || !canUsePower || Boolean(powerBusy)} onClick={() => void useDoublePoints()}>
               <span className={styles.powerIcon}>×2</span>
-              <span><strong>Double Points</strong><small>{double.used ? double.targetQuestionId ? 'Armed for a later question' : 'Used this match' : 'Arms the next question'}</small></span>
+              <span><strong>{t('Double Points')}</strong><small>{double.used ? double.targetQuestionId ? t('Armed for a later question') : t('Used this match') : t('Arms the next question')}</small></span>
             </button>
           </div>
-          {double.used && double.targetQuestionId === question?.id && <p className={styles.powerArmed} role="status">Double Points is armed for this question.</p>}
-          {powerNotice && <p className={styles.powerNotice} role="status">{powerNotice}</p>}
+          {double.used && double.targetQuestionId === question?.id && <p className={styles.powerArmed} role="status">{t('Double Points is armed for this question.')}</p>}
+          {powerNotice && <p className={styles.powerNotice} role="status">{localize(powerNotice)}</p>}
         </section>
 
         <Leaderboard entries={leaderboard} meId={userId ?? 0} />
       </aside>
     </div>
 
-    {exitOpen && <BattleDialog title="Leave the battle view?" onClose={() => setExitOpen(false)}
-      footer={<><button type="button" className={styles.secondaryAction} onClick={() => setExitOpen(false)}>Keep playing</button>
-        <button type="button" className={styles.dangerAction} onClick={() => { setExitOpen(false); navigate('/battle'); }}>Exit battle</button></>}>
-      <p className={styles.dialogCopy}>The match keeps running on the server. Your seat stays saved and you can return while the battle is live. No score or answer is changed by leaving the view.</p>
+    {exitOpen && <BattleDialog title={t('Leave the battle view?')} onClose={() => setExitOpen(false)}
+      footer={<><button type="button" className={styles.secondaryAction} onClick={() => setExitOpen(false)}>{t('Keep playing')}</button>
+        <button type="button" className={styles.dangerAction} onClick={() => { setExitOpen(false); navigate('/battle'); }}>{t('Exit battle')}</button></>}>
+      <p className={styles.dialogCopy}>{t('The match keeps running on the server. Your seat stays saved and you can return while the battle is live. No score or answer is changed by leaving the view.')}</p>
     </BattleDialog>}
   </div>;
 }
 
 function RevealFeedback({ reveal, result, question }: { reveal: BattleReveal; result: RevealResult | null; question: BattleQuestion }) {
+  const { t } = useTranslation();
   const answered = Boolean(result?.answered);
   const correct = Boolean(result?.isCorrect);
   const labels = new Map(question.options.map(option => [option.key, option.text]));
   const missed = reveal.correctOptionKeys.filter(key => !(result?.chosenOptionKeys ?? []).includes(key));
   return <div className={styles.revealPanel} data-tone={answered ? (correct ? 'mint' : 'coral') : 'neutral'} role="status">
     <div className={styles.revealHeadline}>
-      <strong>{!answered ? 'No answer this round' : correct ? 'Correct!' : 'Not this time'}</strong>
-      <span>{typeof result?.pointsAwarded === 'number' ? `+${result.pointsAwarded.toLocaleString()} points` : '0 points'}</span>
+      <strong>{!answered ? t('No answer this round') : correct ? t('Correct!') : t('Not this time')}</strong>
+      <span>{typeof result?.pointsAwarded === 'number'
+        ? t('battle.pointsAwarded', { points: result.pointsAwarded.toLocaleString(localeCode()) })
+        : t('battle.zeroPoints')}</span>
     </div>
-    {answered && !correct && missed.length > 0 && <p className={styles.revealMissed}>Correct answer{missed.length === 1 ? '' : 's'}: {missed.map(key => `${key}. ${labels.get(key) ?? ''}`).join(' · ')}</p>}
-    {reveal.explanationText?.trim() && <div className={styles.revealExplanation}><strong>Why this answer?</strong><p>{reveal.explanationText}</p></div>}
-    <p className={styles.revealAdvance}>The next question starts automatically.</p>
+    {answered && !correct && missed.length > 0 && <p className={styles.revealMissed}>{t('battle.correctAnswer', { count: missed.length, answers: missed.map(key => `${key}. ${labels.get(key) ?? ''}`).join(' · ') })}</p>}
+    {reveal.explanationText?.trim() && <div className={styles.revealExplanation}><strong>{t('Why this answer?')}</strong><p>{reveal.explanationText}</p></div>}
+    <p className={styles.revealAdvance}>{t('The next question starts automatically.')}</p>
   </div>;
 }
 
 function PlayShell({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className={styles.playShell}><header className={styles.playHeader}><div className={styles.playIdentity}><Link className={styles.exitButton} to="/battle"><WorkspaceIcon name="arrow" size={18} /><span>Battle</span></Link><div><strong>{title}</strong><span>Room Battle</span></div></div></header><div className={styles.playStandalone}>{children}</div></div>;
+  const { t } = useTranslation();
+  return <div className={styles.playShell}><header className={styles.playHeader}><div className={styles.playIdentity}><Link className={styles.exitButton} to="/battle"><WorkspaceIcon name="arrow" size={18} /><span>{t('Battle')}</span></Link><div><strong>{title}</strong><span>{t('Room Battle')}</span></div></div></header><div className={styles.playStandalone}>{children}</div></div>;
 }
 
 function friendlyAnswerError(data: AnswerRejectedEvent): string {

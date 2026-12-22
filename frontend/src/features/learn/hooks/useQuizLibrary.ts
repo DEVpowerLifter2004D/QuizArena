@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import i18n from '@/i18n';
 import { normalizeApiError } from '@/shared/api/apiError';
 import { learnApi } from '../api/learn.api';
 import type { QuizSet } from '../types/learn.types';
@@ -15,7 +16,7 @@ export function useQuizLibrary(mine: boolean) {
       try {
         const result = await learnApi.list(mine, cursor, controller.signal);
         if (!active) return;
-        if (result.hasMore && (result.nextCursor === null || result.nextCursor === cursor)) throw new Error('Cursor did not advance');
+        if (result.hasMore && (result.nextCursor === null || result.nextCursor === cursor)) throw new Error(i18n.t('The quiz list could not load further. Please retry.'));
         const ids = new Set(items.map(q => q.id)); items = [...items, ...result.items.filter(q => !ids.has(q.id))]; cursor = result.nextCursor;
         setState({ key, items, loading: false, error: '', hasMore: result.hasMore });
         next.current = result.hasMore ? () => { void page(); } : null;

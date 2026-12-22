@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 import { httpClient } from '@/shared/api/httpClient';
 import type { FinishPayload, SessionResult, SessionSnapshot } from '../types/learn.types';
 import { questionIssue } from '../components/questions/QuestionRenderer';
@@ -43,7 +44,7 @@ export function submitSession(owner: string, payload: FinishPayload): Promise<Se
   const key = `${owner}:${payload.clientKey}`; const existing = pending.get(key); if (existing) return existing.promise;
   const controller = new AbortController();
   const promise = httpClient.post<SessionResult>('/api/study-sessions/finish', payload, { signal: controller.signal }).then(r => {
-    if (r.data.clientKey !== payload.clientKey || r.data.mode !== payload.mode || !Number.isSafeInteger(r.data.sessionId) || r.data.sessionId <= 0) throw new Error('Unrecognized session receipt');
+    if (r.data.clientKey !== payload.clientKey || r.data.mode !== payload.mode || !Number.isSafeInteger(r.data.sessionId) || r.data.sessionId <= 0) throw new Error(i18n.t('Unrecognized session receipt'));
     return r.data;
   }).finally(() => { if (pending.get(key)?.promise === promise) pending.delete(key); });
   pending.set(key, { promise, controller }); return promise;

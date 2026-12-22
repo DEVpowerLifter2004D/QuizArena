@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocalizedMessage } from '@/i18n/useLocalizedMessage';
 import { Link } from 'react-router-dom';
 import { normalizeApiError } from '@/shared/api/apiError';
 import { WorkspaceIcon } from '@/shared/components/ui/WorkspaceIcon';
@@ -18,6 +20,8 @@ export function ActiveRoomNotice({ active, onChanged, variant = 'card', allowLea
   variant?: 'card' | 'blocker';
   allowLeave?: boolean;
 }) {
+  const { t } = useTranslation();
+  const localize = useLocalizedMessage();
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,47 +50,55 @@ export function ActiveRoomNotice({ active, onChanged, variant = 'card', allowLea
     aria-labelledby={`active-room-title-${active.roomId ?? 'none'}`}>
     <span className={styles.activeRoomIcon}><WorkspaceIcon name={live ? 'swords' : 'door'} size={22} /></span>
     <div className={styles.activeRoomBody}>
-      <p className={styles.eyebrow}>{live ? 'BATTLE IN PROGRESS' : 'CURRENT ROOM'}</p>
-      <h2 id={`active-room-title-${active.roomId ?? 'none'}`}>{live ? 'Battle in progress!' : "You're already in a room"}</h2>
+      <p className={styles.eyebrow}>{live ? t('BATTLE IN PROGRESS') : t('CURRENT ROOM')}</p>
+      <h2 id={`active-room-title-${active.roomId ?? 'none'}`}>{live ? t('Battle in progress!') : t("You're already in a room")}</h2>
       <p>{live
-        ? "You're already playing in another room. Resume that battle instead of starting a new one."
-        : 'Leave your current room before creating or joining another one.'}</p>
+        ? t("You're already playing in another room. Resume that battle instead of starting a new one.")
+        : t('Leave your current room before creating or joining another one.')}</p>
 
       <div className={styles.activeRoomMeta}>
-        <strong>{active.roomTitle?.trim() || `Room #${active.roomId}`}</strong>
+        <strong>{active.roomTitle?.trim() || t('battle.roomNumber', { id: active.roomId ?? '' })}</strong>
         {active.quizSetTitle?.trim() && <span><WorkspaceIcon name="book" size={14} />{active.quizSetTitle}</span>}
-        {active.roomCode && <span><WorkspaceIcon name="door" size={14} />Code {active.roomCode}</span>}
-        <span><WorkspaceIcon name="users" size={14} />{active.roomStatus}{active.playerCount > 0 ? ` · ${active.playerCount} player${active.playerCount === 1 ? '' : 's'}` : ''}</span>
-        {active.isHost && <span><WorkspaceIcon name="crown" size={14} />You are the host</span>}
+        {active.roomCode && <span><WorkspaceIcon name="door" size={14} />{t('Code {{code}}', { code: active.roomCode ?? '' })}</span>}
+        <span><WorkspaceIcon name="users" size={14} />{t(roomStatusKey(active.roomStatus))}{active.playerCount > 0 ? ` · ${t('battle.playerCount', { count: active.playerCount })}` : ''}</span>
+        {active.isHost && <span><WorkspaceIcon name="crown" size={14} />{t('You are the host')}</span>}
       </div>
 
       {active.conflictingRoomIds.length > 0 && <p className={styles.activeRoomWarning} role="status">
         <WorkspaceIcon name="info" size={15} />
-        This account is also attached to {active.conflictingRoomIds.length} other active room{active.conflictingRoomIds.length === 1 ? '' : 's'} ({active.conflictingRoomIds.map(id => `#${id}`).join(', ')}). Nothing was deleted automatically; the server will keep rejecting conflicting actions until those rooms are reconciled.
+        {t('battle.conflictingRooms', { count: active.conflictingRoomIds.length, rooms: active.conflictingRoomIds.map(id => `#${id}`).join(', ') })}
       </p>}
 
-      {error && <p className={styles.fieldError} role="alert">{error}</p>}
+      {error && <p className={styles.fieldError} role="alert">{localize(error ?? '')}</p>}
     </div>
 
     <div className={styles.activeRoomActions}>
       {active.resumePath && <Link className={styles.primaryAction} to={active.resumePath}>
-        {live ? 'Resume battle' : 'Return to room'}<WorkspaceIcon name="arrow" size={18} />
+        {live ? t('Resume battle') : t('Return to room')}<WorkspaceIcon name="arrow" size={18} />
       </Link>}
       {canLeave && <button type="button" className={styles.secondaryAction} onClick={() => setLeaveOpen(true)}>
-        Leave current room
+        {t('Leave current room')}
       </button>}
-      {live && <p className={styles.activeRoomHint}>Your seat stays saved while the battle is live. Leaving the room is blocked during a match.</p>}
+      {live && <p className={styles.activeRoomHint}>{t('Your seat stays saved while the battle is live. Leaving the room is blocked during a match.')}</p>}
     </div>
 
-    {leaveOpen && <BattleDialog title="Leave your current room?" busy={busy} onClose={() => setLeaveOpen(false)}
+    {leaveOpen && <BattleDialog title={t('Leave your current room?')} busy={busy} onClose={() => setLeaveOpen(false)}
       footer={<>
-        <button type="button" className={styles.secondaryAction} disabled={busy} onClick={() => setLeaveOpen(false)}>Stay</button>
+        <button type="button" className={styles.secondaryAction} disabled={busy} onClick={() => setLeaveOpen(false)}>{t('Stay')}</button>
         <button type="button" className={styles.dangerAction} disabled={busy} onClick={() => void leave()}>
-          {busy ? 'Leaving…' : 'Leave room'}
+          {busy ? t('Leaving…') : t('Leave room')}
         </button>
       </>}>
-      <p className={styles.dialogCopy}>Your seat is removed from this lobby and you can create or join another room afterwards. Finished match history stays in your profile.</p>
-      {error && <p className={styles.fieldError} role="alert">{error}</p>}
+      <p className={styles.dialogCopy}>{t('Your seat is removed from this lobby and you can create or join another room afterwards. Finished match history stays in your profile.')}</p>
+      {error && <p className={styles.fieldError} role="alert">{localize(error ?? '')}</p>}
     </BattleDialog>}
   </section>;
+}
+
+function roomStatusKey(status: string | null | undefined): string {
+  if (status === 'Waiting') return 'Waiting';
+  if (status === 'Playing') return 'Playing';
+  if (status === 'Finished') return 'Finished';
+  if (status === 'Aborted') return 'Interrupted';
+  return status ?? '';
 }

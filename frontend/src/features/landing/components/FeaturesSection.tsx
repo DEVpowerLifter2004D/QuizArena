@@ -4,6 +4,7 @@
 
 import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FEATURES, PRODUCT_TABS } from '@/features/landing/data';
 import type { ProductTab } from '@/features/landing/types';
 
@@ -21,6 +22,7 @@ const MASTERY_ROWS: ReadonlyArray<readonly [string, number]> = [
 ];
 
 function ProductPreview({ tab }: { tab: ProductTab }) {
+  const { t } = useTranslation();
   const label = PRODUCT_TABS.find((item) => item.key === tab)?.label ?? '';
 
   let body: ReactNode;
@@ -28,14 +30,14 @@ function ProductPreview({ tab }: { tab: ProductTab }) {
   if (tab === 'quiz') {
     body = (
       <>
-        <b>Question 3 of 10</b>
+        <b>{t('QuizDemo.progress', { current: 3, total: 10 })}</b>
         <div className="bar">
           <i style={{ width: '30%' }} />
         </div>
-        <b style={{ fontSize: 22 }}>What does a mitochondrion produce?</b>
-        <div className="opt">Protein</div>
-        <div className="opt ok">ATP energy</div>
-        <div className="opt">Chlorophyll</div>
+        <b style={{ fontSize: 22 }}>{t('What does a mitochondrion produce?')}</b>
+        <div className="opt">{t('Protein')}</div>
+        <div className="opt ok">{t('ATP energy')}</div>
+        <div className="opt">{t('Chlorophyll')}</div>
       </>
     );
   } else if (tab === 'srs') {
@@ -45,7 +47,7 @@ function ProductPreview({ tab }: { tab: ProductTab }) {
           className="pn"
           style={{ textAlign: 'center', fontSize: 30, fontWeight: 800, padding: 40 }}
         >
-          Photosynthesis?
+          {t('Photosynthesis?')}
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {SRS_ACTIONS.map(([actionLabel, interval, color]) => (
@@ -54,7 +56,7 @@ function ProductPreview({ tab }: { tab: ProductTab }) {
               className="btn"
               style={{ background: `var(${color})`, color: 'var(--ink)', fontSize: 15 }}
             >
-              {actionLabel} · {interval}
+              {t(actionLabel)} · {interval}
             </span>
           ))}
         </div>
@@ -66,14 +68,14 @@ function ProductPreview({ tab }: { tab: ProductTab }) {
         {MASTERY_ROWS.map(([name, value]) => (
           <Fragment key={name}>
             <b>
-              {name} · {value}%
+              {t(name)} · {value}%
             </b>
             <div className="bar">
               <i style={{ width: `${value}%` }} />
             </div>
           </Fragment>
         ))}
-        <p className="m">Sample mastery values.</p>
+        <p className="m">{t('Sample mastery values.')}</p>
       </>
     );
   } else {
@@ -87,16 +89,16 @@ function ProductPreview({ tab }: { tab: ProductTab }) {
             fontSize: 24,
           }}
         >
-          <span>You 120</span>
+          <span>{t('features.youScore', { score: 120 })}</span>
           <span className="chip">0:12</span>
-          <span>NOVA 90</span>
+          <span>{t('features.novaScore', { score: 90 })}</span>
         </div>
         <div className="bar">
           <i style={{ width: '57%', background: 'var(--bl)' }} />
         </div>
-        <b style={{ fontSize: 22 }}>Which gas do plants absorb?</b>
-        <div className="opt ok">Carbon dioxide</div>
-        <div className="opt">Nitrogen</div>
+        <b style={{ fontSize: 22 }}>{t('Which gas do plants absorb?')}</b>
+        <div className="opt ok">{t('Carbon dioxide')}</div>
+        <div className="opt">{t('Nitrogen')}</div>
       </>
     );
   }
@@ -104,8 +106,8 @@ function ProductPreview({ tab }: { tab: ProductTab }) {
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-        <b>{label}</b>
-        <span className="chip">Demo · Illustration</span>
+        <b>{t(label)}</b>
+        <span className="chip">{t('Demo · Illustration')}</span>
       </div>
       <div className="pvb">{body}</div>
     </>
@@ -113,14 +115,15 @@ function ProductPreview({ tab }: { tab: ProductTab }) {
 }
 
 export function FeaturesSection() {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<ProductTab>('quiz');
 
   return (
     <section id="features">
       <div className="w">
-        <h2>Intelligent learning</h2>
+        <h2>{t('Intelligent learning')}</h2>
         <p className="lead" style={{ marginBottom: 36 }}>
-          Real QuizArena features that work together.
+          {t('Real QuizArena features that work together.')}
         </p>
 
         <div className="g3" id="ft">
@@ -130,13 +133,13 @@ export function FeaturesSection() {
               className="pn fc"
               style={{ borderTop: `18px solid var(${feature.color})` }}
             >
-              <h3>{feature.title}</h3>
-              <p>{feature.description}</p>
+              <h3>{t(feature.title)}</h3>
+              <p>{t(feature.description)}</p>
             </div>
           ))}
         </div>
 
-        <h3 style={{ margin: '64px 0 0' }}>See it in action</h3>
+        <h3 style={{ margin: '64px 0 0' }}>{t('See it in action')}</h3>
 
         <div className="pvt" role="tablist" id="pvt">
           {PRODUCT_TABS.map((tab) => (
@@ -147,7 +150,7 @@ export function FeaturesSection() {
               aria-selected={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
             >
-              {tab.label}
+              {t(tab.label)}
             </button>
           ))}
         </div>

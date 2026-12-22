@@ -2,6 +2,7 @@
    Choose-your-challenge grid.
 ────────────────────────────────────────────────────────────── */
 
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/components/ui/Button';
 import { Mascot } from '@/shared/components/ui/Mascot';
 import { CHALLENGES } from '@/features/landing/data';
@@ -11,10 +12,11 @@ interface QuestsSectionProps {
 }
 
 export function QuestsSection({ onPlay }: QuestsSectionProps) {
+  const { t } = useTranslation();
   return (
     <section id="quests">
       <div className="w">
-        <h2>Choose your challenge</h2>
+        <h2>{t('Choose your challenge')}</h2>
 
         <div className="g3" id="qs" style={{ marginTop: 32 }}>
           {CHALLENGES.map((challenge, i) => (
@@ -28,20 +30,20 @@ export function QuestsSection({ onPlay }: QuestsSectionProps) {
               >
                 <Mascot
                   mascotId={challenge.mascot}
-                  alt={`${challenge.mascot} mascot`}
+                  alt={t('landing.mascotAlt', { mascot: t(`MascotNames.${challenge.mascot}`) })}
                   delay={i * 0.5}
                 />
               </div>
               <div className="fc" style={{ padding: '20px 24px 28px' }}>
-                <h3>{challenge.title}</h3>
-                <p>{challenge.description}</p>
+                <h3>{t(challenge.title)}</h3>
+                <p>{t(challenge.description)}</p>
                 <ul style={{ marginLeft: 20 }}>
                   {challenge.features.map((feature) => (
-                    <li key={feature}>{feature}</li>
+                    <li key={feature}>{t(feature)}</li>
                   ))}
                 </ul>
                 <div>
-                  <Button onClick={() => onPlay(challenge.title)}>Play</Button>
+                  <Button onClick={() => onPlay(t(challenge.title))}>{t('Play')}</Button>
                 </div>
               </div>
             </div>

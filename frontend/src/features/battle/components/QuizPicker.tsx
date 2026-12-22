@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocalizedMessage } from '@/i18n/useLocalizedMessage';
 import { WorkspaceIcon } from '@/shared/components/ui/WorkspaceIcon';
 import { useResource } from '@/shared/hooks/useResource';
 import { battleApi } from '../api/battle.api';
@@ -61,28 +63,30 @@ export type QuizPickerState = ReturnType<typeof useQuizPicker>;
 export function QuizPickerPanel({
   picker,
   onSelect,
-  emptyMine = 'You have no quizzes yet. Create one in Learn first.',
+  emptyMine,
 }: {
   picker: QuizPickerState;
   onSelect?: (quiz: QuizSummary) => void;
   emptyMine?: string;
 }) {
+  const { t } = useTranslation();
+  const localize = useLocalizedMessage();
   const { tab, setTab, query, setQuery, selectedId, setSelectedId, quizzes, visible } = picker;
 
   return <>
-    <div className={styles.segmented} role="tablist" aria-label="Quiz source">
-      <button type="button" role="tab" aria-selected={tab === 'mine'} data-active={tab === 'mine'} onClick={() => setTab('mine')}>My quizzes</button>
-      <button type="button" role="tab" aria-selected={tab === 'public'} data-active={tab === 'public'} onClick={() => setTab('public')}>Public quizzes</button>
+    <div className={styles.segmented} role="tablist" aria-label={t('Quiz source')}>
+      <button type="button" role="tab" aria-selected={tab === 'mine'} data-active={tab === 'mine'} onClick={() => setTab('mine')}>{t('My quizzes')}</button>
+      <button type="button" role="tab" aria-selected={tab === 'public'} data-active={tab === 'public'} onClick={() => setTab('public')}>{t('Public quizzes')}</button>
     </div>
     <label className={styles.searchField}>
       <WorkspaceIcon name="search" size={18} />
-      <span className={styles.srOnly}>Search quizzes</span>
-      <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search quizzes" />
+      <span className={styles.srOnly}>{t('Search quizzes')}</span>
+      <input value={query} onChange={event => setQuery(event.target.value)} placeholder={t('Search quizzes')} />
     </label>
 
-    {quizzes.resource.status === 'loading' && <div className={styles.loadingState} role="status"><span className={styles.spinner} />Loading quizzes…</div>}
-    {quizzes.resource.status === 'error' && <div className={styles.inlineError} role="alert"><span>{quizzes.resource.error}</span><button type="button" onClick={quizzes.retry}>Retry</button></div>}
-    {quizzes.resource.status === 'success' && visible.length === 0 && <p className={styles.inlineEmpty}>{tab === 'mine' ? emptyMine : 'No public quizzes match your search.'}</p>}
+    {quizzes.resource.status === 'loading' && <div className={styles.loadingState} role="status"><span className={styles.spinner} />{t('Loading quizzes…')}</div>}
+    {quizzes.resource.status === 'error' && <div className={styles.inlineError} role="alert"><span>{localize(quizzes.resource.error)}</span><button type="button" onClick={quizzes.retry}>{t('Retry')}</button></div>}
+    {quizzes.resource.status === 'success' && visible.length === 0 && <p className={styles.inlineEmpty}>{tab === 'mine' ? t(emptyMine ?? 'You have no quizzes yet. Create one in Learn first.') : t('No public quizzes match your search.')}</p>}
     {quizzes.resource.status === 'success' && visible.length > 0 && <ul className={styles.quizPickList}>
       {visible.map(quiz => <li key={quiz.id}>
         <button type="button" className={styles.quizPick} data-selected={selectedId === quiz.id}
@@ -90,9 +94,9 @@ export function QuizPickerPanel({
           <span className={styles.pickRadio} aria-hidden="true">{selectedId === quiz.id ? <WorkspaceIcon name="check" size={14} /> : null}</span>
           <span className={styles.pickBody}>
             <strong>{quiz.title}</strong>
-            <span>{quiz.categoryName || 'Uncategorised'} · by {quiz.creatorUsername}</span>
+            <span>{quiz.categoryName || t('Uncategorised')} · {t('by {{name}}', { name: quiz.creatorUsername })}</span>
           </span>
-          <span className={styles.pickMeta}>{quiz.questionCount} total</span>
+          <span className={styles.pickMeta}>{t('battle.totalQuestions', { count: quiz.questionCount })}</span>
         </button>
       </li>)}
     </ul>}

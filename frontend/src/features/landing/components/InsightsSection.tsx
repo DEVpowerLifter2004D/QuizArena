@@ -2,13 +2,15 @@
    Learning insight preview cards.
 ────────────────────────────────────────────────────────────── */
 
+import { useTranslation } from 'react-i18next';
 import { INSIGHTS } from '@/features/landing/data';
 
 export function InsightsSection() {
+  const { t } = useTranslation();
   return (
     <section id="insights">
       <div className="w">
-        <h2>Learning insights</h2>
+        <h2>{t('Learning insights')}</h2>
 
         <div className="g3" id="in" style={{ marginTop: 32 }}>
           {INSIGHTS.map((insight) => (
@@ -18,10 +20,10 @@ export function InsightsSection() {
               style={{ borderTop: `18px solid var(${insight.color})` }}
             >
               <span className="chip" style={{ alignSelf: 'flex-start' }}>
-                Preview
+                {t('Preview')}
               </span>
-              <h3>{insight.title}</h3>
-              <p>{insight.description}</p>
+              <h3>{t(insight.title)}</h3>
+              <p>{t(insight.description)}</p>
             </div>
           ))}
         </div>

@@ -7,6 +7,8 @@
    - OTP: exactly 6 digits
 ──────────────────────────────────────────────────────────────── */
 
+import i18n from '@/i18n';
+
 export type FieldErrors = Record<string, string>;
 
 export const USERNAME_MIN_LENGTH = 3;
@@ -52,62 +54,62 @@ export function validateEmail(
   options: { maxLength: number; gmailOnly: boolean },
 ): string | null {
   const email = value.trim();
-  if (!email) return 'Email is required.';
+  if (!email) return i18n.t('Email is required.');
   if (email.length > options.maxLength) {
-    return `Email must be ${options.maxLength} characters or fewer.`;
+    return i18n.t('auth.emailMax', { max: options.maxLength });
   }
-  if (!EMAIL_PATTERN.test(email)) return 'Enter a valid email address.';
+  if (!EMAIL_PATTERN.test(email)) return i18n.t('Enter a valid email address.');
   if (options.gmailOnly && !GMAIL_PATTERN.test(email)) {
-    return 'Use a Gmail address, for example player@gmail.com.';
+    return i18n.t('Use a Gmail address, for example player@gmail.com.');
   }
   return null;
 }
 
 export function validateLoginUsername(value: string): string | null {
   const username = value.trim();
-  const empty = required(username, 'Username is required.');
+  const empty = required(username, i18n.t('Username is required.'));
   if (empty) return empty;
   if (username.length > USERNAME_MAX_LENGTH) {
-    return `Username must be ${USERNAME_MAX_LENGTH} characters or fewer.`;
+    return i18n.t('auth.usernameMax', { max: USERNAME_MAX_LENGTH });
   }
   return null;
 }
 
 export function validateLoginPassword(value: string): string | null {
-  const empty = required(value, 'Password is required.');
+  const empty = required(value, i18n.t('Password is required.'));
   if (empty) return empty;
   if (value.length < LOGIN_PASSWORD_MIN_LENGTH) {
-    return `Password must be at least ${LOGIN_PASSWORD_MIN_LENGTH} characters.`;
+    return i18n.t('auth.passwordMinLogin', { min: LOGIN_PASSWORD_MIN_LENGTH });
   }
   return null;
 }
 
 export function validateRegisterUsername(value: string): string | null {
   const username = value.trim();
-  const empty = required(username, 'Username is required.');
+  const empty = required(username, i18n.t('Username is required.'));
   if (empty) return empty;
   if (username.length < USERNAME_MIN_LENGTH) {
-    return `Username must be at least ${USERNAME_MIN_LENGTH} characters.`;
+    return i18n.t('auth.usernameMin', { min: USERNAME_MIN_LENGTH });
   }
   if (username.length > USERNAME_MAX_LENGTH) {
-    return `Username must be ${USERNAME_MAX_LENGTH} characters or fewer.`;
+    return i18n.t('auth.usernameMax', { max: USERNAME_MAX_LENGTH });
   }
   if (!USERNAME_PATTERN.test(username)) {
-    return 'Use only letters, numbers and underscores.';
+    return i18n.t('Use only letters, numbers and underscores.');
   }
   return null;
 }
 
 export function validateNewPassword(value: string): string | null {
-  if (!value) return 'Password is required.';
+  if (!value) return i18n.t('Password is required.');
   if (value.length < PASSWORD_MIN_LENGTH) {
-    return `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`;
+    return i18n.t('auth.passwordMin', { min: PASSWORD_MIN_LENGTH });
   }
   if (value.length > PASSWORD_MAX_LENGTH) {
-    return `Password must be ${PASSWORD_MAX_LENGTH} characters or fewer.`;
+    return i18n.t('auth.passwordMax', { max: PASSWORD_MAX_LENGTH });
   }
   if (!PASSWORD_PATTERN.test(value)) {
-    return 'Include an uppercase letter, a lowercase letter and a number.';
+    return i18n.t('Include an uppercase letter, a lowercase letter and a number.');
   }
   return null;
 }
@@ -117,15 +119,15 @@ export function validateConfirmPassword(
   password: string,
   label = 'Passwords',
 ): string | null {
-  if (!value) return 'Confirm your password.';
-  if (value !== password) return `${label} do not match.`;
+  if (!value) return i18n.t('Confirm your password.');
+  if (value !== password) return i18n.t('auth.mismatch', { label: i18n.t(label) });
   return null;
 }
 
 export function validateVerificationCode(value: string): string | null {
   const code = value.trim();
-  if (!code) return 'Verification code is required.';
-  if (!OTP_PATTERN.test(code)) return 'Enter the 6-digit code from your email.';
+  if (!code) return i18n.t('Verification code is required.');
+  if (!OTP_PATTERN.test(code)) return i18n.t('Enter the 6-digit code from your email.');
   return null;
 }
 
@@ -219,22 +221,22 @@ export function getPasswordRequirements(password: string): PasswordRequirement[]
   return [
     {
       id: 'length',
-      label: `At least ${PASSWORD_MIN_LENGTH} characters`,
+      label: i18n.t('auth.reqLength', { min: PASSWORD_MIN_LENGTH }),
       met: password.length >= PASSWORD_MIN_LENGTH,
     },
     {
       id: 'uppercase',
-      label: 'One uppercase letter',
+      label: i18n.t('One uppercase letter'),
       met: /[A-Z]/.test(password),
     },
     {
       id: 'lowercase',
-      label: 'One lowercase letter',
+      label: i18n.t('One lowercase letter'),
       met: /[a-z]/.test(password),
     },
     {
       id: 'number',
-      label: 'One number',
+      label: i18n.t('One number'),
       met: /\d/.test(password),
     },
   ];

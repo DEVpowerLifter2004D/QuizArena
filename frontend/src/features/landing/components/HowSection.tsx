@@ -3,6 +3,7 @@
 ────────────────────────────────────────────────────────────── */
 
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Mascot } from '@/shared/components/ui/Mascot';
 import { HOW_STEPS } from '@/features/landing/data';
 
@@ -12,6 +13,7 @@ const STEPS = HOW_STEPS.map((step) => {
 });
 
 export function HowSection() {
+  const { t } = useTranslation();
   const [activeStep, setActiveStep] = useState(0);
 
   useEffect(() => {
@@ -24,7 +26,7 @@ export function HowSection() {
   return (
     <section id="how" style={{ background: 'var(--art)' }}>
       <div className="w">
-        <h2>How QuizArena works</h2>
+        <h2>{t('How QuizArena works')}</h2>
 
         <div className="tr" id="tr">
           <Mascot
@@ -41,8 +43,8 @@ export function HowSection() {
               data-i={i}
               onClick={() => setActiveStep(i)}
             >
-              <b>{step.title}</b>
-              {step.description}
+              <b>{t(step.title)}</b>
+              {t(step.description)}
             </button>
           ))}
         </div>

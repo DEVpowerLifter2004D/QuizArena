@@ -55,6 +55,8 @@ function readFieldErrors(value: unknown): Record<string, string> {
   return fieldErrors;
 }
 
+// Messages are stored as English translation keys so screens can re-translate
+// existing notices when the user switches language.
 function fallbackForStatus(status: number | null): string {
   if (status === null) {
     return 'We could not reach the arena server. Check your connection and try again.';
@@ -63,7 +65,7 @@ function fallbackForStatus(status: number | null): string {
   if (status === 401) return 'Your session has expired. Please sign in again.';
   if (status === 403) return 'You do not have permission to do that.';
   if (status === 404) return 'That request could not be found.';
-  if (status === 409) return 'That action conflicts with an existing record.';
+  if (status === 409) return 'That action conflicts with existing data.';
   if (status === 429) return 'Too many attempts. Please wait a moment and try again.';
   return 'The arena server hit a snag. Please try again in a moment.';
 }

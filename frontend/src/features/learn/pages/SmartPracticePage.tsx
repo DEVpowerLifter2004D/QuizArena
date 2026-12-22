@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Mascot } from '@/shared/components/ui/Mascot';
 import { WorkspaceIcon } from '@/shared/components/ui/WorkspaceIcon';
 import { useAppSelector } from '@/features/auth/store/hooks';
@@ -20,6 +21,7 @@ import styles from '../styles/Learn.module.css';
 const COUNTS = [5, 10, 15, 20] as const;
 
 export function SmartPracticePage() {
+  const { t } = useTranslation();
   const owner = useLearnOwner();
   const userId = useAppSelector(state => state.auth.user?.id);
   const navigate = useNavigate();
@@ -64,64 +66,64 @@ export function SmartPracticePage() {
     <HubTabs />
     <section className={`${styles.hubBanner} ${styles.practiceBanner}`}>
       <div>
-        <p className={styles.eyebrow}>SMART PRACTICE</p>
-        <h1>Practice what you struggle with.</h1>
-        <p>Focus on your weak topics and improve with each session.</p>
+        <p className={styles.eyebrow}>{t('SMART PRACTICE')}</p>
+        <h1>{t('Practice what you struggle with.')}</h1>
+        <p>{t('Focus on your weak topics and improve with each session.')}</p>
       </div>
       <Mascot mascotId="brainy" className={styles.bannerMascot} />
     </section>
 
     <section className={styles.panel} aria-labelledby="weak-concepts-title">
-      <div><h2 id="weak-concepts-title">Topics to improve</h2>
-        <p className={styles.muted}>{hasEvidence ? 'These topics need a little more practice.' : 'Your practice topics appear as you learn.'}</p></div>
-      {weak.loading && <LearnLoading label="Reading your learning history…" />}
+      <div><h2 id="weak-concepts-title">{t('Topics to improve')}</h2>
+        <p className={styles.muted}>{hasEvidence ? t('These topics need a little more practice.') : t('Your practice topics appear as you learn.')}</p></div>
+      {weak.loading && <LearnLoading label={t('Reading your learning history…')} />}
       {weak.error && <LearnError message={weak.error.message} retry={weak.retry} />}
-      {!weak.loading && !weak.error && !hasEvidence && <LearnEmpty title="Keep learning to unlock personalized practice.">
-        Finish a few quiz sessions and your weak topics will appear here. <Link to={learnRoutes.library}>Explore quizzes</Link>
+      {!weak.loading && !weak.error && !hasEvidence && <LearnEmpty title={t('Keep learning to unlock personalized practice.')}>
+        {t('Finish a few quiz sessions and your weak topics will appear here.')} <Link to={learnRoutes.library}>{t('Explore quizzes')}</Link>
       </LearnEmpty>}
       {hasEvidence && <ul className={styles.conceptCards}>
         {weak.data!.map(concept => <li key={concept.conceptId} className={styles.conceptCard}>
-          <div className={styles.conceptCardHead}><strong>{concept.conceptName}</strong><span className={styles.practiceTag}>Needs practice</span></div>
-          <p className={styles.conceptMastery}>{percent(concept.masteryScore)} <span>Mastery</span></p>
-          <div className={styles.masteryTrack} role="img" aria-label={`${percent(concept.masteryScore)} mastery`}>
+          <div className={styles.conceptCardHead}><strong>{concept.conceptName}</strong><span className={styles.practiceTag}>{t('Needs practice')}</span></div>
+          <p className={styles.conceptMastery}>{percent(concept.masteryScore)} <span>{t('Mastery')}</span></p>
+          <div className={styles.masteryTrack} role="img" aria-label={t('{{percent}} mastery', { percent: percent(concept.masteryScore) })}>
             <span style={{ width: `${Math.max(2, Math.min(100, Math.round(concept.masteryScore * 100)))}%` }} />
           </div>
-          <p className={styles.small}>Based on {concept.seenCount} previous answer{concept.seenCount === 1 ? '' : 's'}.</p>
+          <p className={styles.small}>{t('learn.basedOnAnswers', { count: concept.seenCount })}</p>
         </li>)}
       </ul>}
     </section>
 
     <section className={styles.panel} aria-labelledby="practice-setup-title">
-      <div><h2 id="practice-setup-title">Set up your practice</h2><p className={styles.muted}>Choose how many questions you want and where they come from.</p></div>
+      <div><h2 id="practice-setup-title">{t('Set up your practice')}</h2><p className={styles.muted}>{t('Choose how many questions you want and where they come from.')}</p></div>
       <div className={styles.practiceConfig}>
-        <label>Number of questions
+        <label>{t('Number of questions')}
           <select value={count} onChange={e => { setCount(Number(e.target.value)); setPreview(null); }}>
-            {COUNTS.map(value => <option key={value} value={value}>{value} questions</option>)}
+            {COUNTS.map(value => <option key={value} value={value}>{t('count.question', { count: value })}</option>)}
           </select>
         </label>
-        <label>Practice scope
+        <label>{t('Practice scope')}
           <select value={scope} onChange={e => { setScope(e.target.value); setPreview(null); }}>
-            <option value="">All my topics</option>
+            <option value="">{t('All my topics')}</option>
             {mine.data?.map(quiz => <option key={quiz.id} value={quiz.id}>{quiz.title}</option>)}
           </select>
         </label>
       </div>
-      {mine.error && <p className={styles.small}>Your quiz sets could not be listed. Practice still covers all your topics.</p>}
+      {mine.error && <p className={styles.small}>{t('Your quiz sets could not be listed. Practice still covers all your topics.')}</p>}
       <div className={styles.actions}>
-        <button type="button" className={styles.primary} disabled={busy || !hasEvidence} onClick={() => void prepare()}>{busy ? 'Preparing…' : 'Prepare practice'}</button>
+        <button type="button" className={styles.primary} disabled={busy || !hasEvidence} onClick={() => void prepare()}>{busy ? t('Preparing…') : t('Prepare practice')}</button>
       </div>
       {error && <LearnError message={error} />}
-      {preview && preview.length === 0 && <LearnEmpty title="No matching questions in this quiz set.">
-        Try another quiz set or a broader practice scope. <Link to={learnRoutes.library}>Explore quizzes</Link>
+      {preview && preview.length === 0 && <LearnEmpty title={t('No matching questions in this quiz set.')}>
+        {t('Try another quiz set or a broader practice scope.')} <Link to={learnRoutes.library}>{t('Explore quizzes')}</Link>
       </LearnEmpty>}
       {preview && preview.length > 0 && <div className={styles.preparedPanel}>
-        <div><h3>Your practice is ready!</h3>
-          <p className={styles.muted}>{preview.length} question{preview.length === 1 ? '' : 's'} to help strengthen {topics.length} topic{topics.length === 1 ? '' : 's'}.{preview.length < count ? ` ${preview.length} matching questions are available.` : ''}</p>
+        <div><h3>{t('Your practice is ready!')}</h3>
+          <p className={styles.muted}>{t('learn.preparedSummary', { questions: preview.length, topics: topics.length })}{preview.length < count ? ` ${t('learn.preparedAvailable', { count: preview.length })}` : ''}</p>
         </div>
         <ul className={styles.topicSummary}>
-          {topics.map(topic => <li key={topic.name}><span><WorkspaceIcon name="spark" size={16} />{topic.name}</span><strong>{topic.questions} question{topic.questions === 1 ? '' : 's'}</strong></li>)}
+          {topics.map(topic => <li key={topic.name}><span><WorkspaceIcon name="spark" size={16} />{topic.name}</span><strong>{t('count.question', { count: topic.questions })}</strong></li>)}
         </ul>
-        <button type="button" className={styles.primary} onClick={start}>Start practice <WorkspaceIcon name="arrow" size={18} /></button>
+        <button type="button" className={styles.primary} onClick={start}>{t('Start practice')} <WorkspaceIcon name="arrow" size={18} /></button>
       </div>}
     </section>
   </div>;

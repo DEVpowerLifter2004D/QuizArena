@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { stopRoomSocket } from '@/features/battle/realtime/roomSocket';
 import { useAppDispatch } from '../store/hooks';
 import { logoutThunk } from '../store/authSlice';
 
 export function LogoutPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const startedRef = useRef(false);
@@ -27,10 +29,10 @@ export function LogoutPage() {
   return (
     <>
       <div className="auth-card-head">
-        <p className="auth-eyebrow">Session</p>
-        <h1 className="auth-title">Signing you out.</h1>
+        <p className="auth-eyebrow">{t('Session')}</p>
+        <h1 className="auth-title">{t('Signing you out.')}</h1>
         <p className="auth-subtitle">
-          Closing your session and returning you to the arena.
+          {t('Closing your session and returning you to the arena.')}
         </p>
       </div>
 
@@ -40,7 +42,7 @@ export function LogoutPage() {
 
       <p className="auth-status" role="status">
         <span className="auth-spinner auth-spinner--ink" aria-hidden="true" />
-        Clearing your session…
+        {t('Clearing your session…')}
       </p>
     </>
   );

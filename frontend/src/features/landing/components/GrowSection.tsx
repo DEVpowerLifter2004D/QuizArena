@@ -3,16 +3,18 @@
 ────────────────────────────────────────────────────────────── */
 
 import { Fragment } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Mascot } from '@/shared/components/ui/Mascot';
 import { GROW_STEPS } from '@/features/landing/data';
 
 export function GrowSection() {
+  const { t } = useTranslation();
   return (
     <section id="grow">
       <div className="w">
-        <h2>Watch your knowledge grow</h2>
+        <h2>{t('Watch your knowledge grow')}</h2>
         <p className="lead" style={{ marginBottom: 32 }}>
-          From a first question to a concept you can explain. An illustration of the journey, not a character evolution.
+          {t('From a first question to a concept you can explain. An illustration of the journey, not a character evolution.')}
         </p>
         <div className="stg">
           {GROW_STEPS.map((step, i) => (
@@ -20,10 +22,10 @@ export function GrowSection() {
               <div style={{ width: step.width }}>
                 <Mascot
                   mascotId={step.mascot}
-                  alt={`${step.mascot} mascot`}
+                  alt={t('landing.mascotAlt', { mascot: t(`MascotNames.${step.mascot}`) })}
                   delay={step.delay}
                 />
-                {step.label}
+                {t(step.label)}
               </div>
               {i < GROW_STEPS.length - 1 && (
                 <span className="m" style={{ fontSize: 40 }}>

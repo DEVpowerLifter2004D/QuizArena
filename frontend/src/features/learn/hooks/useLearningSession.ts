@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import i18n from '@/i18n';
 import { normalizeApiError } from '@/shared/api/apiError';
 import { isCorrectSelection, questionIssue } from '../components/questions/QuestionRenderer';
 import type { FlashcardOutcome, LearningMode, Question, SessionResult, SessionSnapshot, StudyAnswer } from '../types/learn.types';
@@ -26,10 +27,10 @@ export function useLearningSession(userId: number, quizSetId: number | null, mod
       load(controller.signal).then(source => {
         if (!active) return;
         const questions = source.questions;
-        if (!questions.length) throw new Error('No approved questions are available for this session.');
-        if (questions.length > 1000) throw new Error('The session exceeds the supported 1,000-answer limit.');
+        if (!questions.length) throw new Error(i18n.t('No approved questions are available for this session.'));
+        if (questions.length > 1000) throw new Error(i18n.t('The session exceeds the supported 1,000-answer limit.'));
         const issue = questions.map(questionIssue).find(Boolean); if (issue) throw new Error(issue);
-        if (new Set(questions.map(q => q.id)).size !== questions.length) throw new Error('Duplicate question identities were returned.');
+        if (new Set(questions.map(q => q.id)).size !== questions.length) throw new Error(i18n.t('Duplicate question identities were returned.'));
         const now = Date.now(); const duration = source.durationSeconds !== undefined ? source.durationSeconds : modeDuration(mode, questions.length);
         commit({ version: 1, ownerId: userId, quizSetId: source.quizSetId, title: source.title, mode, clientKey: newClientKey(), startedAt: new Date(now).toISOString(), questions, queue: questions.map(q => q.id), position: 0, round: 1, phase: 'active', selections: {}, attempts: [], mastered: [], marked: [], answerOrder: [], times: {}, revealed: false, feedback: null, deadline: duration === null ? null : now + duration * 1000, frozen: null, result: null, completedAt: null });
       }).catch((e: unknown) => { if (active) setError(e instanceof Error && !('isAxiosError' in e) ? e.message : normalizeApiError(e).message); }).finally(() => { if (active) setLoading(false); });

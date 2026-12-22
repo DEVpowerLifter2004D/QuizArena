@@ -119,6 +119,25 @@
   }
 }
 
+@media (max-width: 600px) {
+  .nb {
+    gap: 8px;
+    padding: 6px 8px 6px 14px;
+  }
+
+  .nb > .btn {
+    display: none;
+  }
+
+  .nb #bg {
+    margin-left: 0;
+  }
+
+  .nb > [data-language] {
+    margin-left: auto;
+  }
+}
+
 /* ── Buttons ── */
 .btn {
   display: inline-block;

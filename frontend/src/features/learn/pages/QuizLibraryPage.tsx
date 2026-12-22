@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Mascot } from '@/shared/components/ui/Mascot';
 import { WorkspaceIcon } from '@/shared/components/ui/WorkspaceIcon';
 import { useAppSelector } from '@/features/auth/store/hooks';
@@ -17,6 +18,7 @@ import { learnRoutes } from '../utils/learnRoutes';
 import styles from '../styles/Learn.module.css';
 
 export function QuizLibraryPage() {
+  const { t } = useTranslation();
   const [params] = useSearchParams(); const mine = params.get('tab') === 'my';
   const userId = useAppSelector(s => s.auth.user?.id); const library = useQuizLibrary(mine); const categories = useLearnResource(learnApi.categories);
   const statistics = useLearnResource(useCallback((signal: AbortSignal) => hubApi.srsStatistics(signal), []));
@@ -28,22 +30,22 @@ export function QuizLibraryPage() {
   const due = statistics.data?.totalDue ?? null;
   return <div className={styles.learn}>
     <HubTabs />
-    <section className={styles.libraryBanner}><div><p className={styles.eyebrow}>LEARNING HUB</p><h1>Learn. Remember. Master.</h1><p>Discover new knowledge and strengthen what you’ve learned.</p>
+    <section className={styles.libraryBanner}><div><p className={styles.eyebrow}>{t('LEARNING HUB')}</p><h1>{t('Learn. Remember. Master.')}</h1><p>{t("Discover new knowledge and strengthen what you've learned.")}</p>
       <div className={styles.actions} style={{ marginTop: 18 }}>
-        <Link className={styles.primary} to={learnRoutes.review}>Daily Review{due !== null ? ` · ${due} due` : ''} <WorkspaceIcon name="review" size={18} /></Link>
-        <Link className={styles.secondary} to={learnRoutes.smartPractice}>Smart Practice</Link>
+        <Link className={styles.primary} to={learnRoutes.review}>{t('Daily Review')}{due !== null ? ` · ${t('{{due}} due', { due })}` : ''} <WorkspaceIcon name="review" size={18} /></Link>
+        <Link className={styles.secondary} to={learnRoutes.smartPractice}>{t('Smart Practice')}</Link>
       </div>
     </div><Mascot mascotId="quizzy" className={styles.bannerMascot} /></section>
-    <div className={styles.pageToolbar}><div><h2>{mine ? 'My quiz sets' : 'Explore quizzes'}</h2><p className={styles.muted}>{mine ? 'Your own collections and their questions.' : 'Public collections you can learn from today.'}</p></div><Link className={styles.primary} to={learnRoutes.create}>+ Create Quiz</Link></div>
-    <div className={styles.filters}><label>Search quizzes<input type="search" value={query} placeholder="Title, description or creator" onChange={e => setQuery(e.target.value)} /></label><label>Category<select value={category} onChange={e => setCategory(e.target.value)}><option value="">All categories</option>{categories.data?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Sort by<select value={sort} onChange={e => setSort(e.target.value)}><option value="newest">Newest first</option><option value="title">Title A–Z</option><option value="questions">Question count</option></select></label></div>
-    {categories.error && <LearnError message="Categories could not be loaded. You can still browse quizzes." retry={categories.retry} />}
-    <p className={styles.muted}>{library.items.length} quizzes loaded. Load more to see more.</p>
+    <div className={styles.pageToolbar}><div><h2>{mine ? t('My quiz sets') : t('Explore quizzes')}</h2><p className={styles.muted}>{mine ? t('Your own collections and their questions.') : t('Public collections you can learn from today.')}</p></div><Link className={styles.primary} to={learnRoutes.create}>+ {t('Create Quiz')}</Link></div>
+    <div className={styles.filters}><label>{t('Search quizzes')}<input type="search" value={query} placeholder={t('Title, description or creator')} onChange={e => setQuery(e.target.value)} /></label><label>{t('Category')}<select value={category} onChange={e => setCategory(e.target.value)}><option value="">{t('All categories')}</option>{categories.data?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>{t('Sort by')}<select value={sort} onChange={e => setSort(e.target.value)}><option value="newest">{t('Newest first')}</option><option value="title">{t('Title A–Z')}</option><option value="questions">{t('Question count')}</option></select></label></div>
+    {categories.error && <LearnError message={t('Categories could not be loaded. You can still browse quizzes.')} retry={categories.retry} />}
+    <p className={styles.muted}>{t('{{loaded}} quizzes loaded. Load more to see more.', { loaded: library.items.length })}</p>
     {library.error && <LearnError message={library.error} retry={library.loadMore} />}
     <div className={styles.quizGrid}>{results.map(quiz => <QuizCard key={quiz.id} quiz={quiz} mine={mine && quiz.creatorId === userId} onDelete={() => { setError(''); setDeleting(quiz); }} />)}</div>
     {library.loading && <LearnLoading />}
-    {!library.loading && !library.error && results.length === 0 && <LearnEmpty title={library.items.length ? 'No loaded quizzes match.' : mine ? 'Make room for your first quiz.' : 'No quizzes here yet.'}>{library.items.length ? 'Try a different search, or load more quizzes.' : mine ? 'Create a quiz, add questions and prepare them for approval.' : 'Check back when a public quiz is available.'}</LearnEmpty>}
-    {!library.loading && library.hasMore && !library.error && <button type="button" className={styles.secondary} onClick={library.loadMore}>Load more quizzes</button>}
-    {!library.loading && !library.hasMore && library.items.length > 0 && <p className={styles.small}>You’ve reached the end of this collection.</p>}
-    {deleting && <LearnDialog title="Delete this quiz?" busy={busy} onClose={() => setDeleting(null)}><p className={styles.body}>This permanently deletes “{deleting.title}” and its questions. Saved learning history may prevent deletion.</p>{error && <LearnError message={error} />}<div className={styles.actions}><button type="button" className={styles.secondary} disabled={busy} onClick={() => setDeleting(null)}>Keep quiz</button><button type="button" className={styles.danger} disabled={busy} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Delete quiz and questions'}</button></div></LearnDialog>}
+    {!library.loading && !library.error && results.length === 0 && <LearnEmpty title={library.items.length ? t('No loaded quizzes match.') : mine ? t('Make room for your first quiz.') : t('No quizzes here yet.')}>{library.items.length ? t('Try a different search, or load more quizzes.') : mine ? t('Create a quiz, add questions and prepare them for approval.') : t('Check back when a public quiz is available.')}</LearnEmpty>}
+    {!library.loading && library.hasMore && !library.error && <button type="button" className={styles.secondary} onClick={library.loadMore}>{t('Load more quizzes')}</button>}
+    {!library.loading && !library.hasMore && library.items.length > 0 && <p className={styles.small}>{t("You've reached the end of this collection.")}</p>}
+    {deleting && <LearnDialog title={t('Delete this quiz?')} busy={busy} onClose={() => setDeleting(null)}><p className={styles.body}>{t('This permanently deletes “{{title}}” and its questions. Saved learning history may prevent deletion.', { title: deleting.title })}</p>{error && <LearnError message={error} />}<div className={styles.actions}><button type="button" className={styles.secondary} disabled={busy} onClick={() => setDeleting(null)}>{t('Keep quiz')}</button><button type="button" className={styles.danger} disabled={busy} onClick={() => void remove()}>{busy ? t('Deleting…') : t('Delete quiz and questions')}</button></div></LearnDialog>}
   </div>;
 }

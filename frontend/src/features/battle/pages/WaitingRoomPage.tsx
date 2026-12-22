@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocalizedMessage } from '@/i18n/useLocalizedMessage';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { normalizeApiError } from '@/shared/api/apiError';
 import { WorkspaceIcon } from '@/shared/components/ui/WorkspaceIcon';
@@ -11,7 +13,7 @@ import { QuizPickerPanel, useQuizPicker } from '../components/QuizPicker';
 import { RoomChat } from '../components/RoomChat';
 import { useRoomSocket } from '../hooks/useRoomSocket';
 import { invokeRoom, stopRoomSocket } from '../realtime/roomSocket';
-import { quizLabel } from '../utils/battleFormat';
+import { connectionStatusLabel, quizLabel, roomStatusLabel } from '../utils/battleFormat';
 import type { ActiveRoom, BattlePlayer, BattleRoom, ChatMessage, RoomSnapshot } from '../types/battle.types';
 import styles from '../styles/Battle.module.css';
 
@@ -35,6 +37,8 @@ function roomQuizLabel(room: BattleRoom): string {
 }
 
 export function WaitingRoomPage() {
+  const { t } = useTranslation();
+  const localize = useLocalizedMessage();
   const { roomId: roomIdParam } = useParams();
   const roomId = Number(roomIdParam);
   const navigate = useNavigate();
@@ -213,7 +217,7 @@ export function WaitingRoomPage() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      setNotice(`Room code: ${room.roomCode}`);
+      setNotice(t('Room code: {{code}}', { code: room.roomCode }));
     }
   };
 
@@ -269,38 +273,38 @@ export function WaitingRoomPage() {
   };
 
   if (!Number.isFinite(roomId)) return <RoomLoadError message="That room link is not valid." />;
-  if (rooms.resource.status === 'loading') return <div className={styles.page}><div className={styles.loadingState} role="status"><span className={styles.spinner} />Opening the room…</div></div>;
+  if (rooms.resource.status === 'loading') return <div className={styles.page}><div className={styles.loadingState} role="status"><span className={styles.spinner} />{t('Opening the room…')}</div></div>;
   if (rooms.resource.status === 'error') return <div className={styles.page}><div className={styles.emptyState} role="alert">
     <span className={styles.emptyIcon}><WorkspaceIcon name={elsewhere ? 'door' : 'lock'} size={26} /></span>
-    <strong>{elsewhere ? "You're already in another room" : 'This room could not be opened'}</strong>
+    <strong>{elsewhere ? t("You're already in another room") : t('This room could not be opened')}</strong>
     <p>{elsewhere
-      ? `You are currently active in ${elsewhere.roomTitle?.trim() || `Room #${elsewhere.roomId}`}. An old room link never rejoins it automatically.`
-      : rooms.resource.error}</p>
+      ? t('You are currently active in {{room}}. An old room link never rejoins it automatically.', { room: elsewhere.roomTitle?.trim() || t('battle.roomNumber', { id: elsewhere.roomId }) })
+      : localize(rooms.resource.error)}</p>
     <div className={styles.headerActions}>
-      {elsewhere?.resumePath && <Link className={styles.primaryAction} to={elsewhere.resumePath}>Return to current room</Link>}
-      <button type="button" className={styles.secondaryAction} onClick={refresh}>Try again</button>
-      <Link className={styles.secondaryAction} to="/battle/rooms">Back to rooms</Link>
+      {elsewhere?.resumePath && <Link className={styles.primaryAction} to={elsewhere.resumePath}>{t('Return to current room')}</Link>}
+      <button type="button" className={styles.secondaryAction} onClick={refresh}>{t('Try again')}</button>
+      <Link className={styles.secondaryAction} to="/battle/rooms">{t('Back to rooms')}</Link>
     </div>
   </div></div>;
   if (!room) return <RoomLoadError message="This room could not be found." />;
 
   if (kicked) return <div className={styles.page}><div className={styles.emptyState} role="alert">
     <span className={styles.emptyIcon}><WorkspaceIcon name="door" size={26} /></span>
-    <strong>You were removed from this room</strong>
-    <p>The host ended your place in the lobby. Your learning progress is untouched.</p>
-    <Link className={styles.primaryAction} to="/battle/rooms">Back to rooms</Link>
+    <strong>{t('You were removed from this room')}</strong>
+    <p>{t('The host ended your place in the lobby. Your learning progress is untouched.')}</p>
+    <Link className={styles.primaryAction} to="/battle/rooms">{t('Back to rooms')}</Link>
   </div></div>;
 
   if (!isMember) return <div className={styles.page}><div className={styles.emptyState} role="alert">
     <span className={styles.emptyIcon}><WorkspaceIcon name="lock" size={26} /></span>
-    <strong>You are not in this room</strong>
+    <strong>{t('You are not in this room')}</strong>
     <p>{elsewhere
-      ? `This account is currently active in ${elsewhere.roomTitle?.trim() || `Room #${elsewhere.roomId}`}.`
-      : 'Join with the room code, or open a public room from the browser.'}</p>
+      ? t('This account is currently active in {{room}}.', { room: elsewhere.roomTitle?.trim() || t('battle.roomNumber', { id: elsewhere.roomId }) })
+      : t('Join with the room code, or open a public room from the browser.')}</p>
     <div className={styles.headerActions}>
-      {elsewhere?.resumePath && <Link className={styles.primaryAction} to={elsewhere.resumePath}>Return to current room</Link>}
-      <Link className={elsewhere ? styles.secondaryAction : styles.primaryAction} to="/battle/rooms">Find a room</Link>
-      <Link className={styles.secondaryAction} to="/battle">Battle Arena</Link>
+      {elsewhere?.resumePath && <Link className={styles.primaryAction} to={elsewhere.resumePath}>{t('Return to current room')}</Link>}
+      <Link className={elsewhere ? styles.secondaryAction : styles.primaryAction} to="/battle/rooms">{t('Find a room')}</Link>
+      <Link className={styles.secondaryAction} to="/battle">{t('Battle Arena')}</Link>
     </div>
   </div></div>;
 
@@ -313,51 +317,51 @@ export function WaitingRoomPage() {
   return <div className={styles.waitingPage}>
     <header className={styles.roomHeader}>
       <div className={styles.roomHeaderMain}>
-        <Link className={styles.backLink} to="/battle/rooms"><WorkspaceIcon name="arrow" size={17} />All rooms</Link>
+        <Link className={styles.backLink} to="/battle/rooms"><WorkspaceIcon name="arrow" size={17} />{t('All rooms')}</Link>
         <div className={styles.roomTitleRow}>
           <h1>{room.title}</h1>
-          <span className={styles.roomStatus} data-status={room.status}>{room.status === 'Waiting' ? 'Waiting for players' : room.status === 'Finished' ? 'Match finished' : room.status === 'Aborted' ? 'Interrupted' : room.status}</span>
+          <span className={styles.roomStatus} data-status={room.status}>{room.status === 'Waiting' ? t('Waiting for players') : room.status === 'Finished' ? t('Match finished') : room.status === 'Aborted' ? t('Interrupted') : roomStatusLabel(room.status)}</span>
         </div>
         <p className={styles.roomHeaderMeta}>
           <span><WorkspaceIcon name="book" size={15} />{roomQuizLabel(room)}</span>
-          <span><WorkspaceIcon name={room.isPublic ? 'users' : 'lock'} size={15} />{room.isPublic ? 'Public room' : 'Private room'}</span>
-          <span><WorkspaceIcon name="clock" size={15} />{room.timePerQuestion}s per question</span>
+          <span><WorkspaceIcon name={room.isPublic ? 'users' : 'lock'} size={15} />{room.isPublic ? t('Public room') : t('Private room')}</span>
+          <span><WorkspaceIcon name="clock" size={15} />{t('battle.secondsPerQuestion', { seconds: room.timePerQuestion })}</span>
         </p>
       </div>
       <div className={styles.roomCodeBlock}>
-        <span>Room code</span>
+        <span>{t('Room code')}</span>
         <strong>{room.roomCode}</strong>
         <button type="button" className={styles.secondaryAction} onClick={() => void copyCode()}>
-          <WorkspaceIcon name={copied ? 'check' : 'copy'} size={17} />{copied ? 'Copied' : 'Copy code'}
+          <WorkspaceIcon name={copied ? 'check' : 'copy'} size={17} />{copied ? t('Copied') : t('Copy code')}
         </button>
       </div>
     </header>
 
     <div className={styles.connectionStrip} data-status={socketStatus}>
       <span className={styles.connectionDot} />
-      {socketStatus === 'connected' ? 'Live updates on' : socketStatus === 'connecting' ? 'Connecting to the room…' : socketStatus === 'reconnecting' ? 'Reconnecting to the room…' : 'Live updates offline'}
+      {socketStatus === 'connected' ? t('Live updates on') : socketStatus === 'connecting' ? t('Connecting to the room…') : socketStatus === 'reconnecting' ? t('Reconnecting to the room…') : t('Live updates offline')}
       <span className={styles.playerCounter}><WorkspaceIcon name="users" size={16} />{room.players.length} / {room.maxPlayers}</span>
     </div>
 
-    {notice && <div className={styles.errorNotice} role="alert"><WorkspaceIcon name="info" size={18} /><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label="Dismiss"><WorkspaceIcon name="close" size={16} /></button></div>}
-    {settingsNotice && <div className={styles.warningNotice} role="status"><WorkspaceIcon name="info" size={18} /><span>{settingsNotice}</span><button type="button" onClick={() => setSettingsNotice(null)} aria-label="Dismiss"><WorkspaceIcon name="close" size={16} /></button></div>}
-    {socketError && <div className={styles.warningNotice} role="status"><WorkspaceIcon name="info" size={18} /><span>{socketError}</span></div>}
+    {notice && <div className={styles.errorNotice} role="alert"><WorkspaceIcon name="info" size={18} /><span>{localize(notice)}</span><button type="button" onClick={() => setNotice(null)} aria-label={t('Dismiss')}><WorkspaceIcon name="close" size={16} /></button></div>}
+    {settingsNotice && <div className={styles.warningNotice} role="status"><WorkspaceIcon name="info" size={18} /><span>{localize(settingsNotice)}</span><button type="button" onClick={() => setSettingsNotice(null)} aria-label={t('Dismiss')}><WorkspaceIcon name="close" size={16} /></button></div>}
+    {socketError && <div className={styles.warningNotice} role="status"><WorkspaceIcon name="info" size={18} /><span>{localize(socketError)}</span></div>}
 
     {room.status === 'Finished' && <section className={styles.finishedPanel}>
       <span className={styles.panelIcon}><WorkspaceIcon name="trophy" size={22} /></span>
-      <div><h2>The match has ended</h2><p>See the final standings and your answer review. {isHost ? 'Prepare a rematch when everyone is ready.' : 'The host can prepare a rematch.'}</p></div>
+      <div><h2>{t('The match has ended')}</h2><p>{t('See the final standings and your answer review.')} {isHost ? t('Prepare a rematch when everyone is ready.') : t('The host can prepare a rematch.')}</p></div>
       <div className={styles.headerActions}>
-        <Link className={styles.primaryAction} to={`/battle/rooms/${room.id}/results`}>View results</Link>
-        {isHost && <button type="button" className={styles.secondaryAction} disabled={busy === 'reset'} onClick={() => void resetRoom()}>{busy === 'reset' ? 'Preparing…' : 'Prepare rematch'}</button>}
+        <Link className={styles.primaryAction} to={`/battle/rooms/${room.id}/results`}>{t('View results')}</Link>
+        {isHost && <button type="button" className={styles.secondaryAction} disabled={busy === 'reset'} onClick={() => void resetRoom()}>{busy === 'reset' ? t('Preparing…') : t('Prepare rematch')}</button>}
       </div>
     </section>}
 
     {room.status === 'Aborted' && <section className={styles.finishedPanel} data-tone="coral">
       <span className={styles.panelIcon}><WorkspaceIcon name="info" size={22} /></span>
-      <div><h2>The battle was interrupted</h2><p>The server could not keep this match running. No result was fabricated. {isHost ? 'You can prepare the room for a new match.' : 'The host can prepare the room for a new match.'}</p></div>
+      <div><h2>{t('The battle was interrupted')}</h2><p>{t('The server could not keep this match running. No result was fabricated.')} {isHost ? t('You can prepare the room for a new match.') : t('The host can prepare the room for a new match.')}</p></div>
       <div className={styles.headerActions}>
-        {isHost && <button type="button" className={styles.primaryAction} disabled={busy === 'reset'} onClick={() => void resetRoom()}>{busy === 'reset' ? 'Preparing…' : 'Prepare new match'}</button>}
-        <Link className={styles.secondaryAction} to="/battle/rooms">Back to rooms</Link>
+        {isHost && <button type="button" className={styles.primaryAction} disabled={busy === 'reset'} onClick={() => void resetRoom()}>{busy === 'reset' ? t('Preparing…') : t('Prepare new match')}</button>}
+        <Link className={styles.secondaryAction} to="/battle/rooms">{t('Back to rooms')}</Link>
       </div>
     </section>}
 
@@ -366,7 +370,7 @@ export function WaitingRoomPage() {
         <section className={styles.rosterPanel} aria-labelledby="players-title">
           <div className={styles.panelHeading}>
             <span className={styles.panelIcon}><WorkspaceIcon name="users" size={18} /></span>
-            <div><h2 id="players-title">Players</h2><p>{everyoneReady ? 'Everyone is ready.' : 'The host is always ready. Other players ready up before the start.'}</p></div>
+            <div><h2 id="players-title">{t('Players')}</h2><p>{everyoneReady ? t('Everyone is ready.') : t('The host is always ready. Other players ready up before the start.')}</p></div>
           </div>
           <ul className={styles.rosterList}>
             {room.players.map(player => {
@@ -374,16 +378,16 @@ export function WaitingRoomPage() {
               return <li key={player.userId} className={styles.rosterRow} data-you={player.userId === userId}>
                 <BattleAvatar name={player.username} url={player.avatarUrl} size={44} tone={playerIsHost ? 'mint' : 'violet'} />
                 <div className={styles.rosterIdentity}>
-                  <strong>{player.username}{player.userId === userId ? ' (You)' : ''}</strong>
+                  <strong>{player.username}{player.userId === userId ? ` ${t('(You)')}` : ''}</strong>
                   <span>
-                    {playerIsHost && <em className={styles.hostTag}><WorkspaceIcon name="crown" size={13} />Host</em>}
-                    <span className={styles.connection} data-status={player.connectionStatus}>{player.connectionStatus === 'Online' ? 'Online' : player.connectionStatus}</span>
+                    {playerIsHost && <em className={styles.hostTag}><WorkspaceIcon name="crown" size={13} />{t('Host')}</em>}
+                    <span className={styles.connection} data-status={player.connectionStatus}>{connectionStatusLabel(player.connectionStatus)}</span>
                   </span>
                 </div>
-                <span className={styles.readyBadge} data-ready={playerIsHost || player.isReady}>{playerIsHost || player.isReady ? 'Ready' : 'Not ready'}</span>
+                <span className={styles.readyBadge} data-ready={playerIsHost || player.isReady}>{playerIsHost || player.isReady ? t('Ready') : t('Not ready')}</span>
                 {isHost && !playerIsHost && <div className={styles.rosterActions}>
-                  <button type="button" className={styles.miniAction} onClick={() => setPending({ kind: 'transfer', player })}>Transfer host</button>
-                  <button type="button" className={styles.miniDanger} onClick={() => setPending({ kind: 'kick', player })}>Remove</button>
+                  <button type="button" className={styles.miniAction} onClick={() => setPending({ kind: 'transfer', player })}>{t('Transfer host')}</button>
+                  <button type="button" className={styles.miniDanger} onClick={() => setPending({ kind: 'kick', player })}>{t('Remove')}</button>
                 </div>}
               </li>;
             })}
@@ -392,29 +396,29 @@ export function WaitingRoomPage() {
           <div className={styles.lobbyActions}>
             {isHost
               ? <button type="button" className={styles.primaryAction} disabled={!canStart} onClick={() => void startBattle()}>
-                {busy === 'start' ? 'Starting…' : <><WorkspaceIcon name="play" size={18} />Start battle</>}
+                {busy === 'start' ? t('Starting…') : <><WorkspaceIcon name="play" size={18} />{t('Start battle')}</>}
               </button>
               : <button type="button" className={me?.isReady ? styles.secondaryAction : styles.primaryAction} disabled={busy === 'ready'} onClick={() => void toggleReady()}>
-                {busy === 'ready' ? 'Saving…' : me?.isReady ? 'Mark as not ready' : 'I’m ready'}
+                {busy === 'ready' ? t('Saving…') : me?.isReady ? t('Mark as not ready') : t("I'm ready")}
               </button>}
-            <button type="button" className={styles.textAction} onClick={() => setPending({ kind: 'leave' })}>Leave room</button>
+            <button type="button" className={styles.textAction} onClick={() => setPending({ kind: 'leave' })}>{t('Leave room')}</button>
           </div>
-          {isHost && !everyoneReady && <p className={styles.fieldHint}>Every other player must be ready before the battle can start. The host is always ready.</p>}
+          {isHost && !everyoneReady && <p className={styles.fieldHint}>{t('Every other player must be ready before the battle can start. The host is always ready.')}</p>}
         </section>
 
         <section className={styles.settingsPanel} aria-labelledby="room-settings-title">
           <div className={styles.panelHeading}>
             <span className={styles.panelIcon}><WorkspaceIcon name="settings" size={18} /></span>
-            <div><h2 id="room-settings-title">Room settings</h2><p>Only the host can change these.</p></div>
+            <div><h2 id="room-settings-title">{t('Room settings')}</h2><p>{t('Only the host can change these.')}</p></div>
           </div>
           <dl className={styles.summaryList}>
-            <div><dt>Quiz</dt><dd>{roomQuizLabel(room)}</dd></div>
-            <div><dt>Questions</dt><dd>{room.questionCount}</dd></div>
-            <div><dt>Per question</dt><dd>{room.timePerQuestion}s</dd></div>
-            <div><dt>Capacity</dt><dd>{room.maxPlayers} players</dd></div>
-            <div><dt>Visibility</dt><dd>{room.isPublic ? 'Public' : 'Private code'}</dd></div>
+            <div><dt>{t('Quiz')}</dt><dd>{roomQuizLabel(room)}</dd></div>
+            <div><dt>{t('Questions')}</dt><dd>{room.questionCount}</dd></div>
+            <div><dt>{t('Per question')}</dt><dd>{t('battle.secondsShort', { count: room.timePerQuestion })}</dd></div>
+            <div><dt>{t('Capacity')}</dt><dd>{t('battle.playerCount', { count: room.maxPlayers })}</dd></div>
+            <div><dt>{t('Visibility')}</dt><dd>{room.isPublic ? t('Public') : t('Private code')}</dd></div>
           </dl>
-          {isHost && <button type="button" className={styles.secondaryAction} onClick={() => setSettingsOpen(true)}>Edit settings &amp; quiz</button>}
+          {isHost && <button type="button" className={styles.secondaryAction} onClick={() => setSettingsOpen(true)}>{t('Edit settings & quiz')}</button>}
         </section>
 
         <RoomChat messages={messages} players={room.players} onSend={sendChat} disabled={!canChat} rateLimited={rateLimited} />
@@ -422,19 +426,19 @@ export function WaitingRoomPage() {
     </>}
 
     {pending && <BattleDialog
-      title={pending.kind === 'leave' ? 'Leave this room?' : pending.kind === 'kick' ? `Remove ${pending.player.username}?` : `Make ${pending.player.username} the host?`}
+      title={pending.kind === 'leave' ? t('Leave this room?') : pending.kind === 'kick' ? t('battle.removePlayerTitle', { name: pending.player.username }) : t('battle.makeHostTitle', { name: pending.player.username })}
       busy={busy === 'pending'}
       onClose={() => setPending(null)}
       footer={<>
-        <button type="button" className={styles.secondaryAction} disabled={busy === 'pending'} onClick={() => setPending(null)}>Cancel</button>
+        <button type="button" className={styles.secondaryAction} disabled={busy === 'pending'} onClick={() => setPending(null)}>{t('Cancel')}</button>
         <button type="button" className={pending.kind === 'transfer' ? styles.primaryAction : styles.dangerAction} disabled={busy === 'pending'} onClick={() => void confirmPending()}>
-          {busy === 'pending' ? 'Working…' : pending.kind === 'leave' ? 'Leave room' : pending.kind === 'kick' ? 'Remove player' : 'Transfer host'}
+          {busy === 'pending' ? t('Working…') : pending.kind === 'leave' ? t('Leave room') : pending.kind === 'kick' ? t('Remove player') : t('Transfer host')}
         </button>
       </>}>
       <p className={styles.dialogCopy}>
-        {pending.kind === 'leave' && 'Your seat in this lobby will be removed. Any history from finished matches stays in your profile.'}
-        {pending.kind === 'kick' && 'They will be removed from the lobby immediately. This only affects this room.'}
-        {pending.kind === 'transfer' && 'You will become a regular player and they will control settings, removal and the start of the battle.'}
+        {pending.kind === 'leave' && t('Your seat in this lobby will be removed. Any history from finished matches stays in your profile.')}
+        {pending.kind === 'kick' && t('They will be removed from the lobby immediately. This only affects this room.')}
+        {pending.kind === 'transfer' && t('You will become a regular player and they will control settings, removal and the start of the battle.')}
       </p>
     </BattleDialog>}
 
@@ -443,6 +447,8 @@ export function WaitingRoomPage() {
 }
 
 function SettingsDialog({ room, onClose, onSaved }: { room: BattleRoom; onClose: () => void; onSaved: (room: BattleRoom) => void }) {
+  const { t } = useTranslation();
+  const localize = useLocalizedMessage();
   const picker = useQuizPicker(room.quizSetId);
   const { selectedId, selectedQuiz, approved, detail } = picker;
   const [count, setCount] = useState(room.questionCount);
@@ -452,7 +458,7 @@ function SettingsDialog({ room, onClose, onSaved }: { room: BattleRoom; onClose:
 
   const selectedTitle = selectedQuiz?.title
     ?? (selectedId === room.quizSetId ? room.quizSetTitle : null)
-    ?? (selectedId ? `Quiz #${selectedId}` : 'Choose a quiz');
+    ?? (selectedId ? t('battle.quizNumber', { id: selectedId }) : t('Choose a quiz'));
   const approvedKnown = detail.resource.status === 'success' && approved !== null;
   const countValid = count >= 5 && count <= 50 && approvedKnown && count <= (approved ?? 0);
   const timeValid = time >= 10 && time <= 60;
@@ -476,61 +482,63 @@ function SettingsDialog({ room, onClose, onSaved }: { room: BattleRoom; onClose:
     }
   };
 
-  return <BattleDialog title="Edit room settings" busy={busy} onClose={onClose} wide
+  return <BattleDialog title={t('Edit room settings')} busy={busy} onClose={onClose} wide
     footer={<>
-      <button type="button" className={styles.secondaryAction} disabled={busy} onClick={onClose}>Cancel</button>
-      <button type="button" className={styles.primaryAction} disabled={!canSave} onClick={() => void save()}>{busy ? 'Saving…' : 'Save changes'}</button>
+      <button type="button" className={styles.secondaryAction} disabled={busy} onClick={onClose}>{t('Cancel')}</button>
+      <button type="button" className={styles.primaryAction} disabled={!canSave} onClick={() => void save()}>{busy ? t('Saving…') : t('Save changes')}</button>
     </>}>
     <div className={styles.settingsCurrentQuiz}>
-      <span className={styles.selectedBadge}>Current quiz</span>
-      <strong>{room.quizSetTitle?.trim() || (room.quizSetId ? `Quiz #${room.quizSetId}` : 'Not set')}</strong>
-      <p className={styles.fieldHint}>The room code, members and host stay the same. Only the next match uses the new configuration.</p>
+      <span className={styles.selectedBadge}>{t('Current quiz')}</span>
+      <strong>{room.quizSetTitle?.trim() || (room.quizSetId ? t('battle.quizNumber', { id: room.quizSetId }) : t('Not set'))}</strong>
+      <p className={styles.fieldHint}>{t('The room code, members and host stay the same. Only the next match uses the new configuration.')}</p>
     </div>
 
     <div className={styles.panelHeading}>
       <span className={styles.panelIcon}><WorkspaceIcon name="book" size={18} /></span>
-      <div><h2>Change quiz</h2><p>Only approved questions can be used. Your own quizzes and public quizzes are eligible.</p></div>
+      <div><h2>{t('Change quiz')}</h2><p>{t('Only approved questions can be used. Your own quizzes and public quizzes are eligible.')}</p></div>
     </div>
 
     <QuizPickerPanel picker={picker} />
 
-    {selectedId !== null && detail.resource.status === 'loading' && <div className={styles.loadingState} role="status"><span className={styles.spinner} />Checking approved questions…</div>}
+    {selectedId !== null && detail.resource.status === 'loading' && <div className={styles.loadingState} role="status"><span className={styles.spinner} />{t('Checking approved questions…')}</div>}
     {selectedId !== null && detail.resource.status === 'error' && <div className={styles.inlineError} role="alert">
       <span>{selectedId === room.quizSetId
-        ? `This quiz is not available to your account. Choose one of your quizzes or a public quiz. (${detail.resource.error})`
-        : `Approved question counts could not be loaded for this quiz. (${detail.resource.error})`}</span>
-      <button type="button" onClick={detail.retry}>Retry</button>
+        ? t('This quiz is not available to your account. Choose one of your quizzes or a public quiz. ({{error}})', { error: localize(detail.resource.error ?? '') })
+        : t('Approved question counts could not be loaded for this quiz. ({{error}})', { error: localize(detail.resource.error ?? '') })}</span>
+      <button type="button" onClick={detail.retry}>{t('Retry')}</button>
     </div>}
 
     {approvedKnown && <p className={styles.fieldHint}>
-      <strong>{selectedTitle}</strong> has {approved} approved question{approved === 1 ? '' : 's'}.
-      {selectedId === room.quizSetId ? ' This is the quiz currently assigned to the room.' : ' Saving replaces the quiz for the next match.'}
+      <strong>{selectedTitle}</strong> · {t('battle.approvedCount', { count: approved ?? 0 })}.
+      {selectedId === room.quizSetId ? ` ${t('This is the quiz currently assigned to the room.')}` : ` ${t('Saving replaces the quiz for the next match.')}`}
     </p>}
 
     <div className={styles.fieldRow}>
       <label className={styles.field}>
-        <span>Questions</span>
+        <span>{t('Questions')}</span>
         <input type="number" min={5} max={50} value={count} onChange={event => setCount(Number(event.target.value))} />
-        <small>5–50{approved !== null ? ` · ${approved} approved available` : ''}</small>
+        <small>{approved !== null ? t('battle.questionsAvailable', { available: approved }) : '5–50'}</small>
       </label>
       <label className={styles.field}>
-        <span>Seconds per question</span>
+        <span>{t('Seconds per question')}</span>
         <input type="number" min={10} max={60} step={5} value={time} onChange={event => setTime(Number(event.target.value))} />
         <small>10–60</small>
       </label>
     </div>
 
-    {approvedKnown && count > approved && <p className={styles.fieldError}>This quiz only has {approved} approved questions. Lower the question count before saving.</p>}
-    {!approvedKnown && selectedId !== null && detail.resource.status === 'success' && <p className={styles.fieldError}>This quiz has no approved questions yet. Choose another quiz.</p>}
-    {error && <p className={styles.fieldError} role="alert">{error}</p>}
+    {approvedKnown && count > approved && <p className={styles.fieldError}>{t('battle.lowerCount', { count: approved ?? 0 })}</p>}
+    {!approvedKnown && selectedId !== null && detail.resource.status === 'success' && <p className={styles.fieldError}>{t('This quiz has no approved questions yet. Choose another quiz.')}</p>}
+    {error && <p className={styles.fieldError} role="alert">{localize(error)}</p>}
   </BattleDialog>;
 }
 
 function RoomLoadError({ message }: { message: string }) {
+  const { t } = useTranslation();
+  const localize = useLocalizedMessage();
   return <div className={styles.page}><div className={styles.emptyState}>
     <span className={styles.emptyIcon}><WorkspaceIcon name="lock" size={26} /></span>
-    <strong>Room unavailable</strong>
-    <p>{message}</p>
-    <Link className={styles.primaryAction} to="/battle/rooms">Back to rooms</Link>
+    <strong>{t('Room unavailable')}</strong>
+    <p>{localize(message)}</p>
+    <Link className={styles.primaryAction} to="/battle/rooms">{t('Back to rooms')}</Link>
   </div></div>;
 }

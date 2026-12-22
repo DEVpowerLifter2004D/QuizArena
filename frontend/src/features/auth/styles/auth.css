@@ -1105,10 +1105,15 @@ footer.auth-footer {
 
   .auth-menu-toggle {
     display: grid;
+    margin-left: 0;
   }
 
   .auth-header-inner {
     gap: 12px;
+  }
+
+  .auth-header-inner > [data-language] {
+    margin-left: auto;
   }
 
   .auth-brand {

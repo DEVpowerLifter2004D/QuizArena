@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { normalizeApiError } from '@/shared/api/apiError';
 import { authApi } from '../api/auth.api';
@@ -25,6 +26,7 @@ import type { FieldErrors } from '../validation/authValidation';
 type RegisterStep = 'email' | 'details';
 
 export function RegisterPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { remaining, start, stop } = useCountdown();
 
@@ -103,7 +105,7 @@ export function RegisterPage() {
     try {
       await authApi.sendVerification({ email: target });
       setVerifiedEmail(target);
-      setInfo(`We sent a 6-digit code to ${target}. It expires in 10 minutes.`);
+      setInfo(t('We sent a 6-digit code to {{email}}. It expires in 10 minutes.', { email: target }));
       setStep('details');
       start(RESEND_COOLDOWN_SECONDS);
     } catch (error) {
@@ -125,7 +127,7 @@ export function RegisterPage() {
     setFormError('');
     try {
       await authApi.sendVerification({ email: verifiedEmail });
-      setInfo(`A new code is on its way to ${verifiedEmail}.`);
+      setInfo(t('A new code is on its way to {{email}}.', { email: verifiedEmail }));
       setErrors({});
       start(RESEND_COOLDOWN_SECONDS);
     } catch (error) {
@@ -174,7 +176,7 @@ export function RegisterPage() {
         // username/email, invalid OTP) as unhandled exceptions, so they arrive
         // as a generic 500. Guide the user without inventing a server detail.
         setFormError(
-          'We could not create your account. The username or email may already be in use, or the verification code may have expired. Request a new code and try again.',
+          t('We could not create your account. The username or email may already be in use, or the verification code may have expired. Request a new code and try again.'),
         );
         return;
       }
@@ -199,13 +201,13 @@ export function RegisterPage() {
     <>
       <div className="auth-card-head">
         <p className="auth-eyebrow">
-          {isEmailStep ? 'Create account · step 1 of 2' : 'Verify & finish · step 2 of 2'}
+          {isEmailStep ? t('Create account · step 1 of 2') : t('Verify & finish · step 2 of 2')}
         </p>
-        <h1 className="auth-title">Start your adventure!</h1>
+        <h1 className="auth-title">{t('Start your adventure!')}</h1>
         <p className="auth-subtitle">
           {isEmailStep
-            ? 'Create your account and begin your learning journey. First, verify your email.'
-            : 'Your code is in your inbox. Finish the details below to claim your username.'}
+            ? t('Create your account and begin your learning journey. First, verify your email.')
+            : t('Your code is in your inbox. Finish the details below to claim your username.')}
         </p>
       </div>
 
@@ -220,7 +222,7 @@ export function RegisterPage() {
           <form className="auth-form" onSubmit={handleSendCode} noValidate>
             <AuthField
               id="register-email"
-              label="Gmail address"
+              label={t('Gmail address')}
               type="email"
               value={email}
               onChange={(event) => {
@@ -228,7 +230,7 @@ export function RegisterPage() {
                 setErrors((previous) => clearFieldError(previous, 'email'));
               }}
               error={errors.email}
-              hint="Gmail addresses only. We will send a 6-digit code that expires in 10 minutes."
+              hint={t('Gmail addresses only. We will send a 6-digit code that expires in 10 minutes.')}
               autoComplete="email"
               inputMode="email"
               autoCapitalize="none"
@@ -240,42 +242,42 @@ export function RegisterPage() {
 
             <AuthSubmitButton
               isSubmitting={isSending}
-              loadingLabel="Sending code…"
+              loadingLabel={t('Sending code…')}
             >
-              Send verification code
+              {t('Send verification code')}
             </AuthSubmitButton>
           </form>
 
           <p className="auth-switch">
-            Already have an account? <Link to="/login">Sign in</Link>
+            {t('Already have an account?')} <Link to="/login">{t('Sign in')}</Link>
           </p>
         </div>
       ) : (
         <div className="auth-step" key="details-step">
           <div className="auth-email-chip">
             <span>
-              Code sent to <strong>{verifiedEmail}</strong>
+              {t('Code sent to')} <strong>{verifiedEmail}</strong>
             </span>
             <button
               type="button"
               className="auth-text-button"
               onClick={handleChangeEmail}
             >
-              Change
+              {t('Change')}
             </button>
           </div>
 
           <form className="auth-form" onSubmit={handleRegister} noValidate>
             <AuthField
               id="register-username"
-              label="Username"
+              label={t('Username')}
               value={username}
               onChange={(event) => {
                 setUsername(event.target.value);
                 setErrors((previous) => clearFieldError(previous, 'username'));
               }}
               error={errors.username}
-              hint="3–50 characters. Letters, numbers and underscores only."
+              hint={t('3–50 characters. Letters, numbers and underscores only.')}
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
@@ -286,7 +288,7 @@ export function RegisterPage() {
 
             <AuthField
               id="register-verificationCode"
-              label="Verification code"
+              label={t('Verification code')}
               value={verificationCode}
               onChange={(event) => {
                 setVerificationCode(
@@ -307,11 +309,11 @@ export function RegisterPage() {
 
             <div className="auth-code-meta">
               <span className="auth-hint">
-                Check your inbox and spam folder. Codes expire after 10 minutes.
+                {t('Check your inbox and spam folder. Codes expire after 10 minutes.')}
               </span>
               {remaining > 0 ? (
                 <span className="auth-hint" aria-live="off">
-                  Resend in {formatCountdown(remaining)}
+                  {t('Resend in {{time}}', { time: formatCountdown(remaining) })}
                 </span>
               ) : (
                 <button
@@ -320,14 +322,14 @@ export function RegisterPage() {
                   onClick={handleResendCode}
                   disabled={isSending || isSubmitting}
                 >
-                  {isSending ? 'Sending…' : 'Resend code'}
+                  {isSending ? t('Sending…') : t('Resend code')}
                 </button>
               )}
             </div>
 
             <PasswordInput
               id="register-password"
-              label="Password"
+              label={t('Password')}
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
@@ -336,13 +338,13 @@ export function RegisterPage() {
               error={errors.password}
               autoComplete="new-password"
               required
-              placeholder="Create a password"
+              placeholder={t('Create a password')}
             />
             <PasswordChecklist password={password} />
 
             <PasswordInput
               id="register-confirmPassword"
-              label="Confirm password"
+              label={t('Confirm password')}
               value={confirmPassword}
               onChange={(event) => {
                 setConfirmPassword(event.target.value);
@@ -353,19 +355,19 @@ export function RegisterPage() {
               error={errors.confirmPassword}
               autoComplete="new-password"
               required
-              placeholder="Repeat your password"
+              placeholder={t('Repeat your password')}
             />
 
             <AuthSubmitButton
               isSubmitting={isSubmitting}
-              loadingLabel="Creating account…"
+              loadingLabel={t('Creating account…')}
             >
-              Create account
+              {t('Create account')}
             </AuthSubmitButton>
           </form>
 
           <p className="auth-switch">
-            Already have an account? <Link to="/login">Sign in</Link>
+            {t('Already have an account?')} <Link to="/login">{t('Sign in')}</Link>
           </p>
         </div>
       )}

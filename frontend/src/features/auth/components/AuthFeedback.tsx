@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useLocalizedMessage } from '@/i18n/useLocalizedMessage';
 import { cn } from '@/shared/utils/cn';
 
 export type AuthFeedbackTone = 'error' | 'success' | 'info';
@@ -20,6 +21,7 @@ export function AuthFeedback({
   children,
   className,
 }: AuthFeedbackProps) {
+  const localize = useLocalizedMessage();
   return (
     <div
       className={cn('auth-feedback', `is-${tone}`, className)}
@@ -28,7 +30,7 @@ export function AuthFeedback({
       <span className="auth-feedback-icon" aria-hidden="true">
         {ICONS[tone]}
       </span>
-      <div className="auth-feedback-body">{children}</div>
+      <div className="auth-feedback-body">{typeof children === 'string' ? localize(children) : children}</div>
     </div>
   );
 }

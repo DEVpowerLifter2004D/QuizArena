@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { WorkspaceIcon } from '@/shared/components/ui/WorkspaceIcon';
 import styles from '../styles/Battle.module.css';
 
@@ -14,6 +15,7 @@ export function BattleDialog({ title, children, footer, onClose, busy = false, w
   busy?: boolean;
   wide?: boolean;
 }) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const previous = document.activeElement;
@@ -35,7 +37,7 @@ export function BattleDialog({ title, children, footer, onClose, busy = false, w
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
     <div className={styles.dialogHeading}>
       <h2>{title}</h2>
-      <button type="button" className={styles.iconButton} disabled={busy} onClick={onClose} aria-label="Close dialog"><WorkspaceIcon name="close" /></button>
+      <button type="button" className={styles.iconButton} disabled={busy} onClick={onClose} aria-label={t('Close dialog')}><WorkspaceIcon name="close" /></button>
     </div>
     <div className={styles.dialogBody}>{children}</div>
     {footer && <div className={styles.dialogFooter}>{footer}</div>}

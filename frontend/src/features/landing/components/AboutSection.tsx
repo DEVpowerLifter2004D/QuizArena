@@ -2,6 +2,7 @@
    Brand panel with three mascots and the welcome copy.
 ────────────────────────────────────────────────────────────── */
 
+import { useTranslation } from 'react-i18next';
 import { Mascot } from '@/shared/components/ui/Mascot';
 import { Button } from '@/shared/components/ui/Button';
 import {
@@ -15,6 +16,7 @@ interface AboutSectionProps {
 }
 
 export function AboutSection({ onGetStarted }: AboutSectionProps) {
+  const { t } = useTranslation();
   return (
     <section id="about">
       <div className="w">
@@ -22,7 +24,7 @@ export function AboutSection({ onGetStarted }: AboutSectionProps) {
           <div className="pn" style={{ textAlign: 'center', background: 'var(--art)' }}>
             <img
               src={LOGO_ICON}
-              alt="QuizArena icon"
+              alt={t('QuizArena icon')}
               style={{ width: '50%', margin: 'auto' }}
             />
             <div className="stg" id="ab" style={{ gap: 0 }}>
@@ -30,7 +32,7 @@ export function AboutSection({ onGetStarted }: AboutSectionProps) {
                 <div key={mascot} style={{ width: '33%' }}>
                   <Mascot
                     mascotId={mascot}
-                    alt={`${mascot} mascot`}
+                    alt={t('landing.mascotAlt', { mascot: t(`MascotNames.${mascot}`) })}
                     delay={i * 0.6}
                   />
                 </div>
@@ -39,10 +41,10 @@ export function AboutSection({ onGetStarted }: AboutSectionProps) {
           </div>
 
           <div>
-            <h2>Welcome to QuizArena</h2>
-            <p className="lead">{ABOUT_DESCRIPTION}</p>
+            <h2>{t('Welcome to QuizArena')}</h2>
+            <p className="lead">{t(ABOUT_DESCRIPTION)}</p>
             <p style={{ marginTop: 20 }}>
-              <Button onClick={onGetStarted}>Join the adventure</Button>
+              <Button onClick={onGetStarted}>{t('Join the adventure')}</Button>
             </p>
           </div>
         </div>

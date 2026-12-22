@@ -36,18 +36,14 @@ export const loginThunk = createAsyncThunk<
   try {
     const response = await authApi.login(payload);
     if (!response.token || !response.user) {
-      return rejectWithValue(
-        'The server returned an incomplete sign-in response. Please try again.',
-      );
+      return rejectWithValue('The server returned an incomplete sign-in response. Please try again.');
     }
     writePersistedSession(response.token, response.user);
     return { token: response.token, user: response.user };
   } catch (error) {
     const normalized = normalizeApiError(error);
     if (normalized.status !== null && normalized.status >= 500) {
-      return rejectWithValue(
-        'Sign-in did not go through. Check your username and password, then try again.',
-      );
+      return rejectWithValue('Sign-in did not go through. Check your username and password, then try again.');
     }
     return rejectWithValue(normalized.message);
   }

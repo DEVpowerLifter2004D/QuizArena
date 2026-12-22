@@ -1,8 +1,9 @@
 import type { ReactNode, SVGProps } from 'react';
 
-export type WorkspaceIconName = 'home' | 'book' | 'review' | 'swords' | 'chart' | 'user' | 'search' | 'chevron' | 'arrow' | 'logout' | 'settings' | 'clock' | 'target' | 'spark' | 'refresh' | 'close' | 'info' | 'check' | 'bell' | 'shield' | 'eye' | 'eyeOff' | 'lock' | 'copy' | 'trophy' | 'users' | 'plus' | 'play' | 'send' | 'chat' | 'crown' | 'door';
+export type WorkspaceIconName = 'home' | 'book' | 'review' | 'swords' | 'chart' | 'user' | 'search' | 'chevron' | 'arrow' | 'logout' | 'settings' | 'clock' | 'target' | 'spark' | 'refresh' | 'close' | 'info' | 'check' | 'bell' | 'shield' | 'eye' | 'eyeOff' | 'lock' | 'copy' | 'trophy' | 'users' | 'plus' | 'play' | 'send' | 'chat' | 'crown' | 'door' | 'globe';
 
 const paths: Record<WorkspaceIconName, ReactNode> = {
+  globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
   lock: <><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></>,
   copy: <><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M15 9V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4" /></>,
   trophy: <><path d="M8 4h8v4a4 4 0 0 1-8 0Z" /><path d="M8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4" /><path d="M12 12v4m-3 4h6m-6 0a3 3 0 0 1 3-3 3 3 0 0 1 3 3" /></>,
